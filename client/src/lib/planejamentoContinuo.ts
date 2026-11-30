@@ -288,3 +288,50 @@ export function estimativaPlantasEmMaturacao(
   const lotes = diasMaturacao / intervaloDias;
   return Math.ceil(plantasPorColheita * lotes);
 }
+
+export type VariedadeMixCapacidade = {
+  percent: number;
+  diasMaturacao: number;
+  babyLeaf: boolean;
+};
+
+/**
+ * Meta máxima de colheita (posições por intervalo) que cabe na maturação
+ * instalada, ponderada pelo % de cada variedade no mix.
+ *
+ * Em regime: ocupação ≈ Σ (meta × %i × diasMat_i / intervalo).
+ * Limite separado para torres baby leaf (12×6) e padrão (6×6).
+ */
+export function metaColheitaMaximaPorCapacidade(input: {
+  variedades: VariedadeMixCapacidade[];
+  intervaloDias: number;
+  capBabyMat: number;
+  capPadraoMat: number;
+}): number | null {
+  const { variedades, intervaloDias, capBabyMat, capPadraoMat } = input;
+  const pctSum = variedades.reduce((s, v) => s + Math.max(0, v.percent), 0);
+  if (pctSum <= 0 || intervaloDias <= 0) return null;
+
+  const maxGrupo = (
+    pred: (v: VariedadeMixCapacidade) => boolean,
+    cap: number,
+  ): number => {
+    const grupo = variedades.filter(pred);
+    if (grupo.length === 0) return Number.POSITIVE_INFINITY;
+    if (cap <= 0) return 0;
+    const peso = grupo.reduce((s, v) => {
+      const frac = Math.max(0, v.percent) / pctSum;
+      const dias = Math.max(0, v.diasMaturacao);
+      return s + frac * (dias / intervaloDias);
+    }, 0);
+    if (peso <= 0) return Number.POSITIVE_INFINITY;
+    return cap / peso;
+  };
+
+  const m = Math.min(
+    maxGrupo((v) => v.babyLeaf, capBabyMat),
+    maxGrupo((v) => !v.babyLeaf, capPadraoMat),
+  );
+  if (!Number.isFinite(m) || m <= 0) return null;
+  return Math.max(0, Math.floor(m));
+}

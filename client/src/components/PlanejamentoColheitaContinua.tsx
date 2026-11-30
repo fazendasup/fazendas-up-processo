@@ -31,6 +31,7 @@ import { addDays } from 'date-fns';
 import {
   DESPERDICIO,
   estimativaPlantasEmMaturacao,
+  metaColheitaMaximaPorCapacidade,
   resumoInstalacaoCapacidadeFv,
   sementesParaColheitaEsperada,
   taxaSobrevivenciaAcumulada,
@@ -228,6 +229,20 @@ export default function PlanejamentoColheitaContinua() {
     return { meta, pctSum, okPct, rows };
   }, [linhas, metaColheita, variedades, receitas]);
 
+  const metaMaxSugerida = useMemo(() => {
+    if (resultado.rows.length === 0 || resultado.pctSum <= 0) return null;
+    return metaColheitaMaximaPorCapacidade({
+      variedades: resultado.rows.map((r) => ({
+        percent: r.percent,
+        diasMaturacao: r.diasMaturacao,
+        babyLeaf: r.babyLeaf,
+      })),
+      intervaloDias,
+      capBabyMat,
+      capPadraoMat,
+    });
+  }, [resultado.rows, resultado.pctSum, intervaloDias, capBabyMat, capPadraoMat]);
+
   const alertaMat = useMemo(() => {
     const meta = resultado.meta;
     const pctSum = resultado.pctSum;
@@ -374,12 +389,45 @@ export default function PlanejamentoColheitaContinua() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
               <Label>Posições na colheita a cada {intervaloDias} dias (total)</Label>
-              <Input
-                inputMode="decimal"
-                value={metaColheita}
-                onChange={(e) => setMetaColheita(e.target.value)}
-                placeholder="Ex: 120"
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                <Input
+                  inputMode="decimal"
+                  value={metaColheita}
+                  onChange={(e) => setMetaColheita(e.target.value)}
+                  placeholder="Ex: 120"
+                  className="flex-1 min-w-[7rem]"
+                />
+                {metaMaxSugerida != null ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    className="h-9 shrink-0"
+                    disabled={
+                      Math.abs((parseFloat(metaColheita.replace(',', '.')) || 0) - metaMaxSugerida) <
+                      0.5
+                    }
+                    onClick={() => {
+                      setMetaColheita(String(metaMaxSugerida));
+                      toast.success(
+                        `Meta ajustada para o máximo ${metaMaxSugerida.toLocaleString('pt-BR')} (capacidade × % do mix).`,
+                      );
+                    }}
+                  >
+                    Máximo {metaMaxSugerida.toLocaleString('pt-BR')}
+                  </Button>
+                ) : null}
+              </div>
+              {metaMaxSugerida != null ? (
+                <p className="text-[10px] text-muted-foreground mt-1">
+                  Sugestão automática pelo inventário de maturação e pelo % de cada variedade
+                  (regime estável a cada {intervaloDias} dia{intervaloDias === 1 ? '' : 's'}).
+                </p>
+              ) : (
+                <p className="text-[10px] text-muted-foreground mt-1">
+                  Preencha variedades e % (soma 100%) para sugerir o máximo da instalação.
+                </p>
+              )}
             </div>
             <div className="space-y-2">
               <PlantioModoDataSelector

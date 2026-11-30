@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ESTRUTURA_OVERRIDE_FV_12x6 } from '@shared/types';
 import {
   capacidadePorFaseInstalacaoComFiltro,
+  metaColheitaMaximaPorCapacidade,
   plantasPorAndarTorre,
   resumoInstalacaoCapacidadeFv,
   sementesParaColheitaEsperada,
@@ -150,5 +151,47 @@ describe('sementesParaColheitaEsperada', () => {
     const baby = sementesParaColheitaEsperada(100, { multiplicadorPlantio: 2 });
     expect(baby).toBeGreaterThanOrEqual(base * 2 - 1);
     expect(baby).toBeLessThanOrEqual(base * 2 + 1);
+  });
+});
+
+describe('metaColheitaMaximaPorCapacidade', () => {
+  it('com maturação uniforme: meta = capacidade × intervalo / diasMat', () => {
+    // 7560 posições, mat 14d, intervalo 1 → 540/dia
+    const max = metaColheitaMaximaPorCapacidade({
+      variedades: [{ percent: 100, diasMaturacao: 14, babyLeaf: true }],
+      intervaloDias: 1,
+      capBabyMat: 7560,
+      capPadraoMat: 0,
+    });
+    expect(max).toBe(540);
+  });
+
+  it('pondera dias de maturação pelo % do mix', () => {
+    // 50% com 10d + 50% com 20d → peso médio 15; cap 1500; intervalo 1 → 100
+    const max = metaColheitaMaximaPorCapacidade({
+      variedades: [
+        { percent: 50, diasMaturacao: 10, babyLeaf: false },
+        { percent: 50, diasMaturacao: 20, babyLeaf: false },
+      ],
+      intervaloDias: 1,
+      capBabyMat: 0,
+      capPadraoMat: 1500,
+    });
+    expect(max).toBe(100);
+  });
+
+  it('respeita o grupo (baby vs padrão) mais apertado', () => {
+    // peso por grupo = % × (diasMat/intervalo); 50% × 10 = 5
+    // baby: 200/5 = 40; padrão: 100/5 = 20 → limita em 20
+    const max = metaColheitaMaximaPorCapacidade({
+      variedades: [
+        { percent: 50, diasMaturacao: 10, babyLeaf: true },
+        { percent: 50, diasMaturacao: 10, babyLeaf: false },
+      ],
+      intervaloDias: 1,
+      capBabyMat: 200,
+      capPadraoMat: 100,
+    });
+    expect(max).toBe(20);
   });
 });
