@@ -31,7 +31,7 @@ export const DESPERDICIO = {
   /** Não germina */
   germinacao: 0.2,
   /** Mudas → vegetativa */
-  mudasParaVegetativa: 0.2,
+  mudasParaVegetativa: 0.1,
   /** Vegetativa → maturação */
   vegetativaParaMaturacao: 0.05,
 } as const;
