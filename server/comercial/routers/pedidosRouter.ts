@@ -144,7 +144,8 @@ function ocultarValoresPedido<T extends Record<string, any>>(pedido: T): T {
           regraComercial: {
             ...pedido.cliente.regraComercial,
             valorTaxaEntrega: null,
-            descontoBoletoPercentual: null,
+            // Mantém % do boleto: é condição comercial, não preço de produto,
+            // e apagar aqui faz salvarRegra gravar null sem querer.
             precosEspeciais: [],
           },
         }
@@ -1003,6 +1004,18 @@ export const pedidosRouter = router({
         ? {
             ...regra,
             acumulaPedidos: acumulaPedidosEfetivo(regra.acumulaPedidos, cliente.nome),
+            // Number plain para o input controlado da UI (evita Decimal quebrar o campo).
+            valorTaxaEntrega:
+              regra.valorTaxaEntrega == null ? null : Number(regra.valorTaxaEntrega),
+            descontoBoletoPercentual:
+              regra.descontoBoletoPercentual == null
+                ? null
+                : Number(regra.descontoBoletoPercentual),
+            prazoBoletoDias: regra.prazoBoletoDias,
+            precosEspeciais: regra.precosEspeciais.map((p) => ({
+              ...p,
+              preco: Number(p.preco),
+            })),
           }
         : regra;
       if (deveOcultarValores(ctx)) {
@@ -1010,8 +1023,8 @@ export const pedidosRouter = router({
           ? {
               ...regraEfetiva,
               valorTaxaEntrega: null,
-              descontoBoletoPercentual: null,
               precosEspeciais: [],
+              // Mantém descontoBoletoPercentual para não zerar ao regravar a regra.
             }
           : regraEfetiva;
         return { cliente, regra: regraSemValores, semRegras: !regra };

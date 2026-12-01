@@ -4803,17 +4803,34 @@ function RegrasClienteArea({
                 }
                 type="number"
               />
-              <Field
-                label="Desconto em boleto (%)"
-                value={merged.descontoBoletoPercentual ?? ""}
-                onChange={(v: string) =>
-                  setForm((f: any) => ({
-                    ...f,
-                    descontoBoletoPercentual: v ? Number(v) : null,
-                  }))
-                }
-                type="number"
-              />
+              <div>
+                <Label className="text-xs">Desconto em boleto (%)</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step="0.01"
+                  value={
+                    merged.descontoBoletoPercentual == null ||
+                    merged.descontoBoletoPercentual === ""
+                      ? ""
+                      : String(merged.descontoBoletoPercentual)
+                  }
+                  onChange={(e) => {
+                    const raw = e.target.value.trim().replace(",", ".");
+                    setForm((f: any) => ({
+                      ...f,
+                      descontoBoletoPercentual:
+                        raw === "" || Number.isNaN(Number(raw))
+                          ? null
+                          : Number(raw),
+                    }));
+                  }}
+                />
+                <p className="mt-1 text-[10px] text-muted-foreground">
+                  Só no boleto Conta Azul (antecipação até o vencimento). Não altera a NF.
+                </p>
+              </div>
               <Check
                 label="Cobra taxa de entrega"
                 checked={Boolean(merged.cobraTaxaEntrega)}

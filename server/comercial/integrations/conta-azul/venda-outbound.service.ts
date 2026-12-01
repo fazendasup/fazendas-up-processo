@@ -73,6 +73,45 @@ function num(v: unknown): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+/**
+ * Desconto só no boleto Conta Azul (não altera itens/NF da venda).
+ * `dias_antes_vencer: 0` = válido até o vencimento.
+ */
+export function montarAtributosDescontoBoleto(
+  descontoPercentual: unknown,
+  opts?: { diasAntesVencer?: number },
+):
+  | {
+      desconto_antecipado: {
+        percentual: number;
+        dias_antes_vencer: number;
+      };
+    }
+  | undefined {
+  const perc = num(descontoPercentual);
+  if (!Number.isFinite(perc) || perc <= 0) return undefined;
+  const percentual = Math.min(100, round2(perc));
+  const dias = opts?.diasAntesVencer;
+  const diasAntesVencer =
+    dias != null && Number.isFinite(dias) && dias >= 0 ? Math.floor(dias) : 0;
+  return {
+    desconto_antecipado: {
+      percentual,
+      dias_antes_vencer: diasAntesVencer,
+    },
+  };
+}
+
+function observacoesPagamentoVenda(input: {
+  prazoBoletoDias: number;
+  descontoBoletoPercentual?: number | null;
+}): string {
+  const prazo = `Prazo ${input.prazoBoletoDias} dia(s)`;
+  const pct = num(input.descontoBoletoPercentual);
+  if (pct <= 0) return prazo;
+  return `${prazo}. Desconto ${pct}% somente no boleto (até o vencimento; não altera a NF).`;
+}
+
 export async function ensureContaAzulEnvioConfig(prisma: PrismaClient) {
   return prisma.contaAzulEnvioConfig.upsert({
     where: { id: "default" },
@@ -580,16 +619,21 @@ async function criarVendaCa(
     prazoBoletoDias: number;
     tipoPagamento: string;
     idContaFinanceira: string;
+    /** Só no boleto — não entra em composicao_de_valor.desconto (NF). */
+    descontoBoletoPercentual?: number | null;
   },
 ): Promise<{ id: string; numero: number; dataVencimento: string; valorParcela: number }> {
   const totalItens = round2(
     input.itens.reduce((s, i) => s + i.quantidade * i.precoUnit, 0),
   );
   const total = round2(totalItens + input.frete);
-  const venc = isoDataCivil(addDiasCivil(new Date(input.data + "T12:00:00"), input.prazoBoletoDias));
+  const descontoPct = num(input.descontoBoletoPercentual);
+  // Conta Azul só habilita desconto antecipado se o vencimento for depois da emissão.
+  const prazoEfetivo =
+    descontoPct > 0 && input.prazoBoletoDias <= 0 ? 1 : input.prazoBoletoDias;
+  const venc = isoDataCivil(addDiasCivil(new Date(input.data + "T12:00:00"), prazoEfetivo));
 
-  const opcao =
-    input.prazoBoletoDias <= 0 ? "À vista" : String(input.prazoBoletoDias);
+  const opcao = prazoEfetivo <= 0 ? "À vista" : String(prazoEfetivo);
 
   let numero = await proximoNumeroVenda(prisma, http);
   const maxTentativas = 4;
@@ -602,13 +646,17 @@ async function criarVendaCa(
       situacao: "APROVADO",
       data_venda: input.data,
       observacoes: input.observacoes ?? undefined,
-      observacoes_pagamento: `Prazo ${input.prazoBoletoDias} dia(s)`,
+      observacoes_pagamento: observacoesPagamentoVenda({
+        prazoBoletoDias: prazoEfetivo,
+        descontoBoletoPercentual: descontoPct > 0 ? descontoPct : null,
+      }),
       itens: input.itens.map((i) => ({
         id: i.contaAzulProdutoId,
         descricao: i.produtoNome,
         quantidade: i.quantidade,
         valor: i.precoUnit,
       })),
+      // Sem composicao_de_valor.desconto: isso cairia na NF. Desconto vai só no boleto.
       composicao_de_valor: {
         frete: input.frete,
       },
@@ -818,30 +866,75 @@ async function emitirBoletoDaVenda(
 ): Promise<BoletoEmitidoCa> {
   const idParcela = await idParcelaReceberDaVenda(http, input.vendaId);
 
-  const body: Record<string, unknown> = {
+  const baseBody: Record<string, unknown> = {
     conta_bancaria: input.contaBancaria,
     descricao_fatura: input.descricaoFatura.slice(0, 200),
     id_parcela: idParcela,
     data_vencimento: input.dataVencimento,
     tipo: "BOLETO",
   };
-  const perc = Number(input.descontoPercentual);
-  if (Number.isFinite(perc) && perc > 0) {
-    body.atributos = {
-      desconto_antecipado: {
-        percentual: perc,
-        // Conta Azul rejeita 0 — desconto no próprio vencimento usa 1 dia.
-        dias_antes_vencer: 1,
-      },
-    };
-  }
 
-  const cobranca = await contaAzulPost<{
+  const atributosPreferencial = montarAtributosDescontoBoleto(input.descontoPercentual, {
+    diasAntesVencer: 0,
+  });
+  const tentativasAtributos: Array<ReturnType<typeof montarAtributosDescontoBoleto>> =
+    atributosPreferencial
+      ? [
+          atributosPreferencial,
+          // Fallback legado: algumas contas rejeitam dias_antes_vencer=0.
+          montarAtributosDescontoBoleto(input.descontoPercentual, { diasAntesVencer: 1 }),
+        ]
+      : [undefined];
+
+  let cobranca: {
     id?: string;
     url?: string;
     URL?: string;
     status?: string;
-  }>(http, "/v1/financeiro/eventos-financeiros/contas-a-receber/gerar-cobranca", body);
+  } | null = null;
+  let lastErr: unknown;
+
+  for (let i = 0; i < tentativasAtributos.length; i++) {
+    const atributos = tentativasAtributos[i];
+    const body = atributos ? { ...baseBody, atributos } : { ...baseBody };
+    try {
+      cobranca = await contaAzulPost<{
+        id?: string;
+        url?: string;
+        URL?: string;
+        status?: string;
+      }>(http, "/v1/financeiro/eventos-financeiros/contas-a-receber/gerar-cobranca", body);
+      if (atributos) {
+        logger.info(
+          {
+            vendaId: input.vendaId,
+            percentual: atributos.desconto_antecipado.percentual,
+            diasAntesVencer: atributos.desconto_antecipado.dias_antes_vencer,
+          },
+          "Conta Azul: boleto emitido com desconto antecipado (só cobrança, sem desconto na NF)",
+        );
+      }
+      break;
+    } catch (err) {
+      lastErr = err;
+      const msg = err instanceof Error ? err.message : String(err);
+      const podeRetryDias =
+        Boolean(atributos) &&
+        i < tentativasAtributos.length - 1 &&
+        /dias_antes|desconto|atributos|antecipad/i.test(msg);
+      if (!podeRetryDias) throw err;
+      logger.warn(
+        { err, vendaId: input.vendaId },
+        "Conta Azul: rejeitou desconto com dias_antes_vencer=0; tentando 1",
+      );
+    }
+  }
+
+  if (!cobranca) {
+    throw lastErr instanceof Error
+      ? lastErr
+      : new Error("Conta Azul: falha ao gerar cobrança/boleto.");
+  }
 
   const id = String(cobranca?.id ?? "").trim();
   if (!id) {
@@ -1069,6 +1162,16 @@ export async function enviarOperacionalContaAzul(
         );
       }
       const prazo = Math.max(0, regra?.prazoBoletoDias ?? 0);
+      const descontoBoletoPercentual = num(regra?.descontoBoletoPercentual);
+      if (descontoBoletoPercentual > 0 && prazo <= 0) {
+        logger.info(
+          {
+            pedidoId,
+            descontoBoletoPercentual,
+          },
+          "Conta Azul: prazo boleto 0 com desconto — vencimento ajustado +1 dia para habilitar desconto antecipado",
+        );
+      }
       const created = await criarVendaCa(prisma, http, {
         idCliente: pedido.contaAzulCustomerId,
         data: dataIso,
@@ -1078,6 +1181,7 @@ export async function enviarOperacionalContaAzul(
         prazoBoletoDias: prazo,
         tipoPagamento: cfg.tipoPagamentoPadrao || "BOLETO_BANCARIO",
         idContaFinanceira: cfg.idContaFinanceira,
+        descontoBoletoPercentual,
       });
       externalId = created.id;
       numeroVenda = String(created.numero);
@@ -1096,7 +1200,7 @@ export async function enviarOperacionalContaAzul(
               contaBancaria: contaBoleto,
               dataVencimento: created.dataVencimento,
               descricaoFatura: `Venda ${created.numero} — ${pedido.cliente?.nome ?? ""}`.trim(),
-              descontoPercentual: num(regra?.descontoBoletoPercentual),
+              descontoPercentual: descontoBoletoPercentual,
             });
             if (boleto?.id) {
               const mail = await enviarBoletoClientePorEmail({
@@ -1478,6 +1582,7 @@ export async function fecharPeriodoAcumuloContaAzul(
     0,
     regra?.prazoBoletoAcumuloDias ?? regra?.prazoBoletoDias ?? 0,
   );
+  const descontoBoletoPercentual = num(regra?.descontoBoletoPercentual);
 
   const ids = pedidos.map((p) => p.id);
   await prisma.pedidoOperacional.updateMany({
@@ -1495,6 +1600,7 @@ export async function fecharPeriodoAcumuloContaAzul(
       prazoBoletoDias: prazo,
       tipoPagamento: cfg.tipoPagamentoPadrao || "BOLETO_BANCARIO",
       idContaFinanceira: cfg.idContaFinanceira,
+      descontoBoletoPercentual,
     });
 
     let boleto: BoletoEmitidoCa | null = null;
@@ -1512,7 +1618,7 @@ export async function fecharPeriodoAcumuloContaAzul(
             contaBancaria: contaBoleto,
             dataVencimento: created.dataVencimento,
             descricaoFatura: `Venda acumulada ${created.numero} — ${cliente?.nome ?? ""}`.trim(),
-            descontoPercentual: num(regra?.descontoBoletoPercentual),
+            descontoPercentual: descontoBoletoPercentual,
           });
           if (boleto?.id) {
             const mail = await enviarBoletoClientePorEmail({

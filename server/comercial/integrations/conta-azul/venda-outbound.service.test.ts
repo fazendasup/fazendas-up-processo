@@ -3,6 +3,7 @@ import {
   escolherContaCobrancaBoleto,
   extrairIdEventoFinanceiro,
   extrairIdParcelaVenda,
+  montarAtributosDescontoBoleto,
   parseProximoNumeroDisponivelCa,
 } from "./venda-outbound.service";
 
@@ -116,5 +117,24 @@ describe("parseProximoNumeroDisponivelCa", () => {
 
   it("retorna null sem indicação clara", () => {
     expect(parseProximoNumeroDisponivelCa("erro genérico")).toBeNull();
+  });
+});
+
+describe("montarAtributosDescontoBoleto", () => {
+  it("omite atributos sem percentual", () => {
+    expect(montarAtributosDescontoBoleto(null)).toBeUndefined();
+    expect(montarAtributosDescontoBoleto(0)).toBeUndefined();
+  });
+
+  it("monta desconto antecipado até o vencimento (dias=0)", () => {
+    expect(montarAtributosDescontoBoleto(5)).toEqual({
+      desconto_antecipado: { percentual: 5, dias_antes_vencer: 0 },
+    });
+  });
+
+  it("aceita dias_antes_vencer customizado e limita a 100%", () => {
+    expect(montarAtributosDescontoBoleto(150, { diasAntesVencer: 1 })).toEqual({
+      desconto_antecipado: { percentual: 100, dias_antes_vencer: 1 },
+    });
   });
 });
