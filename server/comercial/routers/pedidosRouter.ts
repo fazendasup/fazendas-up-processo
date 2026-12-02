@@ -1,9 +1,5 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import {
-  CLIENTES_ACUMULO_ALLOWLIST_LABELS,
-  clientePodeAcumularPedidos,
-} from "@shared/clientesAcumuloPedidos";
 import { OrigemPedido, Prisma, StatusRelacionamento } from "../generated/prisma/index.js";
 import type { PrismaClient } from "../generated/prisma/index.js";
 import { composicaoDoPedidoParaDashboard } from "../lib/composicao-valor.js";
@@ -1403,12 +1399,6 @@ export const pedidosRouter = router({
           code: "NOT_FOUND",
           message: "Cliente Conta Azul não encontrado",
         });
-      if (input.acumulaPedidos && !clientePodeAcumularPedidos(cliente.nome)) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: `Acúmulo de pedidos só é permitido para: ${CLIENTES_ACUMULO_ALLOWLIST_LABELS.join(", ")}.`,
-        });
-      }
       const diasEntregaJson =
         input.diasEntrega === undefined
           ? undefined

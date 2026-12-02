@@ -1,7 +1,4 @@
-import {
-  clienteFaturaMesAntecipado,
-  clientePodeAcumularPedidos,
-} from "@shared/clientesAcumuloPedidos";
+import { clienteFaturaMesAntecipado } from "@shared/clientesAcumuloPedidos";
 import { Prisma, type PrismaClient } from "../generated/prisma/index.js";
 import { classificarStatusPedido } from "./pedido-status.js";
 import {
@@ -125,17 +122,13 @@ export function opcoesCalcularDivergencias(
 
 /**
  * Cliente com faturamento acumulado: várias entregas ↔ um orçamento/venda do período.
- * A flag do banco só vale se o cliente estiver na allowlist (evita falso acúmulo residual).
+ * Fonte da verdade: flag `acumulaPedidos` na regra comercial (qualquer cliente).
  */
 export function clienteAcumulaFaturamento(
   regra?: { acumulaPedidos?: boolean } | null,
-  nomeCliente?: string | null,
+  _nomeCliente?: string | null,
 ): boolean {
-  if (!regra?.acumulaPedidos) return false;
-  if (nomeCliente != null && String(nomeCliente).trim() !== "") {
-    return clientePodeAcumularPedidos(nomeCliente);
-  }
-  return true;
+  return Boolean(regra?.acumulaPedidos);
 }
 
 export function opcoesCalcularDivergenciasParaPar(

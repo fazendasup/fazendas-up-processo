@@ -11,14 +11,16 @@ import {
 } from "./conciliacao-pedidos";
 
 describe("clienteAcumulaFaturamento", () => {
-  it("ignora flag residual fora da allowlist quando o nome é informado", () => {
+  it("usa só a flag da regra (qualquer cliente)", () => {
     expect(
       clienteAcumulaFaturamento(
         { acumulaPedidos: true },
         "Banzeiro Cozinha Amazônica",
       ),
-    ).toBe(false);
+    ).toBe(true);
     expect(clienteAcumulaFaturamento({ acumulaPedidos: true }, "Licco Casa Gourmet")).toBe(true);
+    expect(clienteAcumulaFaturamento({ acumulaPedidos: false }, "Licco Casa Gourmet")).toBe(false);
+    expect(clienteAcumulaFaturamento(null, "Licco")).toBe(false);
   });
 });
 
@@ -270,18 +272,27 @@ describe("calcularDivergencias", () => {
       contaAzulCustomerId: "cliente-1",
       itens: [{ produtoId: "p1", produtoNome: "Alface", quantidade: 8 }],
     };
-    const contaAzul = {
+    const contaAzulSem = {
       dataPedido: new Date("2026-07-07T12:00:00Z"),
       statusPedido: "VENDA",
       cliente: {
         externalId: "cliente-1",
         nome: "Banzeiro Cozinha Amazônica",
-        regraComercial: { acumulaPedidos: true },
+        regraComercial: { acumulaPedidos: false },
       },
       itens: [{ produto: "Alface", sku: null, quantidade: 8 }],
     };
-    // Flag residual true, mas fora da allowlist → trata como sem acúmulo → dia diferente = 0
-    expect(scoreCandidatoVinculoManual(operacional as any, contaAzul as any)).toBe(0);
+    expect(scoreCandidatoVinculoManual(operacional as any, contaAzulSem as any)).toBe(0);
+
+    const contaAzulCom = {
+      ...contaAzulSem,
+      cliente: {
+        ...contaAzulSem.cliente,
+        regraComercial: { acumulaPedidos: true },
+      },
+    };
+    // Com acúmulo marcado na regra, dias diferentes no período ainda pontuam.
+    expect(scoreCandidatoVinculoManual(operacional as any, contaAzulCom as any)).toBeGreaterThan(0);
   });
 
   it("janelaCandidatosVinculo sem acúmulo fica no mesmo dia", () => {

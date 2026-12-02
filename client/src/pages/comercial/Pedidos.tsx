@@ -53,10 +53,6 @@ import {
 import { useSyncContaAzul } from "@/hooks/useSyncContaAzul";
 import { SearchMultiSelect, SearchSelect } from "@/components/ui/search-select";
 import {
-  CLIENTES_ACUMULO_ALLOWLIST_LABELS,
-  clientePodeAcumularPedidos,
-} from "@shared/clientesAcumuloPedidos";
-import {
   labelProdutoComPeso,
   partesProdutoComPeso,
   pesoDoProduto,
@@ -4659,11 +4655,6 @@ function RegrasClienteArea({
   const diasEntregaSelecionados = normalizarDiasEntrega(
     form.diasEntrega !== undefined ? form.diasEntrega : regra?.diasEntrega
   );
-  const clienteSelecionado = (clientes as any[]).find(
-    (c: any) => c.externalId === clienteId,
-  );
-  const podeAcumular = clientePodeAcumularPedidos(clienteSelecionado?.nome);
-
   function toggleDiaEntrega(dia: number) {
     setForm((f: any) => {
       const atuais = normalizarDiasEntrega(
@@ -4857,17 +4848,11 @@ function RegrasClienteArea({
               )}
               <Check
                 label="Acumula pedidos"
-                checked={Boolean(merged.acumulaPedidos) && podeAcumular}
-                disabled={!podeAcumular}
+                checked={Boolean(merged.acumulaPedidos)}
                 onChange={(v: boolean) =>
                   setForm((f: any) => ({ ...f, acumulaPedidos: v }))
                 }
               />
-              {!podeAcumular && clienteId ? (
-                <p className="text-[10px] text-muted-foreground md:col-span-3">
-                  Acúmulo liberado só para: {CLIENTES_ACUMULO_ALLOWLIST_LABELS.join(", ")}.
-                </p>
-              ) : null}
               <Field
                 label="Dias de acúmulo"
                 value={merged.diasAcumulo ?? ""}
@@ -4944,7 +4929,7 @@ function RegrasClienteArea({
                     merged.descontoBoletoPercentual !== ""
                       ? Number(String(merged.descontoBoletoPercentual).replace(",", "."))
                       : null,
-                  acumulaPedidos: Boolean(merged.acumulaPedidos) && podeAcumular,
+                  acumulaPedidos: Boolean(merged.acumulaPedidos),
                   diasAcumulo:
                     merged.diasAcumulo != null && merged.diasAcumulo !== ""
                       ? Number(merged.diasAcumulo)

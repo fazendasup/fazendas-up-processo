@@ -1,47 +1,22 @@
 import type { PrismaClient } from "../generated/prisma/index.js";
-import { clientePodeAcumularPedidos } from "@shared/clientesAcumuloPedidos";
 
 type PrismaAcumuloCleanup = Pick<PrismaClient, "regraComercialCliente">;
 
 /**
- * Desliga `acumulaPedidos` residual fora da allowlist (Licco, Spoleto, Marinara, Novotel, Padoca).
- * Idempotente — pode rodar a cada abertura do painel de conciliação.
+ * Antes desligava `acumulaPedidos` fora de uma allowlist por nome.
+ * Agora a flag da regra é soberana — qualquer cliente pode acumular se marcado.
+ * Mantido como no-op idempotente para não quebrar callers (conciliação / scripts).
  */
 export async function desligarAcumuloForaAllowlist(
-  prisma: PrismaAcumuloCleanup,
+  _prisma: PrismaAcumuloCleanup,
 ): Promise<{ desligadas: number; mantidas: number }> {
-  const regras = await prisma.regraComercialCliente.findMany({
-    where: { acumulaPedidos: true },
-    include: { cliente: { select: { nome: true } } },
-  });
-
-  const manterIds: string[] = [];
-  const desligarIds: string[] = [];
-  for (const regra of regras) {
-    if (clientePodeAcumularPedidos(regra.cliente?.nome)) {
-      manterIds.push(regra.contaAzulCustomerId);
-    } else {
-      desligarIds.push(regra.contaAzulCustomerId);
-    }
-  }
-
-  if (desligarIds.length > 0) {
-    await prisma.regraComercialCliente.updateMany({
-      where: {
-        contaAzulCustomerId: { in: desligarIds },
-        acumulaPedidos: true,
-      },
-      data: { acumulaPedidos: false },
-    });
-  }
-
-  return { desligadas: desligarIds.length, mantidas: manterIds.length };
+  return { desligadas: 0, mantidas: 0 };
 }
 
-/** Normaliza flag exibida/enviada pela API com a allowlist. */
+/** Flag efetiva = o que está na regra (sem filtro por nome). */
 export function acumulaPedidosEfetivo(
   acumulaPedidos: boolean | null | undefined,
-  nomeCliente: string | null | undefined,
+  _nomeCliente?: string | null | undefined,
 ): boolean {
-  return Boolean(acumulaPedidos) && clientePodeAcumularPedidos(nomeCliente);
+  return Boolean(acumulaPedidos);
 }

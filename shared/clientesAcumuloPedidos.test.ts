@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { clientePodeAcumularPedidos } from "./clientesAcumuloPedidos";
+import {
+  clienteFaturaMesAntecipado,
+  clientePodeAcumularPedidos,
+} from "./clientesAcumuloPedidos";
 
-describe("clientePodeAcumularPedidos", () => {
-  it("permite Licco, Spoleto, Marinara, Novotel e Padoca", () => {
+describe("clientePodeAcumularPedidos (heurística de nome / auto-reparo)", () => {
+  it("reconhece redes conhecidas pelo nome", () => {
     expect(clientePodeAcumularPedidos("Licco Casa Gourmet")).toBe(true);
     expect(clientePodeAcumularPedidos("Spoleto Shopping")).toBe(true);
     expect(clientePodeAcumularPedidos("Marinara")).toBe(true);
@@ -11,10 +14,17 @@ describe("clientePodeAcumularPedidos", () => {
     expect(clientePodeAcumularPedidos("Padoca do Bairro")).toBe(true);
   });
 
-  it("bloqueia demais clientes", () => {
+  it("não reconhece nomes fora da heurística (marcação manual usa a flag da regra)", () => {
     expect(clientePodeAcumularPedidos("Restaurante XYZ")).toBe(false);
     expect(clientePodeAcumularPedidos("Ibis Budget")).toBe(false);
     expect(clientePodeAcumularPedidos("")).toBe(false);
     expect(clientePodeAcumularPedidos(null)).toBe(false);
+  });
+});
+
+describe("clienteFaturaMesAntecipado", () => {
+  it("detecta Padoca", () => {
+    expect(clienteFaturaMesAntecipado("Padoca Pão e Companhia")).toBe(true);
+    expect(clienteFaturaMesAntecipado("Licco")).toBe(false);
   });
 });

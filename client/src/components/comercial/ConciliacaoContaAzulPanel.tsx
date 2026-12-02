@@ -468,7 +468,7 @@ export function ConciliacaoContaAzulPanel({
           ) : null}
           <p className="mb-3 text-xs text-muted-foreground">
             Sem acúmulo: compara e lista só o mesmo dia (UTC) — dia conciliado não entra no card de outro dia com pendência.
-            Clientes com acúmulo (Licco/Spoleto/…) usam o total da semana. Mostra a{" "}
+            Clientes com acúmulo marcado na regra usam o total da semana. Mostra a{" "}
             <strong>semana passada</strong> (a que precisa ser fechada), não semanas anteriores acumuladas.
           </p>
           {clientesSemanaExibidos.length === 0 ? (
