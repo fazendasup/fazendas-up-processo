@@ -110,20 +110,24 @@ export function TransplantioDistribuidoModal({
     }
     return null;
   }, [origemTorre, pulaVegetativa, podeEscolherFaseDestino, destinoFase, projetoTipo]);
+  const perfisAtivosKey = (origemAndar?.perfis || [])
+    .filter((p) => p.ativo)
+    .map((p) => p.perfilIndex)
+    .sort((a, b) => a - b)
+    .join(",");
+  const furosPlantadosKey = (origemAndar?.furos || [])
+    .filter((f) => f.status === "plantado")
+    .map((f) => f.perfilIndex)
+    .sort((a, b) => a - b)
+    .join(",");
+
   const perfisDisponiveisOrigem = useMemo(() => {
     if (!origemAndar || !origemTorre) return [] as number[];
     if (origemTorre.fase === "mudas") {
-      return (origemAndar.perfis || [])
-        .filter((p) => p.ativo)
-        .map((p) => p.perfilIndex)
-        .sort((a, b) => a - b);
+      return perfisAtivosKey ? perfisAtivosKey.split(",").map(Number) : [];
     }
-    const indices = new Set<number>();
-    for (const f of origemAndar.furos || []) {
-      if (f.status === "plantado") indices.add(f.perfilIndex);
-    }
-    return Array.from(indices).sort((a, b) => a - b);
-  }, [origemAndar, origemTorre]);
+    return furosPlantadosKey ? furosPlantadosKey.split(",").map(Number) : [];
+  }, [origemAndar?.id, origemTorre?.fase, origemTorre?.id, perfisAtivosKey, furosPlantadosKey]);
 
   const plantasPorPerfilMudasUi =
     origemTorre?.fase === "mudas" && projetoTipo !== "microverdes"
@@ -150,6 +154,10 @@ export function TransplantioDistribuidoModal({
     ).length;
   }, [origemAndar, origemTorre, perfisSelecionados, projetoTipo, plantasPorPerfilMudasUi]);
 
+  const initialPerfisKey = (initialPerfilIndices ?? []).join(",");
+  const perfisDisponiveisKey = perfisDisponiveisOrigem.join(",");
+  const perfisSelecionadosKey = perfisSelecionados.join(",");
+
   useEffect(() => {
     if (!open) {
       setDestinos([]);
@@ -167,13 +175,23 @@ export function TransplantioDistribuidoModal({
       ? initialPerfilIndices.filter((i) => perfisDisponiveisOrigem.includes(i))
       : [];
     setPerfisSelecionados(base);
-  }, [open, podeEscolherFaseDestino, pulaVegetativa, initialPerfilIndices, perfisDisponiveisOrigem]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chaves estáveis; não resetar em refetch
+  }, [
+    open,
+    origemAndar?.id,
+    podeEscolherFaseDestino,
+    pulaVegetativa,
+    initialPerfisKey,
+    perfisDisponiveisKey,
+  ]);
 
   useEffect(() => {
+    if (!open) return;
     setDestinos([]);
     setQuantidadeDescarte("0");
     setMotivoDescarte("");
-  }, [faseDestino, perfisSelecionados]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chave estável dos perfis
+  }, [faseDestino, perfisSelecionadosKey, open]);
 
   const destinosDisponiveis = useMemo(() => {
     if (!faseDestino) return [];

@@ -33,10 +33,13 @@ export function FazendaProvider({ children }: { children: React.ReactNode }) {
 
   const { data: rawData, isLoading, error, refetch } = trpc.fazenda.loadAll.useQuery(undefined, {
     enabled: loadEnabled,
-    staleTime: 30_000, // 30s — avoids refetch storm on rapid mutations
-    /** Ao voltar ao separador (ex. alterou dias na receita noutro separador), alinha torre/dashboard. */
+    staleTime: 60_000,
+    /**
+     * Sem polling: atualizar a cada 60s reinicia formulários em andamento
+     * (transplantio, plantio, etc.). Sync fica em mutate.invalidate + foco da aba.
+     */
     refetchOnWindowFocus: true,
-    refetchInterval: 60_000, // background sync every 60s
+    refetchInterval: false,
   });
 
   // Server-derived data (updated on refetch)

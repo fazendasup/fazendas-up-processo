@@ -274,19 +274,27 @@ export function TransplantioVisualPanel({
     projetoTipo,
   ]);
 
+  const perfisAtivosKey = (origemAndar.perfis || [])
+    .filter(p => p.ativo)
+    .map(p => p.perfilIndex)
+    .sort((a, b) => a - b)
+    .join(",");
+  const furosPlantadosKey = (origemAndar.furos || [])
+    .filter(f => f.status === "plantado")
+    .map(f => f.perfilIndex)
+    .sort((a, b) => a - b)
+    .join(",");
+
   const perfisDisponiveisOrigem = useMemo(() => {
     if (origemTorre.fase === "mudas") {
-      return (origemAndar.perfis || [])
-        .filter(p => p.ativo)
-        .map(p => p.perfilIndex)
-        .sort((a, b) => a - b);
+      return perfisAtivosKey
+        ? perfisAtivosKey.split(",").map(Number)
+        : [];
     }
-    const indices = new Set<number>();
-    for (const f of origemAndar.furos || []) {
-      if (f.status === "plantado") indices.add(f.perfilIndex);
-    }
-    return Array.from(indices).sort((a, b) => a - b);
-  }, [origemAndar, origemTorre.fase]);
+    return furosPlantadosKey
+      ? furosPlantadosKey.split(",").map(Number)
+      : [];
+  }, [origemTorre.fase, perfisAtivosKey, furosPlantadosKey]);
 
   const plantasPorPerfilMudasUi =
     origemTorre.fase === "mudas" && projetoTipo !== "microverdes"
@@ -318,6 +326,11 @@ export function TransplantioVisualPanel({
     plantasPorPerfilMudasUi,
   ]);
 
+  const initialPerfisKey = (initialPerfilIndices ?? []).join(",");
+  const perfisDisponiveisKey = perfisDisponiveisOrigem.join(",");
+  const perfisSelecionadosKey = perfisSelecionados.join(",");
+
+  // Só reinicia seleção ao trocar andar/origem ou pré-seleção — nunca por refetch.
   useEffect(() => {
     if (podeEscolherFaseDestino) {
       setDestinoFase(pulaVegetativa ? "maturacao" : "vegetativa");
@@ -326,17 +339,20 @@ export function TransplantioVisualPanel({
       ? initialPerfilIndices.filter(i => perfisDisponiveisOrigem.includes(i))
       : [...perfisDisponiveisOrigem];
     setPerfisSelecionados(base);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chaves estáveis acima
   }, [
+    origemAndar.id,
     podeEscolherFaseDestino,
     pulaVegetativa,
-    initialPerfilIndices,
-    perfisDisponiveisOrigem,
+    initialPerfisKey,
+    perfisDisponiveisKey,
   ]);
 
   useEffect(() => {
     setQuantidadeVao(origemQtd);
     setDestinos([]);
-  }, [origemQtd, perfisSelecionados]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- chave estável dos perfis
+  }, [origemQtd, perfisSelecionadosKey]);
 
   const torresDestino = useMemo(() => {
     if (!faseDestino) return [];
