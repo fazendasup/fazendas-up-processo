@@ -30,6 +30,7 @@ import { useMemo, useState } from 'react';
 import { addDays } from 'date-fns';
 import {
   DESPERDICIO,
+  etapasPlantasAPartirDeSementes,
   estimativaPlantasEmMaturacao,
   metaColheitaMaximaPorCapacidade,
   resumoInstalacaoCapacidadeFv,
@@ -180,6 +181,9 @@ export default function PlanejamentoColheitaContinua() {
       percent: number;
       colheitaCadaCiclo: number;
       sementesPorLote: number;
+      aposGerminacao: number;
+      passarParaVegetativa: number;
+      passarParaMaturacao: number;
       diasCiclo: number;
       pulaVegetativa: boolean;
       babyLeaf: boolean;
@@ -205,6 +209,7 @@ export default function PlanejamentoColheitaContinua() {
       const sementes = sementesParaColheitaEsperada(Math.ceil(colheitaCadaCiclo), {
         multiplicadorPlantio: multiplicadorPlantioBabyLeafFV(babyLeaf),
       });
+      const etapas = etapasPlantasAPartirDeSementes(sementes);
       const dg = rec?.diasGerminacao ?? 5;
       const diasCicloFim =
         dg + dm + (pulaVeg ? 0 : dv) + dmat;
@@ -214,6 +219,9 @@ export default function PlanejamentoColheitaContinua() {
         percent: pct,
         colheitaCadaCiclo: Math.ceil(colheitaCadaCiclo),
         sementesPorLote: sementes,
+        aposGerminacao: etapas.aposGerminacao,
+        passarParaVegetativa: etapas.passarParaVegetativa,
+        passarParaMaturacao: etapas.passarParaMaturacao,
         diasCiclo: diasCicloFim,
         pulaVegetativa: pulaVeg,
         babyLeaf,
@@ -628,8 +636,11 @@ export default function PlanejamentoColheitaContinua() {
                   <TableHead>Variedade</TableHead>
                   <TableHead className="w-[1%] whitespace-nowrap">Tipo</TableHead>
                   <TableHead className="text-right">%</TableHead>
-                  <TableHead className="text-right">Colheita / ciclo</TableHead>
                   <TableHead className="text-right">Sementes (lote)</TableHead>
+                  <TableHead className="text-right">Após germ.</TableHead>
+                  <TableHead className="text-right">Passar → veg</TableHead>
+                  <TableHead className="text-right">Passar → mat</TableHead>
+                  <TableHead className="text-right">Colheita / ciclo</TableHead>
                   <TableHead className="text-right">Dias ciclo</TableHead>
                   <TableHead>Receita</TableHead>
                 </TableRow>
@@ -648,8 +659,25 @@ export default function PlanejamentoColheitaContinua() {
                       )}
                     </TableCell>
                     <TableCell className="text-right">{r.percent.toFixed(1)}%</TableCell>
-                    <TableCell className="text-right">{r.colheitaCadaCiclo}</TableCell>
-                    <TableCell className="text-right font-semibold text-emerald-800 dark:text-emerald-200">{r.sementesPorLote}</TableCell>
+                    <TableCell className="text-right font-semibold text-emerald-800 dark:text-emerald-200">
+                      {r.sementesPorLote.toLocaleString('pt-BR')}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {r.aposGerminacao.toLocaleString('pt-BR')}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums font-medium text-sky-800 dark:text-sky-200">
+                      {r.pulaVegetativa ? (
+                        <span className="text-muted-foreground text-xs">pula veg</span>
+                      ) : (
+                        r.passarParaVegetativa.toLocaleString('pt-BR')
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums font-medium text-violet-800 dark:text-violet-200">
+                      {(r.pulaVegetativa ? r.passarParaVegetativa : r.passarParaMaturacao).toLocaleString(
+                        'pt-BR',
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">{r.colheitaCadaCiclo.toLocaleString('pt-BR')}</TableCell>
                     <TableCell className="text-right">{r.diasCiclo}</TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       {r.receita ? r.receita.nome : <span className="text-amber-600 dark:text-amber-400">Sem receita ativa</span>}
@@ -658,6 +686,12 @@ export default function PlanejamentoColheitaContinua() {
                 ))}
               </TableBody>
             </Table>
+            <p className="text-[10px] text-muted-foreground">
+              Perdas usadas: germinação {(DESPERDICIO.germinacao * 100).toFixed(0)}% · mudas→veg{' '}
+              {(DESPERDICIO.mudasParaVegetativa * 100).toFixed(0)}% · veg→mat{' '}
+              {(DESPERDICIO.vegetativaParaMaturacao * 100).toFixed(0)}%. “Passar → …” é a quantidade
+              esperada no transplantio de cada lote.
+            </p>
 
             {alertaMat && (
               <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-100">
@@ -703,7 +737,18 @@ export default function PlanejamentoColheitaContinua() {
                             {dGerm ? (
                               <>
                                 <span className="whitespace-nowrap">{formatDateBr(dGerm)}</span>
-                                <span className="block text-muted-foreground">({r.sementesPorLote} sementes)</span>
+                                <span className="block text-muted-foreground">
+                                  ({r.sementesPorLote.toLocaleString('pt-BR')} sementes)
+                                </span>
+                                <span className="block text-sky-700 dark:text-sky-300">
+                                  passar {r.passarParaVegetativa.toLocaleString('pt-BR')}
+                                  {r.pulaVegetativa ? ' → mat' : ' → veg'}
+                                </span>
+                                {!r.pulaVegetativa ? (
+                                  <span className="block text-violet-700 dark:text-violet-300">
+                                    passar {r.passarParaMaturacao.toLocaleString('pt-BR')} → mat
+                                  </span>
+                                ) : null}
                                 {dColheita && (
                                   <span className="block text-emerald-700 dark:text-emerald-300">
                                     colheita {formatDateBr(dColheita)}

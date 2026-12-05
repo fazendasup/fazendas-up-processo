@@ -18,7 +18,10 @@ import {
   quantidadePlantasPerfilMudas,
 } from "@/lib/utils-farm";
 import { labelPosicaoProducao } from "@/lib/microverdesPhases";
-import { torreReservadaGrelhaBabyLeaf } from "@/lib/planejamentoContinuo";
+import {
+  plantasEsperadasNoTransplantio,
+  torreReservadaGrelhaBabyLeaf,
+} from "@/lib/planejamentoContinuo";
 import {
   resolverFaseDestinoTransplantio,
   type FaseDestinoTransplantioFv,
@@ -340,6 +343,11 @@ export function TransplantioDistribuidoModal({
   const unidadeLabel =
     origemTorre?.fase === "mudas" && projetoTipo === "microverdes" ? "bandejas" : "plantas";
 
+  const esperadoPassar =
+    projetoTipo === "microverdes" || !origemTorre
+      ? { esperadoPassar: origemQtd, perdaPercentual: 0 }
+      : plantasEsperadasNoTransplantio(origemQtd, origemTorre.fase);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
@@ -366,6 +374,15 @@ export function TransplantioDistribuidoModal({
                 <p>
                   <strong>Quantidade:</strong> {origemQtd} {unidadeLabel}
                 </p>
+                {projetoTipo !== "microverdes" && origemQtd > 0 ? (
+                  <p className="col-span-2 text-sm font-medium text-emerald-800">
+                    Devem passar {esperadoPassar.esperadoPassar.toLocaleString("pt-BR")} plantas
+                    {esperadoPassar.perdaPercentual > 0
+                      ? ` (perda esperada ${esperadoPassar.perdaPercentual}%)`
+                      : ""}
+                    .
+                  </p>
+                ) : null}
                 {origemTorre.fase === "mudas" && projetoTipo !== "microverdes" && perfisDisponiveisOrigem.length > 0 && (
                   <p className="col-span-2 text-xs text-muted-foreground">
                     Quantidade por perfil vem do plantio registrado; perfis antigos sem quantidade usam {PLANTAS_POR_PERFIL_FV.mudas}.

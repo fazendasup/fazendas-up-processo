@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { ESTRUTURA_OVERRIDE_FV_12x6 } from '@shared/types';
 import {
   capacidadePorFaseInstalacaoComFiltro,
+  etapasPlantasAPartirDeSementes,
   metaColheitaMaximaPorCapacidade,
+  plantasEsperadasNoTransplantio,
   plantasPorAndarTorre,
   resumoInstalacaoCapacidadeFv,
   sementesParaColheitaEsperada,
@@ -151,6 +153,29 @@ describe('sementesParaColheitaEsperada', () => {
     const baby = sementesParaColheitaEsperada(100, { multiplicadorPlantio: 2 });
     expect(baby).toBeGreaterThanOrEqual(base * 2 - 1);
     expect(baby).toBeLessThanOrEqual(base * 2 + 1);
+  });
+});
+
+describe('etapasPlantasAPartirDeSementes', () => {
+  it('aplica 20% / 10% / 5% em sequência', () => {
+    expect(etapasPlantasAPartirDeSementes(100)).toEqual({
+      aposGerminacao: 80,
+      passarParaVegetativa: 72,
+      passarParaMaturacao: 69,
+    });
+  });
+});
+
+describe('plantasEsperadasNoTransplantio', () => {
+  it('mudas perde 10%; vegetativa perde 5%', () => {
+    expect(plantasEsperadasNoTransplantio(100, 'mudas')).toEqual({
+      esperadoPassar: 90,
+      perdaPercentual: 10,
+    });
+    expect(plantasEsperadasNoTransplantio(100, 'vegetativa')).toEqual({
+      esperadoPassar: 95,
+      perdaPercentual: 5,
+    });
   });
 });
 

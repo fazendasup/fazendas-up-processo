@@ -56,6 +56,48 @@ export function sementesParaColheitaEsperada(
   return Math.ceil(alvo / t);
 }
 
+/** Etapas a partir das sementes do lote (após cada taxa de desperdício). */
+export function etapasPlantasAPartirDeSementes(sementes: number): {
+  aposGerminacao: number;
+  passarParaVegetativa: number;
+  passarParaMaturacao: number;
+} {
+  const s = Math.max(0, Math.floor(sementes));
+  if (s <= 0) {
+    return { aposGerminacao: 0, passarParaVegetativa: 0, passarParaMaturacao: 0 };
+  }
+  const aposGerminacao = Math.ceil(s * (1 - DESPERDICIO.germinacao));
+  const passarParaVegetativa = Math.ceil(
+    aposGerminacao * (1 - DESPERDICIO.mudasParaVegetativa),
+  );
+  const passarParaMaturacao = Math.ceil(
+    passarParaVegetativa * (1 - DESPERDICIO.vegetativaParaMaturacao),
+  );
+  return { aposGerminacao, passarParaVegetativa, passarParaMaturacao };
+}
+
+/**
+ * Quantas plantas devem seguir no transplantio (já com a perda esperada da transição).
+ * Mudas→veg/mat: 10%. Veg→mat: 5%.
+ */
+export function plantasEsperadasNoTransplantio(
+  plantasOrigem: number,
+  faseOrigem: Fase,
+): { esperadoPassar: number; perdaPercentual: number } {
+  const n = Math.max(0, Math.floor(plantasOrigem));
+  if (n <= 0) return { esperadoPassar: 0, perdaPercentual: 0 };
+  const perda =
+    faseOrigem === "mudas"
+      ? DESPERDICIO.mudasParaVegetativa
+      : faseOrigem === "vegetativa"
+        ? DESPERDICIO.vegetativaParaMaturacao
+        : 0;
+  return {
+    esperadoPassar: Math.max(0, Math.floor(n * (1 - perda))),
+    perdaPercentual: Math.round(perda * 100),
+  };
+}
+
 export function diasCicloTotal(diasMudas: number, diasVegetativa: number, diasMaturacao: number): number {
   return GERMINACAO_DIAS + diasMudas + diasVegetativa + diasMaturacao;
 }

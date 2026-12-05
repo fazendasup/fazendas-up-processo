@@ -20,7 +20,10 @@ import {
   quantidadePlantasPerfilMudas,
   andaresDaTorreDeclarados,
 } from "@/lib/utils-farm";
-import { torreReservadaGrelhaBabyLeaf } from "@/lib/planejamentoContinuo";
+import {
+  plantasEsperadasNoTransplantio,
+  torreReservadaGrelhaBabyLeaf,
+} from "@/lib/planejamentoContinuo";
 import {
   labelPosicaoProducao,
   termoUnidadeProducao,
@@ -348,11 +351,19 @@ export function TransplantioVisualPanel({
     perfisDisponiveisKey,
   ]);
 
+  const esperadoPassar = useMemo(() => {
+    if (projetoTipo === "microverdes") {
+      return { esperadoPassar: origemQtd, perdaPercentual: 0 };
+    }
+    return plantasEsperadasNoTransplantio(origemQtd, origemTorre.fase);
+  }, [origemQtd, origemTorre.fase, projetoTipo]);
+
   useEffect(() => {
-    setQuantidadeVao(origemQtd);
+    // Pré-preenche com a quantidade que deve passar (já descontada a perda esperada).
+    setQuantidadeVao(esperadoPassar.esperadoPassar);
     setDestinos([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chave estável dos perfis
-  }, [origemQtd, perfisSelecionadosKey]);
+  }, [esperadoPassar.esperadoPassar, perfisSelecionadosKey]);
 
   const torresDestino = useMemo(() => {
     if (!faseDestino) return [];
@@ -776,6 +787,21 @@ export function TransplantioVisualPanel({
             })()}
 
             <div className="rounded-xl border bg-muted/30 p-4 space-y-3">
+              {projetoTipo !== "microverdes" && origemQtd > 0 ? (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100">
+                  <span className="font-semibold">
+                    Devem passar {esperadoPassar.esperadoPassar.toLocaleString("pt-BR")} plantas
+                  </span>
+                  {esperadoPassar.perdaPercentual > 0 ? (
+                    <span className="text-emerald-800/80 dark:text-emerald-200/80">
+                      {" "}
+                      (perda esperada {esperadoPassar.perdaPercentual}% ·{" "}
+                      {origemTorre.fase === "mudas" ? "mudas → próxima fase" : "vegetativa → maturação"}
+                      ).
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
@@ -829,7 +855,7 @@ export function TransplantioVisualPanel({
               )}
               <p className="text-[11px] text-muted-foreground">
                 Marque os {termoUnidadeProducao(projetoTipo).plural} acima.
-                Depois ajuste quantas vão — o restante vira descarte.
+                O valor sugerido já desconta a perda esperada — ajuste se precisar; o restante vira descarte.
               </p>
             </div>
 
