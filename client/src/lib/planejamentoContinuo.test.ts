@@ -167,14 +167,16 @@ describe('etapasPlantasAPartirDeSementes', () => {
 });
 
 describe('plantasEsperadasNoTransplantio', () => {
-  it('mudas perde 10%; vegetativa perde 5%', () => {
+  it('sempre contabiliza perda no passe (mudas 10%; vegetativa 5%)', () => {
     expect(plantasEsperadasNoTransplantio(100, 'mudas')).toEqual({
       esperadoPassar: 90,
       perdaPercentual: 10,
+      descarteContabilizado: 10,
     });
     expect(plantasEsperadasNoTransplantio(100, 'vegetativa')).toEqual({
       esperadoPassar: 95,
       perdaPercentual: 5,
+      descarteContabilizado: 5,
     });
   });
 });

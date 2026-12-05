@@ -687,10 +687,11 @@ export default function PlanejamentoColheitaContinua() {
               </TableBody>
             </Table>
             <p className="text-[10px] text-muted-foreground">
-              Perdas usadas: germinação {(DESPERDICIO.germinacao * 100).toFixed(0)}% · mudas→veg{' '}
+              Perdas sempre contabilizadas no passe (independente de haver planta morta): germinação{' '}
+              {(DESPERDICIO.germinacao * 100).toFixed(0)}% · mudas→veg{' '}
               {(DESPERDICIO.mudasParaVegetativa * 100).toFixed(0)}% · veg→mat{' '}
-              {(DESPERDICIO.vegetativaParaMaturacao * 100).toFixed(0)}%. “Passar → …” é a quantidade
-              esperada no transplantio de cada lote.
+              {(DESPERDICIO.vegetativaParaMaturacao * 100).toFixed(0)}%. “Passar → …” é o que deve
+              ir para a próxima fase em cada lote.
             </p>
 
             {alertaMat && (

@@ -77,24 +77,27 @@ export function etapasPlantasAPartirDeSementes(sementes: number): {
 }
 
 /**
- * Quantas plantas devem seguir no transplantio (já com a perda esperada da transição).
- * Mudas→veg/mat: 10%. Veg→mat: 5%.
+ * Quantas plantas devem seguir no transplantio.
+ * A taxa de perda é sempre contabilizada no momento do passe (independente de
+ * haver planta morta visível): mudas→próxima 10%; vegetativa→maturação 5%.
  */
 export function plantasEsperadasNoTransplantio(
   plantasOrigem: number,
   faseOrigem: Fase,
-): { esperadoPassar: number; perdaPercentual: number } {
+): { esperadoPassar: number; perdaPercentual: number; descarteContabilizado: number } {
   const n = Math.max(0, Math.floor(plantasOrigem));
-  if (n <= 0) return { esperadoPassar: 0, perdaPercentual: 0 };
+  if (n <= 0) return { esperadoPassar: 0, perdaPercentual: 0, descarteContabilizado: 0 };
   const perda =
     faseOrigem === "mudas"
       ? DESPERDICIO.mudasParaVegetativa
       : faseOrigem === "vegetativa"
         ? DESPERDICIO.vegetativaParaMaturacao
         : 0;
+  const esperadoPassar = Math.max(0, Math.floor(n * (1 - perda)));
   return {
-    esperadoPassar: Math.max(0, Math.floor(n * (1 - perda))),
+    esperadoPassar,
     perdaPercentual: Math.round(perda * 100),
+    descarteContabilizado: Math.max(0, n - esperadoPassar),
   };
 }
 

@@ -345,7 +345,7 @@ export function TransplantioDistribuidoModal({
 
   const esperadoPassar =
     projetoTipo === "microverdes" || !origemTorre
-      ? { esperadoPassar: origemQtd, perdaPercentual: 0 }
+      ? { esperadoPassar: origemQtd, perdaPercentual: 0, descarteContabilizado: 0 }
       : plantasEsperadasNoTransplantio(origemQtd, origemTorre.fase);
 
   return (
@@ -376,9 +376,9 @@ export function TransplantioDistribuidoModal({
                 </p>
                 {projetoTipo !== "microverdes" && origemQtd > 0 ? (
                   <p className="col-span-2 text-sm font-medium text-emerald-800">
-                    Devem passar {esperadoPassar.esperadoPassar.toLocaleString("pt-BR")} plantas
+                    Passar {esperadoPassar.esperadoPassar.toLocaleString("pt-BR")} plantas
                     {esperadoPassar.perdaPercentual > 0
-                      ? ` (perda esperada ${esperadoPassar.perdaPercentual}%)`
+                      ? ` — ${esperadoPassar.perdaPercentual}% de perda sempre contabilizada (${esperadoPassar.descarteContabilizado.toLocaleString("pt-BR")} de descarte), mesmo sem muda morta`
                       : ""}
                     .
                   </p>

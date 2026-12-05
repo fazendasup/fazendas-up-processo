@@ -353,13 +353,17 @@ export function TransplantioVisualPanel({
 
   const esperadoPassar = useMemo(() => {
     if (projetoTipo === "microverdes") {
-      return { esperadoPassar: origemQtd, perdaPercentual: 0 };
+      return {
+        esperadoPassar: origemQtd,
+        perdaPercentual: 0,
+        descarteContabilizado: 0,
+      };
     }
     return plantasEsperadasNoTransplantio(origemQtd, origemTorre.fase);
   }, [origemQtd, origemTorre.fase, projetoTipo]);
 
   useEffect(() => {
-    // Pré-preenche com a quantidade que deve passar (já descontada a perda esperada).
+    // Sempre passa só o que resta após a perda contabilizada (não o total físico).
     setQuantidadeVao(esperadoPassar.esperadoPassar);
     setDestinos([]);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- chave estável dos perfis
@@ -790,14 +794,14 @@ export function TransplantioVisualPanel({
               {projetoTipo !== "microverdes" && origemQtd > 0 ? (
                 <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100">
                   <span className="font-semibold">
-                    Devem passar {esperadoPassar.esperadoPassar.toLocaleString("pt-BR")} plantas
+                    Passar {esperadoPassar.esperadoPassar.toLocaleString("pt-BR")} plantas
                   </span>
                   {esperadoPassar.perdaPercentual > 0 ? (
                     <span className="text-emerald-800/80 dark:text-emerald-200/80">
                       {" "}
-                      (perda esperada {esperadoPassar.perdaPercentual}% ·{" "}
-                      {origemTorre.fase === "mudas" ? "mudas → próxima fase" : "vegetativa → maturação"}
-                      ).
+                      — {esperadoPassar.perdaPercentual}% de perda sempre contabilizada no passe
+                      ({esperadoPassar.descarteContabilizado.toLocaleString("pt-BR")} ficam como
+                      descarte), mesmo se todas as mudas estiverem boas.
                     </span>
                   ) : null}
                 </div>
@@ -820,15 +824,23 @@ export function TransplantioVisualPanel({
                   }
                   value={quantidadeVao}
                   min={0}
-                  max={origemQtd}
+                  max={
+                    projetoTipo === "microverdes"
+                      ? origemQtd
+                      : esperadoPassar.esperadoPassar
+                  }
                   onChange={n => {
-                    setQuantidadeVao(n);
+                    const teto =
+                      projetoTipo === "microverdes"
+                        ? origemQtd
+                        : esperadoPassar.esperadoPassar;
+                    setQuantidadeVao(Math.min(n, teto));
                     setDestinos([]);
                   }}
                 />
                 <div className="text-right">
                   <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                    Descarte
+                    Descarte contabilizado
                   </p>
                   <p
                     className={`text-3xl font-bold tabular-nums ${
@@ -838,7 +850,9 @@ export function TransplantioVisualPanel({
                     {descarteQtd}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    o que não for
+                    {esperadoPassar.perdaPercentual > 0
+                      ? `mín. ${esperadoPassar.descarteContabilizado} (${esperadoPassar.perdaPercentual}%)`
+                      : "o que não for"}
                   </p>
                 </div>
               </div>
@@ -848,14 +862,15 @@ export function TransplantioVisualPanel({
                   <Input
                     value={motivoDescarte}
                     onChange={e => setMotivoDescarte(e.target.value)}
-                    placeholder="Ex.: mudas fracas"
+                    placeholder="Ex.: perda padrão do transplantio"
                     className="h-9"
                   />
                 </div>
               )}
               <p className="text-[11px] text-muted-foreground">
-                Marque os {termoUnidadeProducao(projetoTipo).plural} acima.
-                O valor sugerido já desconta a perda esperada — ajuste se precisar; o restante vira descarte.
+                Marque os {termoUnidadeProducao(projetoTipo).plural} acima. Só se
+                passa a quantidade com a perda já contabilizada; dá para reduzir
+                ainda mais se houver descarte extra.
               </p>
             </div>
 
