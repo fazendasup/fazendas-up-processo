@@ -157,11 +157,11 @@ describe('sementesParaColheitaEsperada', () => {
 });
 
 describe('etapasPlantasAPartirDeSementes', () => {
-  it('aplica 20% / 10% / 5% em sequência', () => {
+  it('aplica 10% / 10% / 5% em sequência', () => {
     expect(etapasPlantasAPartirDeSementes(100)).toEqual({
-      aposGerminacao: 80,
-      passarParaVegetativa: 72,
-      passarParaMaturacao: 69,
+      aposGerminacao: 90,
+      passarParaVegetativa: 81,
+      passarParaMaturacao: 77,
     });
   });
 });

@@ -388,9 +388,11 @@ export default function PlanejamentoColheitaContinua() {
             e distribua as variedades em %. Com colheita alvo, todas as variedades do mix colhem no mesmo dia no 1.º lote;
             com primeiro plantio, a germinação é a mesma data e a colheita prevista varia por receita. Os prazos por fase
             vêm da <strong>receita</strong> de cada variedade. O sistema aplica
-            desperdício: germinação {DESPERDICIO.germinacao * 100}%, mudas→veg {DESPERDICIO.mudasParaVegetativa * 100}%,
-            veg→mat {DESPERDICIO.vegetativaParaMaturacao * 100}% (germinação na receita: dias até ir para mudas).             Taxa
-            combinada até a colheita: {(taxa * 100).toFixed(1)}% das sementes. Baby leaf (12×6): capacidade de colheita conta 1 posição/furo na maturação; sementes dobradas (2 células/furo). Torres padrão: 6×6, 1 planta/furo.
+            desperdício para todas: germinação {DESPERDICIO.germinacao * 100}%, vegetativa{' '}
+            {DESPERDICIO.mudasParaVegetativa * 100}%, maturação {DESPERDICIO.vegetativaParaMaturacao * 100}%
+            (sempre contabilizado no passe). Taxa combinada até a colheita: {(taxa * 100).toFixed(1)}% das
+            sementes. Baby leaf (12×6): capacidade de colheita conta 1 posição/furo na maturação; sementes
+            dobradas (2 células/furo). Torres padrão: 6×6, 1 planta/furo.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -687,9 +689,9 @@ export default function PlanejamentoColheitaContinua() {
               </TableBody>
             </Table>
             <p className="text-[10px] text-muted-foreground">
-              Perdas sempre contabilizadas no passe (independente de haver planta morta): germinação{' '}
-              {(DESPERDICIO.germinacao * 100).toFixed(0)}% · mudas→veg{' '}
-              {(DESPERDICIO.mudasParaVegetativa * 100).toFixed(0)}% · veg→mat{' '}
+              Perdas para todas as variedades (sempre contabilizadas): germinação{' '}
+              {(DESPERDICIO.germinacao * 100).toFixed(0)}% · vegetativa{' '}
+              {(DESPERDICIO.mudasParaVegetativa * 100).toFixed(0)}% · maturação{' '}
               {(DESPERDICIO.vegetativaParaMaturacao * 100).toFixed(0)}%. “Passar → …” é o que deve
               ir para a próxima fase em cada lote.
             </p>

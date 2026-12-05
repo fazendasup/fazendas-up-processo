@@ -28,8 +28,8 @@ export const PLANTAS_POR_PERFIL: Record<Fase, number> = {
 };
 
 export const DESPERDICIO = {
-  /** Não germina */
-  germinacao: 0.2,
+  /** Germinação (todas as variedades) */
+  germinacao: 0.1,
   /** Mudas → vegetativa */
   mudasParaVegetativa: 0.1,
   /** Vegetativa → maturação */
