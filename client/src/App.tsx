@@ -63,6 +63,7 @@ const RastreioEntrega = lazy(() => import(/* @vite-ignore */"./pages/RastreioEnt
 const TerceirosPublicPage = lazy(() => import(/* @vite-ignore */"./pages/TerceirosPublicPage"));
 const TerceirosAdminPage = lazy(() => import(/* @vite-ignore */"./pages/TerceirosAdminPage"));
 const BpfDocumentosPage = lazy(() => import(/* @vite-ignore */"./pages/BpfDocumentosPage"));
+const ProcessamentoPerdasPage = lazy(() => import(/* @vite-ignore */"./pages/ProcessamentoPerdasPage"));
 const NotFound = lazy(() => import(/* @vite-ignore */"./pages/NotFound"));
 
 function RoleRootRoute() {
@@ -195,6 +196,16 @@ function Router() {
           <Route path="/manutencao">
             <ProtectedRoute requiredRole="processo">
               <ManutencaoPage />
+            </ProtectedRoute>
+          </Route>
+          <Route path="/processamento-perdas">
+            <ProtectedRoute requiredRole="processo">
+              <ProcessamentoPerdasPage />
+            </ProtectedRoute>
+          </Route>
+          <Route path="/processamento-perdas/">
+            <ProtectedRoute requiredRole="processo">
+              <ProcessamentoPerdasPage />
             </ProtectedRoute>
           </Route>
           <Route path="/testes/:slug">

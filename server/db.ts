@@ -55,6 +55,8 @@ import {
   tarefas, InsertTarefa,
   registrosColheita, InsertRegistroColheita,
   planosPlantio, InsertPlanoPlantio,
+  processamentoPerdaPadroes, InsertProcessamentoPerdaPadrao,
+  processamentoPerdaLancamentos, InsertProcessamentoPerdaLancamento,
   estoqueItens, InsertEstoqueItem,
   custosProducaoItens,
   InsertCustoProducaoItem,
@@ -6155,4 +6157,140 @@ export async function setVisionTrainingSampleConfirmacao(
     .update(visionTrainingSamples)
     .set({ confirmadoPorAdmin })
     .where(and(eq(visionTrainingSamples.projetoId, projetoId), eq(visionTrainingSamples.id, id)));
+}
+
+// ============================================================
+// Perdas de processamento (natural × avaria)
+// ============================================================
+
+let processamentoPerdasTablesReady = false;
+
+export async function ensureProcessamentoPerdasTables(): Promise<void> {
+  if (processamentoPerdasTablesReady) return;
+  const db = await getDb();
+  if (!db) return;
+  try {
+    await db.execute(sql.raw(`CREATE TABLE IF NOT EXISTS \`processamento_perda_padroes\` (
+      \`id\` int AUTO_INCREMENT NOT NULL,
+      \`projetoId\` int NOT NULL,
+      \`variedadeId\` int NOT NULL,
+      \`perdaNaturalPct\` float NOT NULL DEFAULT 0,
+      \`observacoes\` text,
+      \`updatedById\` int,
+      \`updatedByNome\` varchar(128),
+      \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      \`updatedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (\`id\`),
+      UNIQUE KEY \`proc_perda_padrao_projeto_var\` (\`projetoId\`,\`variedadeId\`)
+    )`));
+    await db.execute(sql.raw(`CREATE TABLE IF NOT EXISTS \`processamento_perda_lancamentos\` (
+      \`id\` int AUTO_INCREMENT NOT NULL,
+      \`projetoId\` int NOT NULL,
+      \`variedadeId\` int NOT NULL,
+      \`variedadeNome\` varchar(128) NOT NULL,
+      \`tipo\` varchar(16) NOT NULL,
+      \`dataProcesso\` date NOT NULL,
+      \`kgEntrada\` float NOT NULL DEFAULT 0,
+      \`kgSaidaBoa\` float NOT NULL DEFAULT 0,
+      \`kgPerda\` float NOT NULL DEFAULT 0,
+      \`etapa\` varchar(48),
+      \`causa\` varchar(48),
+      \`observacoes\` text,
+      \`criadoPorId\` int,
+      \`criadoPorNome\` varchar(128),
+      \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      \`updatedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      PRIMARY KEY (\`id\`),
+      KEY \`proc_perda_lanc_projeto_data\` (\`projetoId\`,\`dataProcesso\`),
+      KEY \`proc_perda_lanc_projeto_var\` (\`projetoId\`,\`variedadeId\`)
+    )`));
+    processamentoPerdasTablesReady = true;
+  } catch (err) {
+    console.error("[Database] ensureProcessamentoPerdasTables:", err);
+  }
+}
+
+export async function listProcessamentoPerdaPadroes(projetoId: number) {
+  await ensureProcessamentoPerdasTables();
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select()
+    .from(processamentoPerdaPadroes)
+    .where(eq(processamentoPerdaPadroes.projetoId, projetoId));
+}
+
+export async function upsertProcessamentoPerdaPadrao(data: InsertProcessamentoPerdaPadrao) {
+  await ensureProcessamentoPerdasTables();
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const existing = await db
+    .select({ id: processamentoPerdaPadroes.id })
+    .from(processamentoPerdaPadroes)
+    .where(
+      and(
+        eq(processamentoPerdaPadroes.projetoId, data.projetoId),
+        eq(processamentoPerdaPadroes.variedadeId, data.variedadeId),
+      ),
+    )
+    .limit(1);
+  if (existing[0]) {
+    await db
+      .update(processamentoPerdaPadroes)
+      .set({
+        perdaNaturalPct: data.perdaNaturalPct,
+        observacoes: data.observacoes ?? null,
+        updatedById: data.updatedById ?? null,
+        updatedByNome: data.updatedByNome ?? null,
+      })
+      .where(eq(processamentoPerdaPadroes.id, existing[0].id));
+    return { id: existing[0].id };
+  }
+  const result = await db.insert(processamentoPerdaPadroes).values(data);
+  return { id: result[0].insertId };
+}
+
+export async function listProcessamentoPerdaLancamentos(
+  projetoId: number,
+  opts?: { variedadeId?: number; tipo?: string; limit?: number },
+) {
+  await ensureProcessamentoPerdasTables();
+  const db = await getDb();
+  if (!db) return [];
+  const lim = Math.min(Math.max(opts?.limit ?? 100, 1), 500);
+  const parts = [eq(processamentoPerdaLancamentos.projetoId, projetoId)];
+  if (opts?.variedadeId != null) {
+    parts.push(eq(processamentoPerdaLancamentos.variedadeId, opts.variedadeId));
+  }
+  if (opts?.tipo) {
+    parts.push(eq(processamentoPerdaLancamentos.tipo, opts.tipo));
+  }
+  return db
+    .select()
+    .from(processamentoPerdaLancamentos)
+    .where(and(...parts))
+    .orderBy(desc(processamentoPerdaLancamentos.dataProcesso), desc(processamentoPerdaLancamentos.id))
+    .limit(lim);
+}
+
+export async function createProcessamentoPerdaLancamento(data: InsertProcessamentoPerdaLancamento) {
+  await ensureProcessamentoPerdasTables();
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const result = await db.insert(processamentoPerdaLancamentos).values(data);
+  return { id: result[0].insertId };
+}
+
+export async function deleteProcessamentoPerdaLancamento(projetoId: number, id: number) {
+  await ensureProcessamentoPerdasTables();
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db
+    .delete(processamentoPerdaLancamentos)
+    .where(
+      and(
+        eq(processamentoPerdaLancamentos.projetoId, projetoId),
+        eq(processamentoPerdaLancamentos.id, id),
+      ),
+    );
 }

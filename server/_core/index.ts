@@ -368,6 +368,16 @@ async function startServer() {
   }
 
   try {
+    const { ensureProcessamentoPerdasTables } = await import("../db");
+    await ensureProcessamentoPerdasTables();
+  } catch (e) {
+    console.error(
+      "[Server] ensureProcessamentoPerdasTables falhou — página de perdas pode falhar:",
+      e instanceof Error ? e.message : e,
+    );
+  }
+
+  try {
     const { ensureItemPedidoProntoColumn } = await import(
       "../comercial/ensure-item-pedido-pronto"
     );

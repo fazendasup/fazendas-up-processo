@@ -11,6 +11,7 @@ const STATIC: Record<string, string> = {
   "/analytics": "Analytics",
   "/germinacao": "Germinação",
   "/manutencao": "Manutenção",
+  "/processamento-perdas": "Perdas de processamento",
   "/testes": "Testes",
   "/estoque": "Estoque",
   "/ciclos": "Ciclos",

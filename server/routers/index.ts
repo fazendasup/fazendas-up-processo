@@ -21,6 +21,7 @@ import { manutencoesRouter } from "./manutencoes";
 import { medicoesCaixaRouter } from "./medicoesCaixa";
 import { perfisRouter } from "./perfis";
 import { planosPlantioRouter } from "./planosPlantio";
+import { processamentoPerdasRouter } from "./processamentoPerdas";
 import { receitasRouter } from "./receitas";
 import { registrosColheitaRouter } from "./registrosColheita";
 import { regrasRouter } from "./regras";
@@ -73,6 +74,7 @@ export const appRouter = router({
   tarefas: tarefasRouter,
   registrosColheita: registrosColheitaRouter,
   planosPlantio: planosPlantioRouter,
+  processamentoPerdas: processamentoPerdasRouter,
   inteligencia: inteligenciaRouter,
   lotes: lotesRouter,
   visao: visaoRouter,

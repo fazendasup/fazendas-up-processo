@@ -1,0 +1,182 @@
+import { projetoIdFromCtx, projectProcedure, adminProjectProcedure, router } from "../_core/trpc";
+import { TRPCError } from "@trpc/server";
+import { z } from "zod";
+import * as db from "../db";
+import {
+  PROCESSAMENTO_CAUSAS_AVARIA,
+  PROCESSAMENTO_ETAPAS,
+  PROCESSAMENTO_TIPOS,
+  calcKgPerdaNatural,
+  calcPctPerda,
+  rendimentoPct,
+  statusVsPadrao,
+} from "../../shared/processamentoPerdas";
+
+const tipoZ = z.enum(PROCESSAMENTO_TIPOS);
+const etapaZ = z.enum(PROCESSAMENTO_ETAPAS);
+const causaZ = z.enum(PROCESSAMENTO_CAUSAS_AVARIA);
+
+function ymd(d: Date | string): string {
+  if (typeof d === "string" && /^\d{4}-\d{2}-\d{2}/.test(d)) return d.slice(0, 10);
+  const x = d instanceof Date ? d : new Date(d);
+  const y = x.getFullYear();
+  const m = String(x.getMonth() + 1).padStart(2, "0");
+  const day = String(x.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+export const processamentoPerdasRouter = router({
+  listPadroes: projectProcedure.query(async ({ ctx }) => {
+    return db.listProcessamentoPerdaPadroes(projetoIdFromCtx(ctx));
+  }),
+
+  upsertPadrao: adminProjectProcedure
+    .input(
+      z.object({
+        variedadeId: z.number().int().positive(),
+        perdaNaturalPct: z.number().min(0).max(100),
+        observacoes: z.string().max(2000).nullable().optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const pid = projetoIdFromCtx(ctx);
+      return db.upsertProcessamentoPerdaPadrao({
+        projetoId: pid,
+        variedadeId: input.variedadeId,
+        perdaNaturalPct: input.perdaNaturalPct,
+        observacoes: input.observacoes?.trim() || null,
+        updatedById: ctx.user.id,
+        updatedByNome: ctx.user.name || "Admin",
+      });
+    }),
+
+  listLancamentos: projectProcedure
+    .input(
+      z
+        .object({
+          variedadeId: z.number().int().positive().optional(),
+          tipo: tipoZ.optional(),
+          limit: z.number().int().min(1).max(500).optional(),
+        })
+        .optional(),
+    )
+    .query(async ({ ctx, input }) => {
+      return db.listProcessamentoPerdaLancamentos(projetoIdFromCtx(ctx), input);
+    }),
+
+  resumoPorVariedade: projectProcedure.query(async ({ ctx }) => {
+    const pid = projetoIdFromCtx(ctx);
+    const [variedades, padroes, lancamentos] = await Promise.all([
+      db.getAllVariedades(pid),
+      db.listProcessamentoPerdaPadroes(pid),
+      db.listProcessamentoPerdaLancamentos(pid, { limit: 500 }),
+    ]);
+    const padraoByVar = new Map(padroes.map((p) => [p.variedadeId, p]));
+    return variedades.map((v) => {
+      const daVar = lancamentos.filter((l) => l.variedadeId === v.id);
+      const naturais = daVar.filter((l) => l.tipo === "natural");
+      const avarias = daVar.filter((l) => l.tipo === "avaria");
+      const kgEntradaNat = naturais.reduce((s, l) => s + Number(l.kgEntrada || 0), 0);
+      const kgPerdaNat = naturais.reduce((s, l) => s + Number(l.kgPerda || 0), 0);
+      const kgSaidaNat = naturais.reduce((s, l) => s + Number(l.kgSaidaBoa || 0), 0);
+      const kgAvaria = avarias.reduce((s, l) => s + Number(l.kgPerda || 0), 0);
+      const kgEntradaAv = avarias.reduce((s, l) => s + Number(l.kgEntrada || 0), 0);
+      const padrao = padraoByVar.get(v.id);
+      const pctNatural = calcPctPerda(kgEntradaNat, kgPerdaNat);
+      return {
+        variedadeId: v.id,
+        variedadeNome: v.nome,
+        padraoPerdaNaturalPct: padrao?.perdaNaturalPct ?? null,
+        lancamentosNatural: naturais.length,
+        lancamentosAvaria: avarias.length,
+        kgEntradaNatural: kgEntradaNat,
+        kgSaidaNatural: kgSaidaNat,
+        kgPerdaNatural: kgPerdaNat,
+        pctPerdaNatural: pctNatural,
+        rendimentoPct: rendimentoPct(kgEntradaNat, kgSaidaNat),
+        statusVsPadrao: statusVsPadrao(pctNatural, padrao?.perdaNaturalPct ?? null),
+        kgAvaria,
+        pctAvaria: calcPctPerda(kgEntradaAv > 0 ? kgEntradaAv : kgEntradaNat, kgAvaria),
+      };
+    });
+  }),
+
+  createLancamento: projectProcedure
+    .input(
+      z.object({
+        variedadeId: z.number().int().positive(),
+        tipo: tipoZ,
+        dataProcesso: z.coerce.date(),
+        kgEntrada: z.number().min(0),
+        kgSaidaBoa: z.number().min(0).optional(),
+        kgPerda: z.number().min(0).optional(),
+        etapa: etapaZ.nullable().optional(),
+        causa: causaZ.nullable().optional(),
+        observacoes: z.string().max(2000).nullable().optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const pid = projetoIdFromCtx(ctx);
+      const variedades = await db.getAllVariedades(pid);
+      const variedade = variedades.find((v) => v.id === input.variedadeId);
+      if (!variedade) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Variedade não encontrada." });
+      }
+
+      let kgEntrada = input.kgEntrada;
+      let kgSaidaBoa = input.kgSaidaBoa ?? 0;
+      let kgPerda = input.kgPerda ?? 0;
+
+      if (input.tipo === "natural") {
+        if (!(kgEntrada > 0)) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Informe o kg de entrada." });
+        }
+        if (input.kgSaidaBoa == null) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Informe o kg de saída boa." });
+        }
+        kgSaidaBoa = input.kgSaidaBoa;
+        if (kgSaidaBoa > kgEntrada) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Saída boa não pode ser maior que a entrada.",
+          });
+        }
+        kgPerda = calcKgPerdaNatural(kgEntrada, kgSaidaBoa);
+      } else {
+        kgPerda = input.kgPerda ?? 0;
+        if (!(kgPerda > 0)) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Informe o kg de avaria." });
+        }
+        if (!input.causa) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Informe a causa da avaria." });
+        }
+        if (!input.etapa) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Informe a etapa do processo." });
+        }
+        kgSaidaBoa = 0;
+      }
+
+      return db.createProcessamentoPerdaLancamento({
+        projetoId: pid,
+        variedadeId: variedade.id,
+        variedadeNome: variedade.nome,
+        tipo: input.tipo,
+        dataProcesso: ymd(input.dataProcesso) as unknown as Date,
+        kgEntrada,
+        kgSaidaBoa,
+        kgPerda,
+        etapa: input.etapa ?? null,
+        causa: input.tipo === "avaria" ? input.causa ?? null : null,
+        observacoes: input.observacoes?.trim() || null,
+        criadoPorId: ctx.user.id,
+        criadoPorNome: ctx.user.name || "Operador",
+      });
+    }),
+
+  deleteLancamento: adminProjectProcedure
+    .input(z.object({ id: z.number().int().positive() }))
+    .mutation(async ({ ctx, input }) => {
+      await db.deleteProcessamentoPerdaLancamento(projetoIdFromCtx(ctx), input.id);
+      return { ok: true };
+    }),
+});

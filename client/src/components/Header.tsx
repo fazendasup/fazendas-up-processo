@@ -67,6 +67,7 @@ import {
   Bell,
   ScrollText,
   FlaskConical,
+  Scale,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -101,6 +102,7 @@ const OPERACAO_TOP_ITEMS: NavItem[] = [
 /** Demais ferramentas de campo — submenu Operação (mesmo padrão do Comercial). */
 const OPERACAO_MENU_ITEMS: NavItem[] = [
   { href: "/planejamento", label: "Plantio", icon: CalendarIcon },
+  { href: "/processamento-perdas", label: "Perdas processamento", icon: Scale },
   { href: "/automacao", label: "Automação", icon: Cpu },
   { href: "/manutencao", label: "Manutenção", icon: Wrench },
   { href: "/bpf", label: "POP e FIT", icon: ScrollText },

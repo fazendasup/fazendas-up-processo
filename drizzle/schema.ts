@@ -1664,3 +1664,51 @@ export const testeDosagens = mysqlTable("teste_dosagens", {
 
 export type TesteDosagem = typeof testeDosagens.$inferSelect;
 export type InsertTesteDosagem = typeof testeDosagens.$inferInsert;
+
+// ---- Perdas de processamento (yield natural × avaria) ----
+export const processamentoPerdaPadroes = mysqlTable(
+  "processamento_perda_padroes",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    projetoId: int("projetoId").notNull(),
+    variedadeId: int("variedadeId").notNull(),
+    /** % de perda natural esperada (ex.: 22 = 22% casca/pontas). */
+    perdaNaturalPct: float("perdaNaturalPct").notNull().default(0),
+    observacoes: text("observacoes"),
+    updatedById: int("updatedById"),
+    updatedByNome: varchar("updatedByNome", { length: 128 }),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  (t) => ({
+    uniqProjetoVariedade: uniqueIndex("proc_perda_padrao_projeto_var").on(t.projetoId, t.variedadeId),
+  }),
+);
+
+export type ProcessamentoPerdaPadrao = typeof processamentoPerdaPadroes.$inferSelect;
+export type InsertProcessamentoPerdaPadrao = typeof processamentoPerdaPadroes.$inferInsert;
+
+export const processamentoPerdaLancamentos = mysqlTable("processamento_perda_lancamentos", {
+  id: int("id").autoincrement().primaryKey(),
+  projetoId: int("projetoId").notNull(),
+  variedadeId: int("variedadeId").notNull(),
+  variedadeNome: varchar("variedadeNome", { length: 128 }).notNull(),
+  /** natural | avaria */
+  tipo: varchar("tipo", { length: 16 }).notNull(),
+  dataProcesso: date("dataProcesso").notNull(),
+  kgEntrada: float("kgEntrada").notNull().default(0),
+  kgSaidaBoa: float("kgSaidaBoa").notNull().default(0),
+  kgPerda: float("kgPerda").notNull().default(0),
+  /** Etapa do fluxo (corte, lavagem, etc.). */
+  etapa: varchar("etapa", { length: 48 }),
+  /** Causa (só avaria). */
+  causa: varchar("causa", { length: 48 }),
+  observacoes: text("observacoes"),
+  criadoPorId: int("criadoPorId"),
+  criadoPorNome: varchar("criadoPorNome", { length: 128 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type ProcessamentoPerdaLancamento = typeof processamentoPerdaLancamentos.$inferSelect;
+export type InsertProcessamentoPerdaLancamento = typeof processamentoPerdaLancamentos.$inferInsert;
