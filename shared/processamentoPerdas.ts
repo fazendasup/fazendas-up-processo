@@ -1,5 +1,10 @@
 /** Perdas de processamento: yield natural vs avaria de processo. */
 
+import {
+  categoriaOperacaoDeCadastro,
+  categoriaOperacaoDoProduto,
+} from "./produtoCategoriaOperacao";
+
 export const PROCESSAMENTO_TIPOS = ["natural", "avaria"] as const;
 export type ProcessamentoPerdaTipo = (typeof PROCESSAMENTO_TIPOS)[number];
 
@@ -82,24 +87,51 @@ export function statusVsPadrao(
   return "ok";
 }
 
-/** Produtos de linha de processamento (legumes / minimamente processados / in natura). */
+function normalizarTextoProc(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Produtos de linha de processamento (legumes / minimamente processados / in natura).
+ * Usa a taxonomia operacional canônica — evita depender só de keywords no nome
+ * (ex.: microverde "Beterraba / Broto" não entra; "Cenoura 3A Kg" entra).
+ */
 export function produtoEhLinhaProcessamento(p: {
   nome: string;
   categoria?: string | null;
   grupoLoja?: string | null;
 }): boolean {
-  const cat = (p.categoria || "").toLowerCase();
-  const grupo = (p.grupoLoja || "").toLowerCase();
-  if (cat.includes("minimamente") || cat.includes("in natura")) return true;
+  const catCadastro = categoriaOperacaoDeCadastro(p.categoria);
+  // Cadastro explícito de outra linha (folhas, microverdes…) não é processamento de legumes.
+  if (
+    catCadastro &&
+    catCadastro !== "Minimamente processados" &&
+    catCadastro !== "In natura"
+  ) {
+    return false;
+  }
+
+  const catOp = categoriaOperacaoDoProduto(p.nome, p.categoria);
+  if (catOp === "Minimamente processados" || catOp === "In natura") return true;
+
+  const grupo = normalizarTextoProc(p.grupoLoja || "");
   if (
     grupo.includes("legume") ||
     grupo.includes("minimamente") ||
     grupo.includes("in natura") ||
-    grupo.includes("verdura")
+    grupo.includes("verdura") ||
+    grupo.includes("hortifruti")
   ) {
     return true;
   }
-  const n = p.nome.toLowerCase();
+
+  // Fallback por nome (cadastro sem categoria/grupo), com acentos normalizados.
+  const n = normalizarTextoProc(p.nome);
   const keywords = [
     "cenoura",
     "batata",
@@ -113,8 +145,11 @@ export function produtoEhLinhaProcessamento(p: {
     "mandioca",
     "inhame",
     "pepino",
-    "pimentão",
+    "pimentao",
     "vagem",
+    "nabo",
+    "rabanete",
+    "rabano",
   ];
   return keywords.some((k) => n.includes(k));
 }

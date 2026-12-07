@@ -36,9 +36,23 @@ describe("processamentoPerdas", () => {
     ).toBe(true);
     expect(
       produtoEhLinhaProcessamento({
+        nome: "Cenoura 3A Kg",
+        categoria: null,
+        grupoLoja: "Verduras/Legumes In Natura",
+      }),
+    ).toBe(true);
+    expect(
+      produtoEhLinhaProcessamento({
         nome: "Alface Crespa Verde 120g",
         categoria: "Folhas",
         grupoLoja: "Folhas",
+      }),
+    ).toBe(false);
+    expect(
+      produtoEhLinhaProcessamento({
+        nome: "Beterraba / Broto 30g",
+        categoria: "Microverdes",
+        grupoLoja: "Microverdes",
       }),
     ).toBe(false);
   });

@@ -34,6 +34,7 @@ import {
   type ProcessamentoEtapa,
   type ProcessamentoPerdaTipo,
 } from "@shared/processamentoPerdas";
+import { categoriaOperacaoDoProduto } from "@shared/produtoCategoriaOperacao";
 import { isOperationalAdminRole } from "@shared/const";
 import { Scale, Plus, Trash2, Leaf, AlertTriangle, Search } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -52,6 +53,24 @@ function fmtKg(n: number) {
 function fmtPct(n: number | null | undefined) {
   if (n == null || Number.isNaN(n)) return "—";
   return `${n.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+}
+
+function matchBuscaProduto(
+  busca: string,
+  nome: string,
+  categoria?: string | null,
+  grupoLoja?: string | null,
+) {
+  const q = busca.trim().toLowerCase();
+  if (!q) return true;
+  const blob = `${nome} ${categoria || ""} ${grupoLoja || ""}`.toLowerCase();
+  if (blob.includes(q)) return true;
+  // "legume(s)" deve achar in natura / minimamente processados mesmo sem a palavra no nome
+  if (q.includes("legume")) {
+    const cat = categoriaOperacaoDoProduto(nome, categoria);
+    return cat === "In natura" || cat === "Minimamente processados";
+  }
+  return false;
 }
 
 export default function ProcessamentoPerdasPage() {
@@ -108,15 +127,8 @@ export default function ProcessamentoPerdasPage() {
   });
 
   const produtos = useMemo(() => {
-    const q = busca.trim().toLowerCase();
     const list = produtosQ.data || [];
-    if (!q) return list;
-    return list.filter(
-      (p) =>
-        p.nome.toLowerCase().includes(q) ||
-        (p.categoria || "").toLowerCase().includes(q) ||
-        (p.grupoLoja || "").toLowerCase().includes(q),
-    );
+    return list.filter((p) => matchBuscaProduto(busca, p.nome, p.categoria, p.grupoLoja));
   }, [produtosQ.data, busca]);
 
   const padraoByProd = useMemo(() => {
@@ -126,10 +138,10 @@ export default function ProcessamentoPerdasPage() {
   }, [padroesQ.data]);
 
   const resumoFiltrado = useMemo(() => {
-    const q = busca.trim().toLowerCase();
     const list = resumoQ.data || [];
-    if (!q) return list;
-    return list.filter((r) => r.produtoNome.toLowerCase().includes(q));
+    return list.filter((r) =>
+      matchBuscaProduto(busca, r.produtoNome, r.categoria, r.grupoLoja),
+    );
   }, [resumoQ.data, busca]);
 
   const [showForm, setShowForm] = useState(false);
@@ -234,8 +246,15 @@ export default function ProcessamentoPerdasPage() {
           </TabsList>
 
           <TabsContent value="resumo" className="space-y-3 mt-4">
-            {produtosQ.isLoading && (
+            {(produtosQ.isLoading || resumoQ.isLoading) && (
               <p className="text-sm text-muted-foreground">Carregando produtos…</p>
+            )}
+            {(produtosQ.isError || resumoQ.isError) && (
+              <p className="text-sm text-destructive">
+                {produtosQ.error?.message ||
+                  resumoQ.error?.message ||
+                  "Não foi possível carregar os produtos comerciais."}
+              </p>
             )}
             <div className="rounded-lg border overflow-x-auto">
               <Table>
@@ -287,7 +306,11 @@ export default function ProcessamentoPerdasPage() {
                       <TableCell className="text-right tabular-nums">{fmtKg(r.kgAvaria)}</TableCell>
                     </TableRow>
                   ))}
-                  {resumoFiltrado.length === 0 && !produtosQ.isLoading && (
+                  {resumoFiltrado.length === 0 &&
+                    !produtosQ.isLoading &&
+                    !resumoQ.isLoading &&
+                    !produtosQ.isError &&
+                    !resumoQ.isError && (
                     <TableRow>
                       <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
                         Nenhum produto de processamento encontrado no catálogo comercial.

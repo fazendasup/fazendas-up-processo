@@ -13,6 +13,7 @@ import {
   rendimentoPct,
   statusVsPadrao,
 } from "../../shared/processamentoPerdas";
+import { categoriaOperacaoDoProduto } from "../../shared/produtoCategoriaOperacao";
 
 const tipoZ = z.enum(PROCESSAMENTO_TIPOS);
 const etapaZ = z.enum(PROCESSAMENTO_ETAPAS);
@@ -47,12 +48,18 @@ async function listProdutosProcessamentoAtivos() {
         grupoLoja: p.grupoLoja,
       }),
     )
-    .map((p) => ({
-      id: p.id,
-      nome: p.nome,
-      categoria: p.categoria,
-      grupoLoja: p.grupoLoja,
-    }));
+    .map((p) => {
+      const categoria =
+        p.categoria?.trim() ||
+        categoriaOperacaoDoProduto(p.nome, p.categoria) ||
+        p.grupoLoja;
+      return {
+        id: p.id,
+        nome: p.nome,
+        categoria: categoria === "Outros" ? p.grupoLoja : categoria,
+        grupoLoja: p.grupoLoja,
+      };
+    });
 }
 
 export const processamentoPerdasRouter = router({
