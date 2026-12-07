@@ -1,4 +1,3 @@
--- v2: perdas de processamento por produto comercial (legumes), não por variedade de cultivo.
 DROP TABLE IF EXISTS `processamento_perda_lancamentos`;
 DROP TABLE IF EXISTS `processamento_perda_padroes`;
 
