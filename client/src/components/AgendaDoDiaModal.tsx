@@ -31,11 +31,16 @@ export function AgendaDoDiaModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl w-[calc(100vw-1.5rem)] max-h-[min(90vh,920px)] overflow-y-auto p-4 sm:p-6 gap-3">
         <DialogHeader className="text-left space-y-1 pr-8">
-          <DialogTitle className="font-display text-xl flex items-center gap-2">
+          <DialogTitle className="font-display text-xl flex flex-wrap items-center gap-x-2 gap-y-1">
             <CalendarCheck className="w-6 h-6 text-primary shrink-0" />
-            {titulo}
+            <span>{titulo}</span>
+            <span className="text-base font-semibold text-foreground/80 normal-case">
+              · {tituloData}
+            </span>
           </DialogTitle>
-          <DialogDescription className="capitalize text-sm">{tituloData}</DialogDescription>
+          <DialogDescription className="sr-only">
+            Agenda de {titulo} para {tituloData}
+          </DialogDescription>
           <p className="text-xs text-muted-foreground pt-1">{agendaModalHint(focus)}</p>
         </DialogHeader>
         <div className="border-t border-border/60 pt-4">

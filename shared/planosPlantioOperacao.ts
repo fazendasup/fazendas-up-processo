@@ -3,19 +3,41 @@
 // (Planejamento — modo simples + página Hoje + snapshot do assistente)
 // ============================================================
 
+/** Interpreta YYYY-MM-DD (ou prefixo) como calendário local — evita UTC meia-noite virar dia anterior. */
+function parseCalendarioLocal(d: Date | string): Date | null {
+  if (d instanceof Date) {
+    if (Number.isNaN(d.getTime())) return null;
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0, 0);
+  }
+  const s = String(d ?? "").trim();
+  if (!s) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (m) {
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0, 0);
+  }
+  const t = new Date(s);
+  if (Number.isNaN(t.getTime())) return null;
+  return new Date(t.getFullYear(), t.getMonth(), t.getDate(), 12, 0, 0, 0);
+}
+
 export function startOfLocalDayTime(d: Date | string): number {
-  const x = new Date(d);
+  const x = parseCalendarioLocal(d);
+  if (!x) return Number.NaN;
   x.setHours(0, 0, 0, 0);
   return x.getTime();
 }
 
 export function ymdLocalKey(d: Date | string): string {
-  const x = new Date(d);
-  if (Number.isNaN(x.getTime())) return "";
+  if (typeof d === "string") {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d.trim());
+    if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  }
+  const x = parseCalendarioLocal(d);
+  if (!x) return "";
   const y = x.getFullYear();
-  const m = String(x.getMonth() + 1).padStart(2, "0");
+  const mo = String(x.getMonth() + 1).padStart(2, "0");
   const day = String(x.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
+  return `${y}-${mo}-${day}`;
 }
 
 export function isPlanoOperacional(p: { status: string }) {
@@ -121,7 +143,8 @@ export function exibirContagemGerminacaoNoTransplantioVegOuMat(
 
 export function formatDatePlano(d: Date | string | null): string {
   if (!d) return "-";
-  const date = d instanceof Date ? d : new Date(d);
+  const date = parseCalendarioLocal(d);
+  if (!date) return "-";
   return date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" });
 }
 
@@ -130,7 +153,15 @@ export function resumoOperacaoPlano(plano: Record<string, unknown>, hojeYmd: str
   const st = plano.status as string;
   if (st === "colhido" || st === "cancelado") return "";
   if (st === "planejado") {
-    return "Próximo passo: iniciar germinação quando a bandeja estiver no processo.";
+    const dGerm = formatDatePlano(plano.dataInicioGerminacao as Date | string | null);
+    const ymdGerm = ymdLocalKey((plano.dataInicioGerminacao as Date | string) ?? "");
+    if (ymdGerm && ymdGerm < hojeYmd) {
+      return `Germinação prevista em ${dGerm} (em atraso) — inicie quando a bandeja estiver pronta.`;
+    }
+    if (ymdGerm && ymdGerm === hojeYmd) {
+      return `Germinação prevista hoje (${dGerm}) — inicie quando a bandeja estiver no processo.`;
+    }
+    return `Germinação prevista em ${dGerm} — inicie quando a bandeja estiver no processo.`;
   }
   if (st === "em_germinacao") {
     const fg = (plano.germinacaoFase as string) || "pendente";

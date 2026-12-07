@@ -255,6 +255,12 @@ function HojePlanoAcaoRow({
           <p className="text-xs text-muted-foreground">
             {plano.variedadeNome ?? '—'} · {qty} plantas · #{plano.id}
           </p>
+          <p className="text-xs font-medium text-foreground/90">
+            Germinação: {formatDatePlano(plano.dataInicioGerminacao ?? null)}
+            {plano.dataColheitaPrevista
+              ? ` · Colheita: ${formatDatePlano(plano.dataColheitaPrevista)}`
+              : ''}
+          </p>
           {resumo ? <p className="text-xs text-foreground/90 leading-snug">{resumo}</p> : null}
         </div>
         {podeOperarPlano && (
@@ -1095,11 +1101,18 @@ export function HojeAgendaPanel({
                   <Card className="border-emerald-500/20">
                     <CardHeader className="pb-2">
                       <div className="flex items-center justify-between gap-2">
-                        <CardTitle className="text-base flex items-center gap-2">
+                        <CardTitle className="text-base flex flex-wrap items-center gap-2">
                           <CalendarClock className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                           Germinação / plantio inicial
                           <span className="text-muted-foreground font-normal text-sm">
                             ({planosFazerAgoraGerminacao.length + eventosPlantioCalendarioGerminacao.length})
+                          </span>
+                          <span className="text-sm font-semibold text-emerald-800 dark:text-emerald-200">
+                            · {new Date().toLocaleDateString('pt-BR', {
+                              day: '2-digit',
+                              month: '2-digit',
+                              year: 'numeric',
+                            })}
                           </span>
                         </CardTitle>
                         <Button variant="outline" size="sm" className="text-xs h-8" asChild>
@@ -1198,6 +1211,13 @@ export function HojeAgendaPanel({
                               >
                                 <span className="font-semibold">{e.rotulo}</span>
                                 <span className="text-foreground/90">{e.variedade}</span>
+                                <span className="text-xs font-medium tabular-nums">
+                                  {new Date().toLocaleDateString('pt-BR', {
+                                    day: '2-digit',
+                                    month: '2-digit',
+                                    year: '2-digit',
+                                  })}
+                                </span>
                                 {e.quantidade != null && (
                                   <span className="text-xs font-mono text-muted-foreground">{e.quantidade} plantas</span>
                                 )}

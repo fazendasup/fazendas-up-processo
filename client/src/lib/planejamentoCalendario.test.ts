@@ -1,36 +1,57 @@
 import { describe, expect, it } from "vitest";
 import { dateKeyLocal, eventosPorDia, type PlanoRow } from "./planejamentoCalendario";
 
+function addDaysYmd(base: Date, days: number): string {
+  const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + days, 12, 0, 0, 0);
+  return dateKeyLocal(d);
+}
+
 function plano(parcial: Partial<PlanoRow> & Pick<PlanoRow, "id" | "status">): PlanoRow {
+  const hoje = new Date();
+  hoje.setHours(12, 0, 0, 0);
   return {
     variedadeNome: "Alface",
     quantidadePlantas: 100,
-    dataInicioGerminacao: "2026-10-20",
-    dataTransplantioMudas: "2026-10-25",
-    dataTransplantioVeg: "2026-11-08",
-    dataTransplantioMat: "2026-11-29",
-    dataColheitaPrevista: "2026-12-27",
+    dataInicioGerminacao: addDaysYmd(hoje, 10),
+    dataTransplantioMudas: addDaysYmd(hoje, 15),
+    dataTransplantioVeg: addDaysYmd(hoje, 29),
+    dataTransplantioMat: addDaysYmd(hoje, 50),
+    dataColheitaPrevista: addDaysYmd(hoje, 78),
     ...parcial,
   };
 }
 
 describe("eventosPorDia somenteProximoMarco", () => {
   it("mostra só a germinação futura e esconde os marcos seguintes", () => {
-    const map = eventosPorDia([plano({ id: 1, status: "planejado" })], { somenteProximoMarco: true });
+    const hoje = new Date();
+    hoje.setHours(12, 0, 0, 0);
+    const germ = addDaysYmd(hoje, 10);
+    const map = eventosPorDia(
+      [plano({ id: 1, status: "planejado", dataInicioGerminacao: germ })],
+      { somenteProximoMarco: true },
+    );
     const dias = [...map.keys()];
-    expect(dias).toEqual(["2026-10-20"]);
-    expect(map.get("2026-10-20")?.map((e) => e.tipo)).toEqual(["germinacao"]);
+    expect(dias).toEqual([germ]);
+    expect(map.get(germ)?.map((e) => e.tipo)).toEqual(["germinacao"]);
   });
 
   it("lote atrasado aparece no dia de hoje", () => {
     const hoje = new Date();
     hoje.setHours(12, 0, 0, 0);
     const map = eventosPorDia(
-      [plano({ id: 2, status: "planejado", dataInicioGerminacao: "2026-01-02" })],
+      [plano({ id: 2, status: "planejado", dataInicioGerminacao: addDaysYmd(hoje, -30) })],
       { somenteProximoMarco: true },
     );
     const hojeKey = dateKeyLocal(hoje);
     expect(map.get(hojeKey)?.[0]?.atrasado).toBe(true);
     expect(map.get(hojeKey)?.[0]?.rotulo.startsWith("Em atraso")).toBe(true);
+  });
+});
+
+describe("formatDatePlano via ymdLocalKey", () => {
+  it("não desloca YYYY-MM-DD por fuso", async () => {
+    const { formatDatePlano, ymdLocalKey } = await import("@shared/planosPlantioOperacao");
+    expect(ymdLocalKey("2026-12-07")).toBe("2026-12-07");
+    expect(formatDatePlano("2026-12-07")).toBe("07/12/26");
   });
 });
