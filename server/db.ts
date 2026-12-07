@@ -5867,7 +5867,21 @@ export async function createPlanoPlantio(data: InsertPlanoPlantio) {
   return { id: result[0].insertId };
 }
 
-/** Plano ativo (não cancelado/colhido) com a mesma variedade e o mesmo dia de germinação. */
+/** Dia de calendário em America/Manaus (UTC-4) — alinhado aos planos gravados como UTC. */
+function ymdAmericaManaus(d: Date): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Manaus",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(d);
+  const y = parts.find((p) => p.type === "year")?.value ?? "0000";
+  const m = parts.find((p) => p.type === "month")?.value ?? "01";
+  const day = parts.find((p) => p.type === "day")?.value ?? "01";
+  return `${y}-${m}-${day}`;
+}
+
+/** Plano ativo (não cancelado/colhido) com a mesma variedade e o mesmo dia de germinação (Manaus). */
 export async function findActivePlanoPlantioSameGermDay(
   projetoId: number,
   variedadeId: number,
@@ -5875,10 +5889,7 @@ export async function findActivePlanoPlantioSameGermDay(
 ): Promise<{ id: number } | undefined> {
   const db = await getDb();
   if (!db) return undefined;
-  const y = dataInicioGerminacao.getFullYear();
-  const m = String(dataInicioGerminacao.getMonth() + 1).padStart(2, "0");
-  const d = String(dataInicioGerminacao.getDate()).padStart(2, "0");
-  const ymd = `${y}-${m}-${d}`;
+  const ymd = ymdAmericaManaus(dataInicioGerminacao);
   const rows = await db
     .select({ id: planosPlantio.id })
     .from(planosPlantio)
@@ -5887,7 +5898,8 @@ export async function findActivePlanoPlantioSameGermDay(
         eq(planosPlantio.projetoId, projetoId),
         eq(planosPlantio.variedadeId, variedadeId),
         sql`${planosPlantio.status} NOT IN ('cancelado', 'colhido')`,
-        sql`DATE(${planosPlantio.dataInicioGerminacao}) = ${ymd}`,
+        // DATETIME sem TZ: interpretamos o valor gravado como UTC e comparamos o dia em Manaus.
+        sql`DATE(CONVERT_TZ(${planosPlantio.dataInicioGerminacao}, '+00:00', '-04:00')) = ${ymd}`,
       ),
     )
     .limit(1);

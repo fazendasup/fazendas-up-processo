@@ -227,14 +227,30 @@ export function eventosPorDia(planos: PlanoRow[], options: EventosPorDiaOptions 
   return map;
 }
 
-/** Uma entrada por variedade + fase no dia (clones do planejador) — mantém o menor planoId. */
+/** Uma entrada por variedade + fase no dia (clones do planejador) — menor planoId, soma quantidades. */
 export function colapsarEventosDuplicadosVariedadeFase(evs: DiaEvento[]): DiaEvento[] {
   const byKey = new Map<string, DiaEvento>();
   for (const e of evs) {
     const k = `${e.tipo}|${e.variedade.trim().toLowerCase()}`;
     const cur = byKey.get(k);
-    if (!cur || e.planoId < cur.planoId) {
+    if (!cur) {
       byKey.set(k, { ...e });
+      continue;
+    }
+    const qCur = cur.quantidade ?? 0;
+    const qNew = e.quantidade ?? 0;
+    if (e.planoId < cur.planoId) {
+      byKey.set(k, {
+        ...e,
+        quantidade: qCur + qNew,
+        atrasado: Boolean(cur.atrasado || e.atrasado),
+      });
+    } else {
+      byKey.set(k, {
+        ...cur,
+        quantidade: qCur + qNew,
+        atrasado: Boolean(cur.atrasado || e.atrasado),
+      });
     }
   }
   return Array.from(byKey.values()).sort(

@@ -63,7 +63,7 @@ describe("formatDatePlano via ymdLocalKey", () => {
 });
 
 describe("colapsarEventosDuplicadosVariedadeFase", () => {
-  it("remove clones da mesma variedade/fase e mantém o menor planoId", () => {
+  it("remove clones da mesma variedade/fase, mantém menor planoId e soma quantidades", () => {
     const evs: DiaEvento[] = [
       { id: "g-1", tipo: "germinacao", rotulo: "Germinar", variedade: "Brida", quantidade: 70, planoId: 1 },
       { id: "g-2", tipo: "germinacao", rotulo: "Germinar", variedade: "Brida", quantidade: 90, planoId: 2 },
@@ -72,7 +72,7 @@ describe("colapsarEventosDuplicadosVariedadeFase", () => {
     const out = colapsarEventosDuplicadosVariedadeFase(evs);
     expect(out).toHaveLength(2);
     const brida = out.find((e) => e.variedade === "Brida");
-    expect(brida?.quantidade).toBe(70);
+    expect(brida?.quantidade).toBe(160);
     expect(brida?.planoId).toBe(1);
   });
 });
