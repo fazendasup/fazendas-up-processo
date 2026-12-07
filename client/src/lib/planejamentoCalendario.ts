@@ -148,9 +148,12 @@ function eventosSomenteProximoMarco(planos: PlanoRow[]): Map<string, DiaEvento[]
     lista.push(evento);
     map.set(key, lista);
   }
-  map.forEach((arr) => {
-    arr.sort(
-      (a, b) => (ORD_FASE[a.tipo] ?? 9) - (ORD_FASE[b.tipo] ?? 9) || a.variedade.localeCompare(b.variedade),
+  map.forEach((arr, key) => {
+    map.set(
+      key,
+      colapsarEventosDuplicadosVariedadeFase(arr).sort(
+        (a, b) => (ORD_FASE[a.tipo] ?? 9) - (ORD_FASE[b.tipo] ?? 9) || a.variedade.localeCompare(b.variedade),
+      ),
     );
   });
   return map;
@@ -216,7 +219,27 @@ export function eventosPorDia(planos: PlanoRow[], options: EventosPorDiaOptions 
       map.set(key, aplicarFiltroOperacionalNoDia(arr, planoPorId));
     });
   }
+
+  // Mesma variedade + mesma fase no mesmo dia: 1 cartão (soma quantidades) — evita clone do planejador.
+  map.forEach((arr, key) => {
+    map.set(key, colapsarEventosDuplicadosVariedadeFase(arr));
+  });
   return map;
+}
+
+/** Uma entrada por variedade + fase no dia (clones do planejador) — mantém o menor planoId. */
+export function colapsarEventosDuplicadosVariedadeFase(evs: DiaEvento[]): DiaEvento[] {
+  const byKey = new Map<string, DiaEvento>();
+  for (const e of evs) {
+    const k = `${e.tipo}|${e.variedade.trim().toLowerCase()}`;
+    const cur = byKey.get(k);
+    if (!cur || e.planoId < cur.planoId) {
+      byKey.set(k, { ...e });
+    }
+  }
+  return Array.from(byKey.values()).sort(
+    (a, b) => (ORD_FASE[a.tipo] ?? 9) - (ORD_FASE[b.tipo] ?? 9) || a.variedade.localeCompare(b.variedade),
+  );
 }
 
 const ORDEM_FASE: DiaEvento['tipo'][] = ['germinacao', 'mudas', 'veg', 'mat', 'colheita'];

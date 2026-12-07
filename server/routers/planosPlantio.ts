@@ -99,20 +99,38 @@ export const planosPlantioRouter = router({
         const total = recorrencia === 'nenhuma' ? 1 : Math.min(52, Math.max(1, repeticoes));
         const ids: number[] = [];
         const baseObs = observacoes?.trim() || '';
+        const projetoId = projetoIdFromCtx(ctx);
+        /** Evita duplicar variedade + dia de germinação (reexecução do planejador / clique duplo). */
+        const germDaysCriados = new Set<string>();
+        let skipped = 0;
 
         for (let i = 0; i < total; i++) {
           const offset = i * stepDays;
+          const germ = addDays(dataInicioGerminacao, offset);
+          const germKey = `${variedadeId}:${germ.getFullYear()}-${String(germ.getMonth() + 1).padStart(2, "0")}-${String(germ.getDate()).padStart(2, "0")}`;
+          if (germDaysCriados.has(germKey)) {
+            skipped += 1;
+            continue;
+          }
+          const existente = await db.findActivePlanoPlantioSameGermDay(projetoId, variedadeId, germ);
+          if (existente) {
+            skipped += 1;
+            germDaysCriados.add(germKey);
+            continue;
+          }
+          germDaysCriados.add(germKey);
+
           const cicloTag = total > 1 ? ` [Ciclo ${i + 1}/${total}]` : '';
           const observacoesPlano = baseObs ? `${baseObs}${cicloTag}` : (cicloTag.trim() || null);
 
           const row: InsertPlanoPlantio = {
-            projetoId: projetoIdFromCtx(ctx),
+            projetoId,
             receitaId,
             receitaNome,
             variedadeId,
             variedadeNome,
             quantidadePlantas,
-            dataInicioGerminacao: addDays(dataInicioGerminacao, offset),
+            dataInicioGerminacao: germ,
             dataTransplantioMudas: addDays(dataTransplantioMudas, offset),
             dataTransplantioVeg: addDays(dataTransplantioVeg, offset),
             dataTransplantioMat: addDays(dataTransplantioMat, offset),
@@ -148,7 +166,15 @@ export const planosPlantioRouter = router({
           }
         }
 
-        return { id: ids[0], ids, count: total };
+        if (ids.length === 0 && skipped > 0) {
+          throw new TRPCError({
+            code: 'CONFLICT',
+            message:
+              `Já existe plano ativo de "${variedadeNome}" na(s) data(s) de germinação pedida(s) — nada novo foi criado (${skipped} ignorado(s)).`,
+          });
+        }
+
+        return { id: ids[0], ids, count: ids.length, skipped };
       }),
     update: adminProjectProcedure
       .input(z.object({

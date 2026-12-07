@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { dateKeyLocal, eventosPorDia, type PlanoRow } from "./planejamentoCalendario";
+import {
+  colapsarEventosDuplicadosVariedadeFase,
+  dateKeyLocal,
+  eventosPorDia,
+  type DiaEvento,
+  type PlanoRow,
+} from "./planejamentoCalendario";
 
 function addDaysYmd(base: Date, days: number): string {
   const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + days, 12, 0, 0, 0);
@@ -53,5 +59,20 @@ describe("formatDatePlano via ymdLocalKey", () => {
     const { formatDatePlano, ymdLocalKey } = await import("@shared/planosPlantioOperacao");
     expect(ymdLocalKey("2026-12-07")).toBe("2026-12-07");
     expect(formatDatePlano("2026-12-07")).toBe("07/12/26");
+  });
+});
+
+describe("colapsarEventosDuplicadosVariedadeFase", () => {
+  it("remove clones da mesma variedade/fase e mantém o menor planoId", () => {
+    const evs: DiaEvento[] = [
+      { id: "g-1", tipo: "germinacao", rotulo: "Germinar", variedade: "Brida", quantidade: 70, planoId: 1 },
+      { id: "g-2", tipo: "germinacao", rotulo: "Germinar", variedade: "Brida", quantidade: 90, planoId: 2 },
+      { id: "g-3", tipo: "germinacao", rotulo: "Germinar", variedade: "Crespa", quantidade: 100, planoId: 3 },
+    ];
+    const out = colapsarEventosDuplicadosVariedadeFase(evs);
+    expect(out).toHaveLength(2);
+    const brida = out.find((e) => e.variedade === "Brida");
+    expect(brida?.quantidade).toBe(70);
+    expect(brida?.planoId).toBe(1);
   });
 });

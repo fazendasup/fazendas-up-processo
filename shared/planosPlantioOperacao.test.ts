@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isPlanoAtrasado, marcoAtualDoPlano } from "./planosPlantioOperacao";
+import {
+  dedupePlanosGerminacaoPorVariedadeDia,
+  filtrarPlanosSomenteGerminacaoPlantio,
+  isPlanoAtrasado,
+  marcoAtualDoPlano,
+} from "./planosPlantioOperacao";
 
 function plano(status: string, datas: Partial<Record<string, string>> = {}) {
   return {
@@ -48,5 +53,27 @@ describe("marcoAtualDoPlano", () => {
   it("colhido sai do cronograma", () => {
     expect(marcoAtualDoPlano(plano("colhido"), hoje)).toBeNull();
     expect(isPlanoAtrasado(plano("colhido", { colheita: "2026-10-01" }), hoje.getTime())).toBe(false);
+  });
+});
+
+describe("dedupePlanosGerminacaoPorVariedadeDia", () => {
+  it("mantém só 1 planejado atrasado por variedade (o mais antigo)", () => {
+    const lista = [
+      { id: 2, variedadeId: 75, status: "planejado", dataInicioGerminacao: "2026-10-05" },
+      { id: 1, variedadeId: 75, status: "planejado", dataInicioGerminacao: "2026-10-01" },
+      { id: 3, variedadeId: 82, status: "planejado", dataInicioGerminacao: "2026-10-02" },
+    ];
+    const out = dedupePlanosGerminacaoPorVariedadeDia(lista, "2026-10-11");
+    expect(out.map((p) => p.id).sort()).toEqual([1, 3]);
+  });
+
+  it("no dia da germinação colapsa clones da mesma variedade", () => {
+    const lista = [
+      { id: 10, variedadeId: 75, status: "planejado", dataInicioGerminacao: "2026-10-11" },
+      { id: 11, variedadeId: 75, status: "planejado", dataInicioGerminacao: "2026-10-11" },
+    ];
+    const out = filtrarPlanosSomenteGerminacaoPlantio(lista, hoje);
+    expect(out).toHaveLength(1);
+    expect(out[0].id).toBe(10);
   });
 });

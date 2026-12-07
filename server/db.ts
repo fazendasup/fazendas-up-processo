@@ -5867,6 +5867,33 @@ export async function createPlanoPlantio(data: InsertPlanoPlantio) {
   return { id: result[0].insertId };
 }
 
+/** Plano ativo (não cancelado/colhido) com a mesma variedade e o mesmo dia de germinação. */
+export async function findActivePlanoPlantioSameGermDay(
+  projetoId: number,
+  variedadeId: number,
+  dataInicioGerminacao: Date,
+): Promise<{ id: number } | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+  const y = dataInicioGerminacao.getFullYear();
+  const m = String(dataInicioGerminacao.getMonth() + 1).padStart(2, "0");
+  const d = String(dataInicioGerminacao.getDate()).padStart(2, "0");
+  const ymd = `${y}-${m}-${d}`;
+  const rows = await db
+    .select({ id: planosPlantio.id })
+    .from(planosPlantio)
+    .where(
+      and(
+        eq(planosPlantio.projetoId, projetoId),
+        eq(planosPlantio.variedadeId, variedadeId),
+        sql`${planosPlantio.status} NOT IN ('cancelado', 'colhido')`,
+        sql`DATE(${planosPlantio.dataInicioGerminacao}) = ${ymd}`,
+      ),
+    )
+    .limit(1);
+  return rows[0];
+}
+
 export async function updatePlanoPlantio(projetoId: number, id: number, data: Partial<InsertPlanoPlantio>) {
   const db = await getDb();
   if (!db) throw new Error("Database not available");

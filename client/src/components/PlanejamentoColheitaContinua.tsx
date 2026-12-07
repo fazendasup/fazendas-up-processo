@@ -348,7 +348,7 @@ export default function PlanejamentoColheitaContinua() {
           : `1.º plantio (germinação) ${dataReferencia}`;
 
       try {
-        await createMutation.mutateAsync({
+        const res = await createMutation.mutateAsync({
           receitaId: r.receita.id,
           receitaNome: r.receita.nome,
           variedadeId: r.variedadeId,
@@ -365,7 +365,11 @@ export default function PlanejamentoColheitaContinua() {
           intervaloDiasPersonalizado: intervaloDias,
           repeticoes: nLotes,
         });
-        criados += nLotes;
+        criados += Number(res?.count ?? 0);
+        const ignorados = Number(res?.skipped ?? 0);
+        if (ignorados > 0) {
+          toast.message(`"${r.nome}": ${ignorados} ciclo(s) já existiam na mesma data — ignorados.`);
+        }
       } catch {
         return;
       }
