@@ -2,12 +2,14 @@ import { projetoIdFromCtx, projectProcedure, adminProjectProcedure, router } fro
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import * as db from "../db";
+import { getComercialPrisma } from "../comercial/db";
 import {
   PROCESSAMENTO_CAUSAS_AVARIA,
   PROCESSAMENTO_ETAPAS,
   PROCESSAMENTO_TIPOS,
   calcKgPerdaNatural,
   calcPctPerda,
+  produtoEhLinhaProcessamento,
   rendimentoPct,
   statusVsPadrao,
 } from "../../shared/processamentoPerdas";
@@ -25,7 +27,47 @@ function ymd(d: Date | string): string {
   return `${y}-${m}-${day}`;
 }
 
+async function listProdutosProcessamentoAtivos() {
+  const prisma = getComercialPrisma();
+  const rows = await prisma.produtoComercial.findMany({
+    where: { ativo: true },
+    select: {
+      id: true,
+      nome: true,
+      categoria: true,
+      grupoLoja: true,
+    },
+    orderBy: { nome: "asc" },
+  });
+  return rows
+    .filter((p) =>
+      produtoEhLinhaProcessamento({
+        nome: p.nome,
+        categoria: p.categoria,
+        grupoLoja: p.grupoLoja,
+      }),
+    )
+    .map((p) => ({
+      id: p.id,
+      nome: p.nome,
+      categoria: p.categoria,
+      grupoLoja: p.grupoLoja,
+    }));
+}
+
 export const processamentoPerdasRouter = router({
+  listProdutos: projectProcedure.query(async () => {
+    try {
+      return await listProdutosProcessamentoAtivos();
+    } catch (e) {
+      console.error("[processamentoPerdas.listProdutos]", e);
+      throw new TRPCError({
+        code: "INTERNAL_SERVER_ERROR",
+        message: "Não foi possível carregar os produtos comerciais.",
+      });
+    }
+  }),
+
   listPadroes: projectProcedure.query(async ({ ctx }) => {
     return db.listProcessamentoPerdaPadroes(projetoIdFromCtx(ctx));
   }),
@@ -33,16 +75,39 @@ export const processamentoPerdasRouter = router({
   upsertPadrao: adminProjectProcedure
     .input(
       z.object({
-        variedadeId: z.number().int().positive(),
+        produtoComercialId: z.string().min(1).max(64),
         perdaNaturalPct: z.number().min(0).max(100),
         observacoes: z.string().max(2000).nullable().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
       const pid = projetoIdFromCtx(ctx);
+      const produtos = await listProdutosProcessamentoAtivos();
+      const produto = produtos.find((p) => p.id === input.produtoComercialId);
+      if (!produto) {
+        // ainda permite padrão se produto existir no catálogo (mesmo fora do filtro)
+        const prisma = getComercialPrisma();
+        const full = await prisma.produtoComercial.findUnique({
+          where: { id: input.produtoComercialId },
+          select: { id: true, nome: true, ativo: true },
+        });
+        if (!full?.ativo) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Produto não encontrado." });
+        }
+        return db.upsertProcessamentoPerdaPadrao({
+          projetoId: pid,
+          produtoComercialId: full.id,
+          produtoNome: full.nome,
+          perdaNaturalPct: input.perdaNaturalPct,
+          observacoes: input.observacoes?.trim() || null,
+          updatedById: ctx.user.id,
+          updatedByNome: ctx.user.name || "Admin",
+        });
+      }
       return db.upsertProcessamentoPerdaPadrao({
         projetoId: pid,
-        variedadeId: input.variedadeId,
+        produtoComercialId: produto.id,
+        produtoNome: produto.nome,
         perdaNaturalPct: input.perdaNaturalPct,
         observacoes: input.observacoes?.trim() || null,
         updatedById: ctx.user.id,
@@ -54,7 +119,7 @@ export const processamentoPerdasRouter = router({
     .input(
       z
         .object({
-          variedadeId: z.number().int().positive().optional(),
+          produtoComercialId: z.string().min(1).max(64).optional(),
           tipo: tipoZ.optional(),
           limit: z.number().int().min(1).max(500).optional(),
         })
@@ -64,28 +129,30 @@ export const processamentoPerdasRouter = router({
       return db.listProcessamentoPerdaLancamentos(projetoIdFromCtx(ctx), input);
     }),
 
-  resumoPorVariedade: projectProcedure.query(async ({ ctx }) => {
+  resumoPorProduto: projectProcedure.query(async ({ ctx }) => {
     const pid = projetoIdFromCtx(ctx);
-    const [variedades, padroes, lancamentos] = await Promise.all([
-      db.getAllVariedades(pid),
+    const [produtos, padroes, lancamentos] = await Promise.all([
+      listProdutosProcessamentoAtivos(),
       db.listProcessamentoPerdaPadroes(pid),
       db.listProcessamentoPerdaLancamentos(pid, { limit: 500 }),
     ]);
-    const padraoByVar = new Map(padroes.map((p) => [p.variedadeId, p]));
-    return variedades.map((v) => {
-      const daVar = lancamentos.filter((l) => l.variedadeId === v.id);
-      const naturais = daVar.filter((l) => l.tipo === "natural");
-      const avarias = daVar.filter((l) => l.tipo === "avaria");
+    const padraoByProd = new Map(padroes.map((p) => [p.produtoComercialId, p]));
+    return produtos.map((p) => {
+      const daProd = lancamentos.filter((l) => l.produtoComercialId === p.id);
+      const naturais = daProd.filter((l) => l.tipo === "natural");
+      const avarias = daProd.filter((l) => l.tipo === "avaria");
       const kgEntradaNat = naturais.reduce((s, l) => s + Number(l.kgEntrada || 0), 0);
       const kgPerdaNat = naturais.reduce((s, l) => s + Number(l.kgPerda || 0), 0);
       const kgSaidaNat = naturais.reduce((s, l) => s + Number(l.kgSaidaBoa || 0), 0);
       const kgAvaria = avarias.reduce((s, l) => s + Number(l.kgPerda || 0), 0);
       const kgEntradaAv = avarias.reduce((s, l) => s + Number(l.kgEntrada || 0), 0);
-      const padrao = padraoByVar.get(v.id);
+      const padrao = padraoByProd.get(p.id);
       const pctNatural = calcPctPerda(kgEntradaNat, kgPerdaNat);
       return {
-        variedadeId: v.id,
-        variedadeNome: v.nome,
+        produtoComercialId: p.id,
+        produtoNome: p.nome,
+        categoria: p.categoria,
+        grupoLoja: p.grupoLoja,
         padraoPerdaNaturalPct: padrao?.perdaNaturalPct ?? null,
         lancamentosNatural: naturais.length,
         lancamentosAvaria: avarias.length,
@@ -104,7 +171,7 @@ export const processamentoPerdasRouter = router({
   createLancamento: projectProcedure
     .input(
       z.object({
-        variedadeId: z.number().int().positive(),
+        produtoComercialId: z.string().min(1).max(64),
         tipo: tipoZ,
         dataProcesso: z.coerce.date(),
         kgEntrada: z.number().min(0),
@@ -117,10 +184,13 @@ export const processamentoPerdasRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const pid = projetoIdFromCtx(ctx);
-      const variedades = await db.getAllVariedades(pid);
-      const variedade = variedades.find((v) => v.id === input.variedadeId);
-      if (!variedade) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "Variedade não encontrada." });
+      const prisma = getComercialPrisma();
+      const produto = await prisma.produtoComercial.findUnique({
+        where: { id: input.produtoComercialId },
+        select: { id: true, nome: true, ativo: true },
+      });
+      if (!produto?.ativo) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Produto não encontrado." });
       }
 
       let kgEntrada = input.kgEntrada;
@@ -158,8 +228,8 @@ export const processamentoPerdasRouter = router({
 
       return db.createProcessamentoPerdaLancamento({
         projetoId: pid,
-        variedadeId: variedade.id,
-        variedadeNome: variedade.nome,
+        produtoComercialId: produto.id,
+        produtoNome: produto.nome,
         tipo: input.tipo,
         dataProcesso: ymd(input.dataProcesso) as unknown as Date,
         kgEntrada,

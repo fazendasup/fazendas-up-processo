@@ -35,17 +35,14 @@ import {
   type ProcessamentoPerdaTipo,
 } from "@shared/processamentoPerdas";
 import { isOperationalAdminRole } from "@shared/const";
-import { Scale, Plus, Trash2, Leaf, AlertTriangle } from "lucide-react";
+import { Scale, Plus, Trash2, Leaf, AlertTriangle, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
 function hojeIsoLocal() {
   const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 function fmtKg(n: number) {
@@ -62,15 +59,16 @@ export default function ProcessamentoPerdasPage() {
   const isAdmin = isOperationalAdminRole(user?.role);
   const utils = trpc.useUtils();
 
-  const variedadesQ = trpc.variedades.list.useQuery();
+  const produtosQ = trpc.processamentoPerdas.listProdutos.useQuery();
   const padroesQ = trpc.processamentoPerdas.listPadroes.useQuery();
-  const resumoQ = trpc.processamentoPerdas.resumoPorVariedade.useQuery();
+  const resumoQ = trpc.processamentoPerdas.resumoPorProduto.useQuery();
   const [filtroTipo, setFiltroTipo] = useState<"todos" | ProcessamentoPerdaTipo>("todos");
-  const [filtroVar, setFiltroVar] = useState<string>("todos");
+  const [filtroProd, setFiltroProd] = useState<string>("todos");
+  const [busca, setBusca] = useState("");
 
   const lancQ = trpc.processamentoPerdas.listLancamentos.useQuery({
     tipo: filtroTipo === "todos" ? undefined : filtroTipo,
-    variedadeId: filtroVar === "todos" ? undefined : Number(filtroVar),
+    produtoComercialId: filtroProd === "todos" ? undefined : filtroProd,
     limit: 150,
   });
 
@@ -79,7 +77,7 @@ export default function ProcessamentoPerdasPage() {
       toast.success("Lançamento registrado");
       await Promise.all([
         utils.processamentoPerdas.listLancamentos.invalidate(),
-        utils.processamentoPerdas.resumoPorVariedade.invalidate(),
+        utils.processamentoPerdas.resumoPorProduto.invalidate(),
       ]);
       setShowForm(false);
       resetForm();
@@ -92,7 +90,7 @@ export default function ProcessamentoPerdasPage() {
       toast.success("Padrão salvo");
       await Promise.all([
         utils.processamentoPerdas.listPadroes.invalidate(),
-        utils.processamentoPerdas.resumoPorVariedade.invalidate(),
+        utils.processamentoPerdas.resumoPorProduto.invalidate(),
       ]);
     },
     onError: (e) => toast.error(e.message),
@@ -103,25 +101,40 @@ export default function ProcessamentoPerdasPage() {
       toast.success("Lançamento removido");
       await Promise.all([
         utils.processamentoPerdas.listLancamentos.invalidate(),
-        utils.processamentoPerdas.resumoPorVariedade.invalidate(),
+        utils.processamentoPerdas.resumoPorProduto.invalidate(),
       ]);
     },
     onError: (e) => toast.error(e.message),
   });
 
-  const variedades = useMemo(
-    () => [...(variedadesQ.data || [])].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")),
-    [variedadesQ.data],
-  );
-  const padraoByVar = useMemo(() => {
-    const m = new Map<number, number>();
-    for (const p of padroesQ.data || []) m.set(p.variedadeId, p.perdaNaturalPct);
+  const produtos = useMemo(() => {
+    const q = busca.trim().toLowerCase();
+    const list = produtosQ.data || [];
+    if (!q) return list;
+    return list.filter(
+      (p) =>
+        p.nome.toLowerCase().includes(q) ||
+        (p.categoria || "").toLowerCase().includes(q) ||
+        (p.grupoLoja || "").toLowerCase().includes(q),
+    );
+  }, [produtosQ.data, busca]);
+
+  const padraoByProd = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const p of padroesQ.data || []) m.set(p.produtoComercialId, p.perdaNaturalPct);
     return m;
   }, [padroesQ.data]);
 
+  const resumoFiltrado = useMemo(() => {
+    const q = busca.trim().toLowerCase();
+    const list = resumoQ.data || [];
+    if (!q) return list;
+    return list.filter((r) => r.produtoNome.toLowerCase().includes(q));
+  }, [resumoQ.data, busca]);
+
   const [showForm, setShowForm] = useState(false);
   const [tipo, setTipo] = useState<ProcessamentoPerdaTipo>("natural");
-  const [variedadeId, setVariedadeId] = useState("");
+  const [produtoId, setProdutoId] = useState("");
   const [dataProcesso, setDataProcesso] = useState(hojeIsoLocal());
   const [kgEntrada, setKgEntrada] = useState("");
   const [kgSaida, setKgSaida] = useState("");
@@ -129,11 +142,11 @@ export default function ProcessamentoPerdasPage() {
   const [etapa, setEtapa] = useState<ProcessamentoEtapa | "">("");
   const [causa, setCausa] = useState<ProcessamentoCausaAvaria | "">("");
   const [obs, setObs] = useState("");
-  const [padraoDraft, setPadraoDraft] = useState<Record<number, string>>({});
+  const [padraoDraft, setPadraoDraft] = useState<Record<string, string>>({});
 
   function resetForm() {
     setTipo("natural");
-    setVariedadeId("");
+    setProdutoId("");
     setDataProcesso(hojeIsoLocal());
     setKgEntrada("");
     setKgSaida("");
@@ -153,26 +166,25 @@ export default function ProcessamentoPerdasPage() {
 
   function submitLancamento(e: React.FormEvent) {
     e.preventDefault();
-    if (!variedadeId) {
-      toast.error("Selecione a variedade");
+    if (!produtoId) {
+      toast.error("Selecione o produto");
       return;
     }
     const entrada = Number(kgEntrada.replace(",", "."));
     if (tipo === "natural") {
-      const saida = Number(kgSaida.replace(",", "."));
       createMut.mutate({
-        variedadeId: Number(variedadeId),
+        produtoComercialId: produtoId,
         tipo: "natural",
         dataProcesso: new Date(`${dataProcesso}T12:00:00`),
         kgEntrada: entrada,
-        kgSaidaBoa: saida,
+        kgSaidaBoa: Number(kgSaida.replace(",", ".")),
         etapa: etapa || null,
         observacoes: obs || null,
       });
       return;
     }
     createMut.mutate({
-      variedadeId: Number(variedadeId),
+      produtoComercialId: produtoId,
       tipo: "avaria",
       dataProcesso: new Date(`${dataProcesso}T12:00:00`),
       kgEntrada: Number.isFinite(entrada) ? entrada : 0,
@@ -194,9 +206,8 @@ export default function ProcessamentoPerdasPage() {
               Perdas de processamento
             </h1>
             <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
-              Separe o <strong>desperdício natural</strong> (rendimento do processo: casca, pontas)
-              da <strong>avaria de processo</strong> (lavagem, sanitizante, tempo, refrigeração).
-              Padrão e lançamentos por variedade.
+              Produtos da linha de legumes / minimamente processados (catálogo comercial). Separe{" "}
+              <strong>desperdício natural</strong> de <strong>avaria de processo</strong>.
             </p>
           </div>
           <Button onClick={() => setShowForm(true)} className="gap-1.5">
@@ -205,31 +216,47 @@ export default function ProcessamentoPerdasPage() {
           </Button>
         </div>
 
+        <div className="relative max-w-md">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            className="pl-9"
+            placeholder="Buscar produto (cenoura, batata…)"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+          />
+        </div>
+
         <Tabs defaultValue="resumo">
           <TabsList>
-            <TabsTrigger value="resumo">Resumo por variedade</TabsTrigger>
+            <TabsTrigger value="resumo">Resumo por produto</TabsTrigger>
             <TabsTrigger value="lancamentos">Lançamentos</TabsTrigger>
             <TabsTrigger value="padroes">Padrões (yield)</TabsTrigger>
           </TabsList>
 
           <TabsContent value="resumo" className="space-y-3 mt-4">
+            {produtosQ.isLoading && (
+              <p className="text-sm text-muted-foreground">Carregando produtos…</p>
+            )}
             <div className="rounded-lg border overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Variedade</TableHead>
+                    <TableHead>Produto</TableHead>
+                    <TableHead>Categoria</TableHead>
                     <TableHead className="text-right">Padrão natural</TableHead>
                     <TableHead className="text-right">Perda natural</TableHead>
                     <TableHead className="text-right">Rendimento</TableHead>
                     <TableHead className="text-right">vs padrão</TableHead>
                     <TableHead className="text-right">Avaria (kg)</TableHead>
-                    <TableHead className="text-right">% avaria</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(resumoQ.data || []).map((r) => (
-                    <TableRow key={r.variedadeId}>
-                      <TableCell className="font-medium">{r.variedadeNome}</TableCell>
+                  {resumoFiltrado.map((r) => (
+                    <TableRow key={r.produtoComercialId}>
+                      <TableCell className="font-medium">{r.produtoNome}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">
+                        {r.categoria || r.grupoLoja || "—"}
+                      </TableCell>
                       <TableCell className="text-right tabular-nums">
                         {fmtPct(r.padraoPerdaNaturalPct)}
                       </TableCell>
@@ -258,19 +285,21 @@ export default function ProcessamentoPerdasPage() {
                         </span>
                       </TableCell>
                       <TableCell className="text-right tabular-nums">{fmtKg(r.kgAvaria)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{fmtPct(r.pctAvaria)}</TableCell>
                     </TableRow>
                   ))}
-                  {(resumoQ.data || []).length === 0 && (
+                  {resumoFiltrado.length === 0 && !produtosQ.isLoading && (
                     <TableRow>
                       <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
-                        Nenhuma variedade cadastrada.
+                        Nenhum produto de processamento encontrado no catálogo comercial.
                       </TableCell>
                     </TableRow>
                   )}
                 </TableBody>
               </Table>
             </div>
+            <p className="text-xs text-muted-foreground">
+              {resumoFiltrado.length} produto(s) · legumes, in natura e minimamente processados
+            </p>
           </TabsContent>
 
           <TabsContent value="lancamentos" className="space-y-3 mt-4">
@@ -285,15 +314,15 @@ export default function ProcessamentoPerdasPage() {
                   <SelectItem value="avaria">Avaria</SelectItem>
                 </SelectContent>
               </Select>
-              <Select value={filtroVar} onValueChange={setFiltroVar}>
-                <SelectTrigger className="w-[240px]">
-                  <SelectValue placeholder="Variedade" />
+              <Select value={filtroProd} onValueChange={setFiltroProd}>
+                <SelectTrigger className="w-[280px]">
+                  <SelectValue placeholder="Produto" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="todos">Todas as variedades</SelectItem>
-                  {variedades.map((v) => (
-                    <SelectItem key={v.id} value={String(v.id)}>
-                      {v.nome}
+                  <SelectItem value="todos">Todos os produtos</SelectItem>
+                  {(produtosQ.data || []).map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.nome}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -305,7 +334,7 @@ export default function ProcessamentoPerdasPage() {
                   <TableRow>
                     <TableHead>Data</TableHead>
                     <TableHead>Tipo</TableHead>
-                    <TableHead>Variedade</TableHead>
+                    <TableHead>Produto</TableHead>
                     <TableHead className="text-right">Entrada</TableHead>
                     <TableHead className="text-right">Saída / perda</TableHead>
                     <TableHead>Etapa / causa</TableHead>
@@ -342,7 +371,7 @@ export default function ProcessamentoPerdasPage() {
                             {LABEL_TIPO[l.tipo as ProcessamentoPerdaTipo] || l.tipo}
                           </span>
                         </TableCell>
-                        <TableCell>{l.variedadeNome}</TableCell>
+                        <TableCell>{l.produtoNome}</TableCell>
                         <TableCell className="text-right tabular-nums">{fmtKg(l.kgEntrada)} kg</TableCell>
                         <TableCell className="text-right tabular-nums text-sm">
                           {l.tipo === "natural" ? (
@@ -394,13 +423,12 @@ export default function ProcessamentoPerdasPage() {
           <TabsContent value="padroes" className="space-y-3 mt-4">
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-base">Padrão de desperdício natural por variedade</CardTitle>
+                <CardTitle className="text-base">Padrão de desperdício natural por produto</CardTitle>
                 <CardDescription>
-                  Ex.: cenoura descascada 20–25%. Só admin altera. Usado para comparar o rendimento
-                  real dos lançamentos.
+                  Ex.: cenoura descascada 20–25%. Só admin altera.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-2">
+              <CardContent>
                 {!isAdmin && (
                   <p className="text-xs text-muted-foreground mb-2">
                     Somente admin pode editar os padrões.
@@ -410,20 +438,23 @@ export default function ProcessamentoPerdasPage() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Variedade</TableHead>
+                        <TableHead>Produto</TableHead>
                         <TableHead className="w-40">Perda natural esperada (%)</TableHead>
                         <TableHead className="w-28" />
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {variedades.map((v) => {
-                        const atual = padraoByVar.get(v.id);
-                        const draft =
-                          padraoDraft[v.id] ??
-                          (atual != null ? String(atual) : "");
+                      {produtos.map((p) => {
+                        const atual = padraoByProd.get(p.id);
+                        const draft = padraoDraft[p.id] ?? (atual != null ? String(atual) : "");
                         return (
-                          <TableRow key={v.id}>
-                            <TableCell>{v.nome}</TableCell>
+                          <TableRow key={p.id}>
+                            <TableCell>
+                              <div>{p.nome}</div>
+                              <div className="text-[10px] text-muted-foreground">
+                                {p.categoria || p.grupoLoja || ""}
+                              </div>
+                            </TableCell>
                             <TableCell>
                               <Input
                                 type="number"
@@ -433,7 +464,7 @@ export default function ProcessamentoPerdasPage() {
                                 disabled={!isAdmin}
                                 value={draft}
                                 onChange={(e) =>
-                                  setPadraoDraft((prev) => ({ ...prev, [v.id]: e.target.value }))
+                                  setPadraoDraft((prev) => ({ ...prev, [p.id]: e.target.value }))
                                 }
                                 placeholder="ex. 22"
                               />
@@ -451,7 +482,7 @@ export default function ProcessamentoPerdasPage() {
                                       return;
                                     }
                                     upsertPadrao.mutate({
-                                      variedadeId: v.id,
+                                      produtoComercialId: p.id,
                                       perdaNaturalPct: n,
                                     });
                                   }}
@@ -484,10 +515,7 @@ export default function ProcessamentoPerdasPage() {
                 <form className="space-y-3" onSubmit={submitLancamento}>
                   <div className="space-y-1.5">
                     <Label>Tipo</Label>
-                    <Select
-                      value={tipo}
-                      onValueChange={(v) => setTipo(v as ProcessamentoPerdaTipo)}
-                    >
+                    <Select value={tipo} onValueChange={(v) => setTipo(v as ProcessamentoPerdaTipo)}>
                       <SelectTrigger>
                         <SelectValue />
                       </SelectTrigger>
@@ -498,18 +526,16 @@ export default function ProcessamentoPerdasPage() {
                     </Select>
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Variedade</Label>
-                    <Select value={variedadeId} onValueChange={setVariedadeId}>
+                    <Label>Produto</Label>
+                    <Select value={produtoId} onValueChange={setProdutoId}>
                       <SelectTrigger>
-                        <SelectValue placeholder="Selecione" />
+                        <SelectValue placeholder="Cenoura, batata…" />
                       </SelectTrigger>
                       <SelectContent>
-                        {variedades.map((v) => (
-                          <SelectItem key={v.id} value={String(v.id)}>
-                            {v.nome}
-                            {padraoByVar.has(v.id)
-                              ? ` (padrão ${padraoByVar.get(v.id)}%)`
-                              : ""}
+                        {(produtosQ.data || []).map((p) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            {p.nome}
+                            {padraoByProd.has(p.id) ? ` (padrão ${padraoByProd.get(p.id)}%)` : ""}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -550,9 +576,6 @@ export default function ProcessamentoPerdasPage() {
                         <p className="text-xs text-muted-foreground">
                           Perda natural: <strong>{fmtKg(previewNatural.perda)} kg</strong> (
                           {fmtPct(previewNatural.pct)})
-                          {variedadeId && padraoByVar.has(Number(variedadeId))
-                            ? ` · padrão ${padraoByVar.get(Number(variedadeId))}%`
-                            : ""}
                         </p>
                       )}
                     </>
@@ -621,7 +644,9 @@ export default function ProcessamentoPerdasPage() {
                       <Label>Etapa (opcional)</Label>
                       <Select
                         value={etapa || "__none__"}
-                        onValueChange={(v) => setEtapa(v === "__none__" ? "" : (v as ProcessamentoEtapa))}
+                        onValueChange={(v) =>
+                          setEtapa(v === "__none__" ? "" : (v as ProcessamentoEtapa))
+                        }
                       >
                         <SelectTrigger>
                           <SelectValue placeholder="Opcional" />

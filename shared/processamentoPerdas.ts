@@ -70,7 +70,7 @@ export function rendimentoPct(kgEntrada: number, kgSaidaBoa: number): number | n
   return Math.round((kgSaidaBoa / kgEntrada) * 10000) / 100;
 }
 
-/** Compara % perda natural observada com o padrão da variedade. */
+/** Compara % perda natural observada com o padrão do produto. */
 export function statusVsPadrao(
   pctObservado: number | null,
   padraoPct: number | null,
@@ -80,4 +80,41 @@ export function statusVsPadrao(
   if (pctObservado > padraoPct + toleranciaPp) return "acima";
   if (pctObservado < padraoPct - toleranciaPp) return "abaixo";
   return "ok";
+}
+
+/** Produtos de linha de processamento (legumes / minimamente processados / in natura). */
+export function produtoEhLinhaProcessamento(p: {
+  nome: string;
+  categoria?: string | null;
+  grupoLoja?: string | null;
+}): boolean {
+  const cat = (p.categoria || "").toLowerCase();
+  const grupo = (p.grupoLoja || "").toLowerCase();
+  if (cat.includes("minimamente") || cat.includes("in natura")) return true;
+  if (
+    grupo.includes("legume") ||
+    grupo.includes("minimamente") ||
+    grupo.includes("in natura") ||
+    grupo.includes("verdura")
+  ) {
+    return true;
+  }
+  const n = p.nome.toLowerCase();
+  const keywords = [
+    "cenoura",
+    "batata",
+    "cebola",
+    "beterraba",
+    "alho",
+    "repolho",
+    "tomate",
+    "abobrinha",
+    "chuchu",
+    "mandioca",
+    "inhame",
+    "pepino",
+    "pimentão",
+    "vagem",
+  ];
+  return keywords.some((k) => n.includes(k));
 }

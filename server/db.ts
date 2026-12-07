@@ -6170,10 +6170,19 @@ export async function ensureProcessamentoPerdasTables(): Promise<void> {
   const db = await getDb();
   if (!db) return;
   try {
+    // v1 usava variedadeId; v2 usa produto comercial. Recria se schema antigo.
+    try {
+      await db.execute(sql.raw("SELECT `produtoComercialId` FROM `processamento_perda_padroes` LIMIT 0"));
+    } catch {
+      await db.execute(sql.raw("DROP TABLE IF EXISTS `processamento_perda_lancamentos`"));
+      await db.execute(sql.raw("DROP TABLE IF EXISTS `processamento_perda_padroes`"));
+    }
+
     await db.execute(sql.raw(`CREATE TABLE IF NOT EXISTS \`processamento_perda_padroes\` (
       \`id\` int AUTO_INCREMENT NOT NULL,
       \`projetoId\` int NOT NULL,
-      \`variedadeId\` int NOT NULL,
+      \`produtoComercialId\` varchar(64) NOT NULL,
+      \`produtoNome\` varchar(200) NOT NULL,
       \`perdaNaturalPct\` float NOT NULL DEFAULT 0,
       \`observacoes\` text,
       \`updatedById\` int,
@@ -6181,13 +6190,13 @@ export async function ensureProcessamentoPerdasTables(): Promise<void> {
       \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
       \`updatedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       PRIMARY KEY (\`id\`),
-      UNIQUE KEY \`proc_perda_padrao_projeto_var\` (\`projetoId\`,\`variedadeId\`)
+      UNIQUE KEY \`proc_perda_padrao_projeto_prod\` (\`projetoId\`,\`produtoComercialId\`)
     )`));
     await db.execute(sql.raw(`CREATE TABLE IF NOT EXISTS \`processamento_perda_lancamentos\` (
       \`id\` int AUTO_INCREMENT NOT NULL,
       \`projetoId\` int NOT NULL,
-      \`variedadeId\` int NOT NULL,
-      \`variedadeNome\` varchar(128) NOT NULL,
+      \`produtoComercialId\` varchar(64) NOT NULL,
+      \`produtoNome\` varchar(200) NOT NULL,
       \`tipo\` varchar(16) NOT NULL,
       \`dataProcesso\` date NOT NULL,
       \`kgEntrada\` float NOT NULL DEFAULT 0,
@@ -6202,7 +6211,7 @@ export async function ensureProcessamentoPerdasTables(): Promise<void> {
       \`updatedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       PRIMARY KEY (\`id\`),
       KEY \`proc_perda_lanc_projeto_data\` (\`projetoId\`,\`dataProcesso\`),
-      KEY \`proc_perda_lanc_projeto_var\` (\`projetoId\`,\`variedadeId\`)
+      KEY \`proc_perda_lanc_projeto_prod\` (\`projetoId\`,\`produtoComercialId\`)
     )`));
     processamentoPerdasTablesReady = true;
   } catch (err) {
@@ -6230,7 +6239,7 @@ export async function upsertProcessamentoPerdaPadrao(data: InsertProcessamentoPe
     .where(
       and(
         eq(processamentoPerdaPadroes.projetoId, data.projetoId),
-        eq(processamentoPerdaPadroes.variedadeId, data.variedadeId),
+        eq(processamentoPerdaPadroes.produtoComercialId, data.produtoComercialId),
       ),
     )
     .limit(1);
@@ -6238,6 +6247,7 @@ export async function upsertProcessamentoPerdaPadrao(data: InsertProcessamentoPe
     await db
       .update(processamentoPerdaPadroes)
       .set({
+        produtoNome: data.produtoNome,
         perdaNaturalPct: data.perdaNaturalPct,
         observacoes: data.observacoes ?? null,
         updatedById: data.updatedById ?? null,
@@ -6252,15 +6262,15 @@ export async function upsertProcessamentoPerdaPadrao(data: InsertProcessamentoPe
 
 export async function listProcessamentoPerdaLancamentos(
   projetoId: number,
-  opts?: { variedadeId?: number; tipo?: string; limit?: number },
+  opts?: { produtoComercialId?: string; tipo?: string; limit?: number },
 ) {
   await ensureProcessamentoPerdasTables();
   const db = await getDb();
   if (!db) return [];
   const lim = Math.min(Math.max(opts?.limit ?? 100, 1), 500);
   const parts = [eq(processamentoPerdaLancamentos.projetoId, projetoId)];
-  if (opts?.variedadeId != null) {
-    parts.push(eq(processamentoPerdaLancamentos.variedadeId, opts.variedadeId));
+  if (opts?.produtoComercialId) {
+    parts.push(eq(processamentoPerdaLancamentos.produtoComercialId, opts.produtoComercialId));
   }
   if (opts?.tipo) {
     parts.push(eq(processamentoPerdaLancamentos.tipo, opts.tipo));
