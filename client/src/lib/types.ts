@@ -243,6 +243,12 @@ export interface CaixaAgua {
   torreIds: string[];
   medicoes: MedicaoCaixa[];
   aplicacoes: AplicacaoCaixa[];
+  /** Volume nominal em litros (NULL = legado/não informado). */
+  volumeLitros?: number | null;
+  /** Slug da caixa principal (vasos comunicantes maturação). */
+  caixaPrincipalId?: string | null;
+  /** Circuito: normal | conectado | isolado. */
+  circuito?: string | null;
 }
 
 export interface MedicaoCaixa {

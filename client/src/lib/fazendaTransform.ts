@@ -145,6 +145,9 @@ export function transformFazendaLoadAllResponse(raw: unknown): FazendaData {
       torreIds,
       medicoes,
       aplicacoes,
+      volumeLitros: c.volumeLitros != null ? Number(c.volumeLitros) : undefined,
+      caixaPrincipalId: c.caixaPrincipalId != null ? (caixaSlugMap.get(c.caixaPrincipalId) ?? undefined) : undefined,
+      circuito: c.circuito ?? undefined,
     };
   });
 

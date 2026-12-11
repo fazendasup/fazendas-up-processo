@@ -25,7 +25,8 @@
   "sistemico": "Infinito e Cercobin são o mesmo protocolo preventivo. No máximo 1 de cada por fase de 10 dias (vegetativa e maturação). Nunca em Mudas.",
   "variantes": {
     "310": { "litros": 310, "h2o2": "1,0 ml", "thyper": "6,2 ml", "infinito": "20 ml", "cercobin": "6 g", "bio": "31 ml" },
-    "500": { "litros": 500, "h2o2": "1,5 ml", "thyper": "10 ml", "infinito": "35 ml", "cercobin": "10 g", "bio": "50 ml" }
+    "500": { "litros": 500, "h2o2": "1,5 ml", "thyper": "10 ml", "infinito": "35 ml", "cercobin": "10 g", "bio": "50 ml" },
+    "4500": { "litros": 4500, "h2o2": "13,5 ml", "thyper": "90 ml", "infinito": "315 ml", "cercobin": "90 g", "bio": "450 ml" }
   },
   "pdfs": [
     { "variante": "310", "arquivo": "Protocolo_Fases_14d_310L.pdf", "rotulo": "PDF 310 L" },

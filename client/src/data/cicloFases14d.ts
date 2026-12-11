@@ -1,6 +1,6 @@
 import protocolo from "../../../docs/erp/ciclo_fases_14d_quimicos.json";
 
-export type VarianteTanque = "310" | "500";
+export type VarianteTanque = "310" | "500" | "4500";
 export type FaseProtocoloId = "mudas" | "vegetativa" | "maturacao";
 
 export const protocoloFases14d = protocolo;
@@ -128,6 +128,7 @@ function notasDoProduto(trecho: string): string[] {
 export function cartoesSolucao(): CartaoSolucao[] {
   const tanque310 = dosesDaVariante("310");
   const tanque500 = dosesDaVariante("500");
+  const tanque4500 = dosesDaVariante("4500");
   return [
     {
       id: "koh",
@@ -155,6 +156,7 @@ export function cartoesSolucao(): CartaoSolucao[] {
       linhas: [
         { rotulo: "310 L", valor: tanque310.thyper },
         { rotulo: "500 L", valor: tanque500.thyper },
+        { rotulo: "4500 L", valor: tanque4500.thyper },
       ],
       notas: [
         "Alvo ~20 ppm (prevenção NFT). Até ~40 ppm se houver pressão de Pythium.",
@@ -174,6 +176,7 @@ export function cartoesSolucao(): CartaoSolucao[] {
       linhas: [
         { rotulo: "310 L", valor: tanque310.infinito },
         { rotulo: "500 L", valor: tanque500.infinito },
+        { rotulo: "4500 L", valor: tanque4500.infinito },
       ],
       notas: notasDoProduto("Infinito"),
       aviso: "Folga 1 dia após Thyper. Preferir 24 h.",
@@ -190,6 +193,7 @@ export function cartoesSolucao(): CartaoSolucao[] {
       linhas: [
         { rotulo: "310 L", valor: tanque310.cercobin },
         { rotulo: "500 L", valor: tanque500.cercobin },
+        { rotulo: "4500 L", valor: tanque4500.cercobin },
       ],
       notas: notasDoProduto("Cercobin"),
       aviso: "Pelo menos 3 dias depois do Infinito, em dia sem Thyper.",

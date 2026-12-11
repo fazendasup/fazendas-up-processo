@@ -17,4 +17,22 @@ export const caixasAguaRouter = router({
     .mutation(async ({ ctx, input }) => {
       return db.createCaixaAgua({ ...input, projetoId: projetoIdFromCtx(ctx) });
     }),
+
+  /** Alterna circuito de satélite maturação (conectado ↔ isolado). */
+  setCircuito: projectProcedure
+    .input(
+      z.object({
+        caixaAguaId: z.number(),
+        circuito: z.enum(["conectado", "isolado"]),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      return db.setCircuitoCaixaAgua(projetoIdFromCtx(ctx), input.caixaAguaId, input.circuito);
+    }),
+
+  /** Migra caixas de maturação existentes para vasos comunicantes. */
+  ensureVasosComunicantes: adminProjectProcedure.mutation(async ({ ctx }) => {
+    await db.ensureMaturacaoVasosComunicantes(projetoIdFromCtx(ctx));
+    return { ok: true };
+  }),
 });

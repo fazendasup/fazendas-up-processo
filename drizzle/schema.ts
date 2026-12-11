@@ -236,6 +236,17 @@ export const caixasAgua = mysqlTable(
     slug: varchar("slug", { length: 64 }).notNull(),
     nome: varchar("nome", { length: 128 }).notNull(),
     fase: varchar("fase", { length: 32 }).notNull(),
+    /** Volume nominal em litros (NULL = legado/não informado). */
+    volumeLitros: int("volumeLitros"),
+    /** FK conceitual para a caixa principal (vasos comunicantes). NULL = caixa independente ou é a principal. */
+    caixaPrincipalId: int("caixaPrincipalId"),
+    /**
+     * Circuito da caixa:
+     * - `normal`    = mudas/vegetativa/legado (sem vasos comunicantes)
+     * - `conectado` = satélite de maturação ligada à principal
+     * - `isolado`   = satélite cortada para aplicação individual
+     */
+    circuito: varchar("circuito", { length: 16 }).notNull().default("normal"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
     updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   },

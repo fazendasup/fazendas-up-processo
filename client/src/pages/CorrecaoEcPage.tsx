@@ -1132,7 +1132,7 @@ export default function CorrecaoEcPage({ publicMode = false }: { publicMode?: bo
 
                     <p className="text-[11px] text-muted-foreground leading-relaxed">
                       Se na prática a queda for maior ou menor, ajuste o fator do ácido abaixo até bater com o
-                      histórico (caixas 310 L e 500 L usam o mesmo fator por litro).
+                      histórico (caixas 310, 500 e 4500 L usam o mesmo fator por litro).
                     </p>
                   </CardContent>
                 </Card>
@@ -1155,7 +1155,7 @@ export default function CorrecaoEcPage({ publicMode = false }: { publicMode?: bo
             ) : (
               <Card>
                 <CardContent className="py-8 text-center text-sm text-muted-foreground">
-                  Preencha volume (310 ou 500 L), pH atual e pH alvo. Se o alvo for maior → hidróxido de
+                  Preencha volume (310, 500 ou 4500 L), pH atual e pH alvo. Se o alvo for maior → hidróxido de
                   potássio; se for menor → ácido fosfórico.
                 </CardContent>
               </Card>

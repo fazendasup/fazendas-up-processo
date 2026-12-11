@@ -60,8 +60,8 @@ export const H3PO4_ESTOQUE_FRACAO_V = H3PO4_ESTOQUE_ML_PRODUTO / (H3PO4_ESTOQUE_
  */
 export const FATOR_ML_ESTOQUE_ACIDO_POR_L_POR_PH_PADRAO = 0.05;
 
-/** Volumes de caixa usados na operação. */
-export const VOLUMES_CAIXA_PH_L = [310, 500] as const;
+/** Volumes de caixa usados na operação (inclui maturação principal 4500 L). */
+export const VOLUMES_CAIXA_PH_L = [310, 500, 4500] as const;
 
 export type EntradaCorrecaoPhKoh = {
   volumeCaixaL: number;

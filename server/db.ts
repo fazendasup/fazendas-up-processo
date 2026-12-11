@@ -12,6 +12,12 @@ import {
   torreMudasViraMicroverdes,
 } from "../shared/mudasBandejas";
 import {
+  SLUG_CAIXA_MATURACAO_PRINCIPAL,
+  NOME_CAIXA_MATURACAO_PRINCIPAL,
+  VOLUME_CAIXA_MATURACAO_PRINCIPAL_L,
+  VOLUME_CAIXA_MATURACAO_ISOLADA_L,
+} from "../shared/maturacaoCaixaPrincipal";
+import {
   hojeYmdSaoPaulo,
   instanteMeioDia,
   reagendarCaldasAposAplicar,
@@ -2290,6 +2296,26 @@ export async function createTorreComEstrutura(params: {
   let caixaId: number | null = params.caixaAguaId ?? null;
   if (caixaId == null && params.fase === "mudas") {
     caixaId = await findOrCreateCaixaMudasCompartilhada(projetoId);
+  } else if (caixaId == null && params.fase === "maturacao") {
+    await ensureCaixasAguaMaturacaoColumns();
+    const principalId = await findOrCreateCaixaMaturacaoPrincipal(projetoId);
+    const slugBase = params.nome
+      .toLowerCase()
+      .replace(/\s+/g, "-")
+      .replace(/[^a-z0-9-]/g, "")
+      .slice(0, 40);
+    const caixaSlug = `ca-${slugBase || "mat"}-${Date.now().toString(36)}`;
+    const caixaNome = `Caixa ${params.nome}`.slice(0, 128);
+    const created = await dbConn.insert(caixasAgua).values({
+      projetoId,
+      slug: caixaSlug,
+      nome: caixaNome,
+      fase: "maturacao",
+      volumeLitros: VOLUME_CAIXA_MATURACAO_ISOLADA_L,
+      caixaPrincipalId: principalId,
+      circuito: "conectado",
+    });
+    caixaId = Number(created[0].insertId);
   } else if (caixaId == null) {
     const slugBase = params.nome
       .toLowerCase()
@@ -2691,6 +2717,7 @@ export async function deleteEstoqueItem(projetoId: number, id: number) {
 export async function getAllCaixasAgua(projetoId: number) {
   const db = await getDb();
   if (!db) return [];
+  await ensureCaixasAguaMaturacaoColumns();
   return db.select().from(caixasAgua).where(eq(caixasAgua.projetoId, projetoId));
 }
 
@@ -2710,6 +2737,38 @@ export async function createCaixaAgua(data: InsertCaixaAgua) {
   if (!db) throw new Error("Database not available");
   const result = await db.insert(caixasAgua).values(data);
   return { id: result[0].insertId };
+}
+
+/** Alterna circuito de uma caixa satélite de maturação (conectado ↔ isolado). */
+export async function setCircuitoCaixaAgua(
+  projetoId: number,
+  caixaAguaId: number,
+  circuito: "conectado" | "isolado",
+): Promise<{ ok: boolean; message: string }> {
+  const dbConn = await getDb();
+  if (!dbConn) throw new Error("Database not available");
+  await ensureCaixasAguaMaturacaoColumns();
+
+  const rows = await dbConn
+    .select()
+    .from(caixasAgua)
+    .where(and(eq(caixasAgua.projetoId, projetoId), eq(caixasAgua.id, caixaAguaId)))
+    .limit(1);
+  const caixa = rows[0];
+  if (!caixa) return { ok: false, message: "Caixa não encontrada." };
+  if (caixa.caixaPrincipalId == null) {
+    return { ok: false, message: "Só caixas satélite (com principal) podem alternar circuito." };
+  }
+  await dbConn
+    .update(caixasAgua)
+    .set({ circuito })
+    .where(eq(caixasAgua.id, caixaAguaId));
+  return {
+    ok: true,
+    message: circuito === "isolado"
+      ? "Caixa isolada — aplicações individuais nesta caixa."
+      : "Caixa religada ao circuito principal.",
+  };
 }
 
 // ============================================================
@@ -3551,8 +3610,19 @@ export async function loadFullFazendaData(projetoId: number) {
   await ensurePerfisReceitaIdColumn();
   await ensurePerfisQuantidadePlantasColumn();
   await ensureLotesProducaoSchema();
+  await ensureCaixasAguaMaturacaoColumns();
 
   const projetoMeta = await getProjetoRow(projetoId);
+
+  // Self-heal: link existing maturação caixas to principal (vasos comunicantes)
+  if (projetoMeta?.tipo === "fazenda_vertical") {
+    try {
+      await ensureMaturacaoVasosComunicantes(projetoId);
+    } catch (err) {
+      console.error("[Database] ensureMaturacaoVasosComunicantes:", err);
+    }
+  }
+
   const omitCaixaAguaModulo =
     projetoMeta?.tipo === "microverdes" && projetoMeta.usarCaixaAgua === false;
 
@@ -4160,6 +4230,105 @@ export async function ensureMedicoesCaixaTemperaturaColumn(): Promise<void> {
     if (isMysqlDuplicateColumnError(err)) return;
     if (/doesn't exist/i.test(msg) || /ER_NO_SUCH_TABLE/i.test(msg)) return;
     console.error("[Database] ensureMedicoesCaixaTemperaturaColumn:", err);
+  }
+}
+
+/** Garante colunas de vasos comunicantes em `caixas_agua` (migração 0068). */
+export async function ensureCaixasAguaMaturacaoColumns(): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  const stmts = [
+    "ALTER TABLE `caixas_agua` ADD COLUMN `volumeLitros` int NULL",
+    "ALTER TABLE `caixas_agua` ADD COLUMN `caixaPrincipalId` int NULL",
+    "ALTER TABLE `caixas_agua` ADD COLUMN `circuito` varchar(16) NOT NULL DEFAULT 'normal'",
+  ];
+  for (const stmt of stmts) {
+    try {
+      await db.execute(sql.raw(stmt));
+    } catch (err: unknown) {
+      if (isMysqlDuplicateColumnError(err)) continue;
+      const msg = err instanceof Error ? err.message : String(err);
+      if (/doesn't exist/i.test(msg) || /ER_NO_SUCH_TABLE/i.test(msg)) return;
+      console.error("[Database] ensureCaixasAguaMaturacaoColumns:", err);
+    }
+  }
+}
+
+/** Encontra ou cria a caixa principal de maturação (vasos comunicantes, 4500 L). */
+export async function findOrCreateCaixaMaturacaoPrincipal(projetoId: number): Promise<number> {
+  const dbConn = await getDb();
+  if (!dbConn) throw new Error("Database not available");
+
+  await ensureCaixasAguaMaturacaoColumns();
+
+  const porSlug = await dbConn
+    .select({ id: caixasAgua.id })
+    .from(caixasAgua)
+    .where(
+      and(
+        eq(caixasAgua.projetoId, projetoId),
+        eq(caixasAgua.slug, SLUG_CAIXA_MATURACAO_PRINCIPAL),
+      ),
+    )
+    .limit(1);
+  if (porSlug[0]) return porSlug[0].id;
+
+  const result = await dbConn.insert(caixasAgua).values({
+    projetoId,
+    slug: SLUG_CAIXA_MATURACAO_PRINCIPAL,
+    nome: NOME_CAIXA_MATURACAO_PRINCIPAL,
+    fase: "maturacao",
+    volumeLitros: VOLUME_CAIXA_MATURACAO_PRINCIPAL_L,
+    circuito: "normal",
+  });
+  return Number(result[0].insertId);
+}
+
+/**
+ * Liga todas as torres de maturação do projeto ao modelo de vasos comunicantes.
+ * Cria a caixa principal; para cada caixa de torre maturação existente,
+ * define caixaPrincipalId e circuito='conectado' (a menos que já esteja 'isolado').
+ */
+export async function ensureMaturacaoVasosComunicantes(projetoId: number): Promise<void> {
+  const dbConn = await getDb();
+  if (!dbConn) return;
+
+  await ensureCaixasAguaMaturacaoColumns();
+  const principalId = await findOrCreateCaixaMaturacaoPrincipal(projetoId);
+
+  const torreMat = await dbConn
+    .select({ id: torres.id, caixaAguaId: torres.caixaAguaId, fase: torres.fase })
+    .from(torres)
+    .where(and(eq(torres.projetoId, projetoId), eq(torres.fase, "maturacao")));
+
+  const caixaIds = new Set<number>();
+  for (const t of torreMat) {
+    if (t.caixaAguaId != null && t.caixaAguaId !== principalId) {
+      caixaIds.add(t.caixaAguaId);
+    }
+  }
+
+  for (const caixaId of caixaIds) {
+    const rows = await dbConn
+      .select({ circuito: caixasAgua.circuito, volumeLitros: caixasAgua.volumeLitros })
+      .from(caixasAgua)
+      .where(eq(caixasAgua.id, caixaId))
+      .limit(1);
+    const row = rows[0];
+    if (!row) continue;
+    const updates: Record<string, unknown> = {
+      caixaPrincipalId: principalId,
+    };
+    if (row.circuito !== "isolado") {
+      updates.circuito = "conectado";
+    }
+    if (row.volumeLitros == null) {
+      updates.volumeLitros = VOLUME_CAIXA_MATURACAO_ISOLADA_L;
+    }
+    await dbConn
+      .update(caixasAgua)
+      .set(updates)
+      .where(eq(caixasAgua.id, caixaId));
   }
 }
 
@@ -5256,6 +5425,7 @@ export async function ensureFvDefaultInfrastructure(projetoId: number): Promise<
     });
   }
 
+  // Maturação: createTorreComEstrutura already creates satellite caixas linked to principal
   for (let t = 1; t <= 10; t++) {
     await createTorreComEstrutura({
       projetoId,
@@ -5264,7 +5434,6 @@ export async function ensureFvDefaultInfrastructure(projetoId: number): Promise<
       fase: "maturacao",
       numAndares: 9,
       numeroTorre: 4 + t,
-      // Baby leaf / 12×6 nas primeiras maturação (labels 1–2 após numeração invertida na fazenda).
       estruturaOverrideJson: t <= 2 ? JSON.stringify(ESTRUTURA_OVERRIDE_FV_12x6) : null,
     });
   }
@@ -5272,7 +5441,7 @@ export async function ensureFvDefaultInfrastructure(projetoId: number): Promise<
   return {
     created: true,
     message:
-      "Estrutura padrão recriada: 1 torre mudas (caixa compartilhada), 3 vegetativas, 10 maturação (primeiras duas 12×6). Cadastre nomes/slugs em Configuração se precisar alinhar ao anterior.",
+      "Estrutura padrão recriada: 1 torre mudas (caixa compartilhada), 3 vegetativas, 10 maturação (principal 4500 L + satélites conectadas). Cadastre nomes/slugs em Configuração se precisar alinhar ao anterior.",
   };
 }
 

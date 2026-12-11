@@ -5,8 +5,8 @@ import {
   instanteMeioDia,
   ymdCalendario,
 } from "../../shared/cicloSequencia";
-import { cicloCaixaExecucoes, ciclos, torres } from "../../drizzle/schema";
-import { getDb } from "../db";
+import { caixasAgua, cicloCaixaExecucoes, ciclos, torres } from "../../drizzle/schema";
+import { getDb, ensureCaixasAguaMaturacaoColumns } from "../db";
 
 function chaveProduto(nome: string, produto: string): "infinito" | "cercobin" | "thyper" | null {
   const t = `${nome} ${produto}`
@@ -80,6 +80,27 @@ export async function agendarSistemicoPosTransplante(input: {
       .limit(1)
   )[0];
   if (!torre?.caixaAguaId) return vazio;
+
+  // Maturação: isolar a satélite para aplicação individual de Infinito/Cercobin
+  if (fase === "maturacao") {
+    try {
+      await ensureCaixasAguaMaturacaoColumns();
+      const caixaRows = await db
+        .select({ id: caixasAgua.id, caixaPrincipalId: caixasAgua.caixaPrincipalId, circuito: caixasAgua.circuito })
+        .from(caixasAgua)
+        .where(eq(caixasAgua.id, torre.caixaAguaId))
+        .limit(1);
+      const caixaRow = caixaRows[0];
+      if (caixaRow?.caixaPrincipalId != null && caixaRow.circuito !== "isolado") {
+        await db
+          .update(caixasAgua)
+          .set({ circuito: "isolado" })
+          .where(eq(caixasAgua.id, torre.caixaAguaId));
+      }
+    } catch {
+      // Non-critical: columns may not exist yet in very old DBs
+    }
+  }
 
   const lista = await db.select().from(ciclos).where(eq(ciclos.projetoId, input.projetoId));
   const ativos = lista.filter((c) => c.ativo !== false);

@@ -16,6 +16,7 @@ import {
 import { FASES_CONFIG, gerarPerfisIniciais, gerarFurosIniciais } from '@/lib/types';
 import { estruturaFaseParaProjeto } from '@shared/types';
 import { CELULAS_PADRAO_BANDEJA_MUDAS, torreEhMudasBandeja } from '@shared/mudasBandejas';
+import { caixaSlugParaQuimica } from '@shared/maturacaoCaixaPrincipal';
 import type { MedicaoCaixa, AplicacaoCaixa, AplicacaoAndar, FuroStatus, RegistroTransplantio, PerfilData } from '@/lib/types';
 import {
   diasDecorridos, diasRestantes, dataPrevista, labelPrevisao,
@@ -162,6 +163,11 @@ export default function TorreDetail() {
     }),
     isReadOnly,
   );
+  const utils = trpc.useUtils();
+  const setCircuitoMut = trpc.caixasAgua.setCircuito.useMutation({
+    onSuccess: (res) => { toast.success(res.message); utils.fazenda.loadAll.invalidate(); },
+    onError: () => toast.error('Erro ao alterar circuito'),
+  });
   const planosPlantioQuery = trpc.planosPlantio.list.useQuery();
 
   const torre = data.torres.find((t) => t.id === id);
@@ -209,6 +215,13 @@ export default function TorreDetail() {
   const fConfig = data.fasesConfig?.[torre.fase] || FASES_CONFIG[torre.fase];
   const faseLabelExibicao = isMicroverdes ? labelFaseTorreMicroverdes(torre.fase) : fConfig.label;
   const caixa = data.caixasAgua.find((c) => c.id === torre.caixaAguaId);
+  const caixaPrincipal = caixa?.caixaPrincipalId
+    ? data.caixasAgua.find((c) => c.id === caixa.caixaPrincipalId)
+    : undefined;
+  // When connected, show principal medicoes; when isolado, show own
+  const caixaMedicoesExibir = caixa?.circuito === 'conectado' && caixaPrincipal
+    ? caixaPrincipal
+    : caixa;
   const andares = andaresDaTorreDeclarados(data.andares, torre).sort((a, b) => b.numero - a.numero);
   const andaresPendentesLavagem = andares.filter((a) => andarPrecisaLavagem(a));
   const qtdPendentesLavagem = andaresPendentesLavagem.length;
@@ -298,7 +311,7 @@ export default function TorreDetail() {
         : 'badge-maturacao';
   const nomeTorreUi = isMicroverdes ? nomeTorreExibicaoMicroverdes(torre) : torre.nome;
 
-  const ultimaMedicao = caixa?.medicoes?.length ? ultimaMedicaoPorData(caixa.medicoes) : null;
+  const ultimaMedicao = caixaMedicoesExibir?.medicoes?.length ? ultimaMedicaoPorData(caixaMedicoesExibir.medicoes) : null;
 
   const torresMesmaCaixa =
     caixa && caixa.torreIds.length > 1
@@ -340,7 +353,9 @@ export default function TorreDetail() {
       return;
     }
 
-    const caixaDbId = caixa ? resolver.caixaSlugToId.get(caixa.id) : undefined;
+    // Maturação conectada: medição vai para a principal
+    const caixaAlvo = caixa ? caixaSlugParaQuimica(caixa) : undefined;
+    const caixaDbId = caixaAlvo ? resolver.caixaSlugToId.get(caixaAlvo) : undefined;
     if (!caixaDbId) { toast.error('Caixa d\'água não encontrada'); return; }
 
     mutations.addMedicaoCaixa.mutate({
@@ -351,7 +366,8 @@ export default function TorreDetail() {
       dataHora: new Date(dataHora),
     });
     e.currentTarget.reset();
-    toast.success('Medição registrada!');
+    const redirecionou = caixaAlvo !== caixa?.id;
+    toast.success(redirecionou ? 'Medição registrada na caixa principal!' : 'Medição registrada!');
     if (ecForaRange(ec, torre.fase, data.fasesConfig) !== 'ok') toast.warning(`EC fora do ideal (${fConfig.ecMin}-${fConfig.ecMax})`);
     if (phForaRange(ph, torre.fase, data.fasesConfig) !== 'ok') toast.warning(`pH fora do ideal (${fConfig.phMin}-${fConfig.phMax})`);
   };
@@ -365,7 +381,9 @@ export default function TorreDetail() {
     const dataHora = fd.get('dataHora') as string;
     if (!tipoCaixa || !produto || !dataHora) { toast.error('Preencha todos os campos'); return; }
 
-    const caixaDbId = caixa ? resolver.caixaSlugToId.get(caixa.id) : undefined;
+    // Maturação conectada: aplicações de rotina vão para a principal; isolada fica na satélite
+    const caixaAlvo = caixa ? caixaSlugParaQuimica(caixa) : undefined;
+    const caixaDbId = caixaAlvo ? resolver.caixaSlugToId.get(caixaAlvo) : undefined;
     if (!caixaDbId) { toast.error('Caixa d\'água não encontrada'); return; }
 
     mutations.addAplicacaoCaixa.mutate({
@@ -377,7 +395,8 @@ export default function TorreDetail() {
     });
     e.currentTarget.reset();
     setTipoCaixa('');
-    toast.success('Aplicação registrada na caixa d\'água!');
+    const redirecionou = caixaAlvo !== caixa?.id;
+    toast.success(redirecionou ? 'Aplicação registrada na caixa principal!' : 'Aplicação registrada na caixa d\'água!');
   };
 
   const handleUpdateAndar = (e: React.FormEvent<HTMLFormElement>) => {
@@ -1493,6 +1512,45 @@ export default function TorreDetail() {
                       </AlertDescription>
                     </Alert>
                   )}
+                  {/* Circuito vasos comunicantes (maturação) */}
+                  {isMaturacao && caixa.circuito && caixa.circuito !== 'normal' && (
+                    <Alert className={`mb-3 ${
+                      caixa.circuito === 'isolado'
+                        ? 'border-amber-300 bg-amber-50/80 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-50'
+                        : 'border-teal-300 bg-teal-50/80 text-teal-950 dark:border-teal-800 dark:bg-teal-950/40 dark:text-teal-50'
+                    }`}>
+                      <Droplets className={caixa.circuito === 'isolado' ? 'text-amber-600 dark:text-amber-300' : 'text-teal-600 dark:text-teal-300'} />
+                      <AlertTitle>
+                        {caixa.circuito === 'conectado'
+                          ? `Circuito conectado — principal ${caixa.caixaPrincipalId ? data.caixasAgua.find(c => c.id === caixa.caixaPrincipalId)?.nome ?? 'Maturação Principal' : 'Maturação Principal'} (${
+                              data.caixasAgua.find(c => c.id === caixa.caixaPrincipalId)?.volumeLitros ?? 4500
+                            } L)`
+                          : `Isolada — aplicações individuais nesta caixa (${caixa.volumeLitros ?? 500} L)`}
+                      </AlertTitle>
+                      <AlertDescription>
+                        {caixa.circuito === 'conectado'
+                          ? 'EC/pH medem na caixa principal. Aplicações de rotina vão para a principal.'
+                          : 'Caixa desconectada do circuito. Medição e aplicação ficam nesta caixa (isolada).'}
+                        {!isReadOnly && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="ml-2 h-7 text-xs"
+                            onClick={() => {
+                              const dbId = resolver.caixaSlugToId.get(caixa.id);
+                              if (!dbId) { toast.error('Caixa não encontrada'); return; }
+                              const novoCircuito = caixa.circuito === 'conectado' ? 'isolado' : 'conectado';
+                              setCircuitoMut.mutate({ caixaAguaId: dbId, circuito: novoCircuito as 'conectado' | 'isolado' });
+                            }}
+                          >
+                            {caixa.circuito === 'conectado' ? '🔒 Isolar' : '🔗 Religar'}
+                          </Button>
+                        )}
+                      </AlertDescription>
+                    </Alert>
+                  )}
+
                   <Tabs defaultValue="medir">
                     <TabsList className="w-full mb-3">
                       <TabsTrigger value="medir" className="flex-1 text-xs">Medição</TabsTrigger>
