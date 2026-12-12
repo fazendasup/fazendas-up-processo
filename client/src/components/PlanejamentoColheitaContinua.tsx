@@ -33,9 +33,7 @@ import {
   etapasPlantasAPartirDeSementes,
   estimativaPlantasEmMaturacao,
   metaColheitaMaximaPorCapacidade,
-  metaColheitaPorLoteRitmo,
   RITMO_COLHEITA_TORRES_POR_DIA,
-  RITMO_INTERVALO_DIAS_LOTE,
   RITMO_TORRES_MAT_POR_LOTE_VEG,
   RITMO_PLANTAS_POR_TORRE_MAT_PADRAO,
   resumoInstalacaoCapacidadeFv,
@@ -137,8 +135,12 @@ export default function PlanejamentoColheitaContinua() {
   const variedades = variedadesQuery.data || [];
   const receitas = (receitasQuery.data || []) as ReceitaRow[];
 
-  const [metaColheita, setMetaColheita] = useState(String(metaColheitaPorLoteRitmo()));
-  const [intervaloDias, setIntervaloDias] = useState(RITMO_INTERVALO_DIAS_LOTE);
+  const [metaColheita, setMetaColheita] = useState('');
+  const [intervaloDias, setIntervaloDias] = useState(1);
+  const [torresMatPorDia, setTorresMatPorDia] = useState(String(RITMO_COLHEITA_TORRES_POR_DIA));
+  const [plantasPorTorreMat, setPlantasPorTorreMat] = useState(
+    String(RITMO_PLANTAS_POR_TORRE_MAT_PADRAO),
+  );
   const [numLotes, setNumLotes] = useState('8');
   const [modoDataInicio, setModoDataInicio] = useState<ModoDataPlantio>('colheita_alvo');
   const [dataReferencia, setDataReferencia] = useState(() => {
@@ -149,6 +151,13 @@ export default function PlanejamentoColheitaContinua() {
   const [linhas, setLinhas] = useState<LinhaVar[]>(() => [
     { id: gerarId(), variedadeId: null, percent: '100' },
   ]);
+
+  const metaSugeridaRitmo = useMemo(() => {
+    const torres = Math.max(0, parseFloat(torresMatPorDia.replace(',', '.')) || 0);
+    const plantas = Math.max(0, parseFloat(plantasPorTorreMat.replace(',', '.')) || 0);
+    const iv = clampIntervaloDias(intervaloDias);
+    return Math.round(torres * plantas * iv);
+  }, [torresMatPorDia, plantasPorTorreMat, intervaloDias]);
 
   const taxa = taxaSobrevivenciaAcumulada();
 
@@ -396,11 +405,9 @@ export default function PlanejamentoColheitaContinua() {
           </CardTitle>
           <CardDescription className="space-y-2">
             <span className="block">
-              <strong>Meta</strong> = plantas a colher a cada {intervaloDias} dia(s).
-              Ritmo da fazenda: colhe e recebe {RITMO_COLHEITA_TORRES_POR_DIA} torres mat/dia →
-              semeie <strong>todo dia</strong> {RITMO_COLHEITA_TORRES_POR_DIA} × {RITMO_PLANTAS_POR_TORRE_MAT_PADRAO} ={' '}
-              <strong>{metaColheitaPorLoteRitmo().toLocaleString('pt-BR')}</strong> posições
-              (1 vegetativa inteira ainda alimenta {RITMO_TORRES_MAT_POR_LOTE_VEG} torres mat em 2 dias).
+              <strong>Meta</strong> = quantas posições você quer colher a cada intervalo — valor livre.
+              Use torres/dia e plantas/torre só para <em>sugerir</em> a meta (não trava o campo).
+              1 vegetativa inteira ainda alimenta {RITMO_TORRES_MAT_POR_LOTE_VEG} torres mat em 2 dias.
             </span>
             <span className="block">
               <strong>Quantidade a semear</strong> já vem com as perdas de cada fase:
@@ -414,64 +421,84 @@ export default function PlanejamentoColheitaContinua() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div>
-              <Label>Posições na colheita a cada {intervaloDias} dias (total)</Label>
-              <div className="flex flex-wrap items-center gap-2">
-                <Input
-                  inputMode="decimal"
-                  value={metaColheita}
-                  onChange={(e) => setMetaColheita(e.target.value)}
-                  placeholder="Ex: 120"
-                  className="flex-1 min-w-[7rem]"
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-9 shrink-0 border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-700 dark:text-emerald-300 dark:hover:bg-emerald-950"
-                  onClick={() => {
-                    const meta = metaColheitaPorLoteRitmo();
-                    setMetaColheita(String(meta));
-                    setIntervaloDias(RITMO_INTERVALO_DIAS_LOTE);
-                    toast.success(
-                      `Ritmo fazenda: meta ${meta.toLocaleString('pt-BR')} posições todo dia (${RITMO_COLHEITA_TORRES_POR_DIA} torres mat × ${RITMO_PLANTAS_POR_TORRE_MAT_PADRAO}).`,
-                    );
-                  }}
-                >
-                  <Zap className="w-3.5 h-3.5 mr-1" />
-                  Ritmo fazenda ({RITMO_COLHEITA_TORRES_POR_DIA} torres/dia)
-                </Button>
-                {metaMaxSugerida != null ? (
+            <div className="sm:col-span-2 space-y-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div>
+                  <Label>Torres mat / dia</Label>
+                  <Input
+                    inputMode="decimal"
+                    value={torresMatPorDia}
+                    onChange={(e) => setTorresMatPorDia(e.target.value)}
+                    placeholder="Ex: 2"
+                  />
+                </div>
+                <div>
+                  <Label>Plantas / torre mat</Label>
+                  <Input
+                    inputMode="decimal"
+                    value={plantasPorTorreMat}
+                    onChange={(e) => setPlantasPorTorreMat(e.target.value)}
+                    placeholder="Ex: 324"
+                  />
+                </div>
+                <div className="col-span-2 sm:col-span-1 flex flex-col justify-end">
                   <Button
                     type="button"
-                    variant="secondary"
+                    variant="outline"
                     size="sm"
-                    className="h-9 shrink-0"
-                    disabled={
-                      Math.abs((parseFloat(metaColheita.replace(',', '.')) || 0) - metaMaxSugerida) <
-                      0.5
-                    }
+                    className="h-9 border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-700 dark:text-emerald-300 dark:hover:bg-emerald-950"
+                    disabled={metaSugeridaRitmo <= 0}
                     onClick={() => {
-                      setMetaColheita(String(metaMaxSugerida));
+                      setMetaColheita(String(metaSugeridaRitmo));
                       toast.success(
-                        `Meta ajustada para o máximo ${metaMaxSugerida.toLocaleString('pt-BR')} (capacidade × % do mix).`,
+                        `Meta sugerida: ${metaSugeridaRitmo.toLocaleString('pt-BR')} (${torresMatPorDia} torres/dia × ${plantasPorTorreMat} × intervalo ${intervaloDias}). Você pode editar.`,
                       );
                     }}
                   >
-                    Máximo {metaMaxSugerida.toLocaleString('pt-BR')}
+                    <Zap className="w-3.5 h-3.5 mr-1" />
+                    Sugerir meta {metaSugeridaRitmo > 0 ? metaSugeridaRitmo.toLocaleString('pt-BR') : ''}
                   </Button>
-                ) : null}
+                </div>
               </div>
-              {metaMaxSugerida != null ? (
+              <div>
+                <Label>Posições na colheita a cada {intervaloDias} dias (total)</Label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    inputMode="decimal"
+                    value={metaColheita}
+                    onChange={(e) => setMetaColheita(e.target.value)}
+                    placeholder="Livre — ex.: 648, 900, 1296…"
+                    className="flex-1 min-w-[7rem]"
+                  />
+                  {metaMaxSugerida != null ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="h-9 shrink-0"
+                      disabled={
+                        Math.abs((parseFloat(metaColheita.replace(',', '.')) || 0) - metaMaxSugerida) <
+                        0.5
+                      }
+                      onClick={() => {
+                        setMetaColheita(String(metaMaxSugerida));
+                        toast.success(
+                          `Meta ajustada para o máximo ${metaMaxSugerida.toLocaleString('pt-BR')} (capacidade × % do mix).`,
+                        );
+                      }}
+                    >
+                      Máximo {metaMaxSugerida.toLocaleString('pt-BR')}
+                    </Button>
+                  ) : null}
+                </div>
                 <p className="text-[10px] text-muted-foreground mt-1">
-                  Sugestão automática pelo inventário de maturação e pelo % de cada variedade
-                  (regime estável a cada {intervaloDias} dia{intervaloDias === 1 ? '' : 's'}).
+                  Campo livre. Sugestão do ritmo: {metaSugeridaRitmo > 0 ? metaSugeridaRitmo.toLocaleString('pt-BR') : '—'}
+                  {metaMaxSugerida != null
+                    ? ` · Máximo da instalação: ${metaMaxSugerida.toLocaleString('pt-BR')}`
+                    : ' · Preencha variedades e % para ver o máximo'}
+                  .
                 </p>
-              ) : (
-                <p className="text-[10px] text-muted-foreground mt-1">
-                  Preencha variedades e % (soma 100%) para sugerir o máximo da instalação.
-                </p>
-              )}
+              </div>
             </div>
             <div className="space-y-2">
               <PlantioModoDataSelector
