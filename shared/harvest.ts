@@ -70,13 +70,13 @@ export type HarvestResult = {
 };
 
 export const DEFAULT_HARVEST_PARAMS: HarvestParams = {
-  towers: 14,
+  towers: 28,
   plantsPerTower: 324,
   lossPercent: 0,
-  growthDays: 14,
-  sanitizeHours: 48,
-  skipSaturday: true,
-  towersPerDay: 1,
+  growthDays: 10,
+  sanitizeHours: 24,
+  skipSaturday: false,
+  towersPerDay: 2,
   weightPerPlantG: 40,
   weightPerProductG: 100,
   salePrice: 7.59,

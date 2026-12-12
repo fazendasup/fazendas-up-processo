@@ -4,8 +4,13 @@ import {
   capacidadePorFaseInstalacaoComFiltro,
   etapasPlantasAPartirDeSementes,
   metaColheitaMaximaPorCapacidade,
+  metaColheitaPorLoteRitmo,
   plantasEsperadasNoTransplantio,
   plantasPorAndarTorre,
+  RITMO_COLHEITA_TORRES_POR_DIA,
+  RITMO_INTERVALO_DIAS_LOTE,
+  RITMO_PLANTAS_POR_TORRE_MAT_PADRAO,
+  RITMO_TORRES_MAT_POR_LOTE_VEG,
   resumoInstalacaoCapacidadeFv,
   sementesParaColheitaEsperada,
   torreReservadaGrelhaBabyLeaf,
@@ -178,6 +183,29 @@ describe('plantasEsperadasNoTransplantio', () => {
       perdaPercentual: 5,
       descarteContabilizado: 5,
     });
+  });
+});
+
+describe('ritmo operacional da fazenda', () => {
+  it('constantes do ritmo padrão', () => {
+    expect(RITMO_COLHEITA_TORRES_POR_DIA).toBe(2);
+    expect(RITMO_INTERVALO_DIAS_LOTE).toBe(2);
+    expect(RITMO_TORRES_MAT_POR_LOTE_VEG).toBe(4);
+    expect(RITMO_PLANTAS_POR_TORRE_MAT_PADRAO).toBe(324);
+  });
+
+  it('meta de colheita por lote = 4 × 324 = 1296', () => {
+    expect(metaColheitaPorLoteRitmo()).toBe(1296);
+  });
+
+  it('sementes para 1296 colheita ≈ 1685 (perdas 10/10/5%)', () => {
+    const sementes = sementesParaColheitaEsperada(1296);
+    // taxa acumulada = 0.9 * 0.9 * 0.95 = 0.7695
+    expect(sementes).toBe(Math.ceil(1296 / 0.7695)); // 1684
+  });
+
+  it('aceita override de torres e plantas', () => {
+    expect(metaColheitaPorLoteRitmo({ torresMatPorLote: 2, plantasPorTorreMat: 324 })).toBe(648);
   });
 });
 

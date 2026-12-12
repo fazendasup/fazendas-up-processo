@@ -6,18 +6,23 @@ import {
 
 /**
  * Operação real:
- * - mudas 12 andares/torre, veg 12, mat 9
+ * - mudas 6 andares/torre (bandeja), veg 12, mat 9
  * - 1 andar mudas → 1 torre vegetativa
  * - 1 andar vegetativa → 3 andares maturação
+ * - Ritmo padrão: 2 torres mat/dia, 20d mudas, 10d veg, 10d mat
  */
-describe("calculateTowerNeeds (12/12/9)", () => {
-  it("defaults usam 12 mudas, 12 veg, 9 mat", () => {
-    expect(DEFAULT_TOWER_NEEDS_PARAMS.andaresMudas).toBe(12);
+describe("calculateTowerNeeds (6/12/9)", () => {
+  it("defaults atuais: 2 mat/dia, 20d mudas, 10d veg/mat, 6 and mudas", () => {
+    expect(DEFAULT_TOWER_NEEDS_PARAMS.matTowersPerDay).toBe(2);
+    expect(DEFAULT_TOWER_NEEDS_PARAMS.daysMudas).toBe(20);
+    expect(DEFAULT_TOWER_NEEDS_PARAMS.daysVegetativa).toBe(10);
+    expect(DEFAULT_TOWER_NEEDS_PARAMS.daysMaturacao).toBe(10);
+    expect(DEFAULT_TOWER_NEEDS_PARAMS.andaresMudas).toBe(6);
     expect(DEFAULT_TOWER_NEEDS_PARAMS.andaresVegetativa).toBe(12);
     expect(DEFAULT_TOWER_NEEDS_PARAMS.andaresMaturacao).toBe(9);
   });
 
-  it("com 1 torre mat/dia e 14 dias em cada fase", () => {
+  it("com 1 torre mat/dia e 14 dias em cada fase (params explícitos)", () => {
     const r = calculateTowerNeeds({
       matTowersPerDay: 1,
       daysMudas: 14,

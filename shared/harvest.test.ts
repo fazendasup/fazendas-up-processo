@@ -12,6 +12,7 @@ import {
 describe("cycleDaysFromParams", () => {
   it("soma crescimento + sanitização em dias", () => {
     expect(cycleDaysFromParams({ growthDays: 14, sanitizeHours: 48 })).toBe(16);
+    expect(cycleDaysFromParams({ growthDays: 10, sanitizeHours: 24 })).toBe(11);
   });
 });
 
@@ -94,7 +95,6 @@ describe("simulateYear", () => {
   it("usa min(ciclo, rotina) e aplica perda antes do peso", () => {
     const result = simulateYear(
       {
-        ...DEFAULT_HARVEST_PARAMS,
         towers: 14,
         plantsPerTower: 100,
         lossPercent: 10,
@@ -123,12 +123,16 @@ describe("simulateYear", () => {
   it("1 torre/dia com 10 torres e maturação de 10 dias não é gargalo", () => {
     const result = simulateYear(
       {
-        ...DEFAULT_HARVEST_PARAMS,
         towers: 10,
+        plantsPerTower: 324,
         growthDays: 10,
         sanitizeHours: 48,
         towersPerDay: 1,
         skipSaturday: true,
+        lossPercent: 0,
+        weightPerPlantG: 40,
+        weightPerProductG: 100,
+        salePrice: 7.59,
       },
       2026,
     );
@@ -138,16 +142,35 @@ describe("simulateYear", () => {
   });
 
   it("gargalo calendário: com 1 torre/dia, encurtar ciclo não sobe a média", () => {
+    const base = {
+      towers: 28,
+      plantsPerTower: 324,
+      lossPercent: 0,
+      sanitizeHours: 48,
+      towersPerDay: 1,
+      skipSaturday: true,
+      weightPerPlantG: 40,
+      weightPerProductG: 100,
+      salePrice: 7.59,
+    };
     const withLong = simulateYear(
-      { ...DEFAULT_HARVEST_PARAMS, growthDays: 14, sanitizeHours: 48, towersPerDay: 1 },
+      { ...base, growthDays: 14 },
       2026,
     );
     const withShort = simulateYear(
-      { ...DEFAULT_HARVEST_PARAMS, growthDays: 8, sanitizeHours: 48, towersPerDay: 1 },
+      { ...base, growthDays: 8 },
       2026,
     );
     expect(withShort.avgMonthlyProducts).toBeCloseTo(withLong.avgMonthlyProducts, 0);
     expect(withShort.bottleneck).toBe("calendario");
+  });
+
+  it("defaults atuais: 28 torres, 10d crescimento, 24h sanit, 2 torres/dia, sem pular sábado", () => {
+    expect(DEFAULT_HARVEST_PARAMS.towers).toBe(28);
+    expect(DEFAULT_HARVEST_PARAMS.growthDays).toBe(10);
+    expect(DEFAULT_HARVEST_PARAMS.sanitizeHours).toBe(24);
+    expect(DEFAULT_HARVEST_PARAMS.towersPerDay).toBe(2);
+    expect(DEFAULT_HARVEST_PARAMS.skipSaturday).toBe(false);
   });
 
   it("12 meses e totais positivos com defaults", () => {
@@ -157,5 +180,6 @@ describe("simulateYear", () => {
     expect(r.totals.revenue).toBeGreaterThan(0);
     expect(r.notes.length).toBeGreaterThan(3);
     expect(r.calendar.length).toBeGreaterThan(27);
+    expect(r.cycleDays).toBe(11);
   });
 });

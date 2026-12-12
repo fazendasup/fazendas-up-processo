@@ -33,6 +33,11 @@ import {
   etapasPlantasAPartirDeSementes,
   estimativaPlantasEmMaturacao,
   metaColheitaMaximaPorCapacidade,
+  metaColheitaPorLoteRitmo,
+  RITMO_COLHEITA_TORRES_POR_DIA,
+  RITMO_INTERVALO_DIAS_LOTE,
+  RITMO_TORRES_MAT_POR_LOTE_VEG,
+  RITMO_PLANTAS_POR_TORRE_MAT_PADRAO,
   resumoInstalacaoCapacidadeFv,
   sementesParaColheitaEsperada,
   taxaSobrevivenciaAcumulada,
@@ -51,7 +56,7 @@ import {
 import type { Fase } from '@/lib/types';
 import { gerarId, type ModoDataPlantio } from '@/lib/utils-farm';
 import { labelCampoDataPlantio, PlantioModoDataSelector } from '@/components/PlantioModoDataSelector';
-import { Calculator, Plus, Trash2, Sprout, AlertTriangle } from 'lucide-react';
+import { Calculator, Plus, Trash2, Sprout, AlertTriangle, Zap } from 'lucide-react';
 
 type LinhaVar = {
   id: string;
@@ -132,7 +137,7 @@ export default function PlanejamentoColheitaContinua() {
   const variedades = variedadesQuery.data || [];
   const receitas = (receitasQuery.data || []) as ReceitaRow[];
 
-  const [metaColheita, setMetaColheita] = useState('120');
+  const [metaColheita, setMetaColheita] = useState(String(metaColheitaPorLoteRitmo()));
   const [intervaloDias, setIntervaloDias] = useState(2);
   const [numLotes, setNumLotes] = useState('8');
   const [modoDataInicio, setModoDataInicio] = useState<ModoDataPlantio>('colheita_alvo');
@@ -346,6 +351,9 @@ export default function PlanejamentoColheitaContinua() {
         modoDataInicio === 'colheita_alvo'
           ? `1.ª colheita alvo ${dataReferencia}`
           : `1.º plantio (germinação) ${dataReferencia}`;
+      const obsRitmo = `Ritmo ${resultado.meta.toLocaleString('pt-BR')} posições / ${intervaloDias}d`
+        + ` (perdas ${(DESPERDICIO.germinacao * 100).toFixed(0)}/${(DESPERDICIO.mudasParaVegetativa * 100).toFixed(0)}/${(DESPERDICIO.vegetativaParaMaturacao * 100).toFixed(0)}% aplicadas)`;
+
 
       try {
         const res = await createMutation.mutateAsync({
@@ -360,7 +368,7 @@ export default function PlanejamentoColheitaContinua() {
           dataTransplantioMat: m0.mat,
           dataColheitaPrevista: m0.colheita,
           torreDestinoId: null,
-          observacoes: `Planejador colheita a cada ${intervaloDias} dia(s); ${obsData}`,
+          observacoes: `Planejador colheita a cada ${intervaloDias} dia(s); ${obsRitmo}; ${obsData}`,
           recorrencia: 'personalizado',
           intervaloDiasPersonalizado: intervaloDias,
           repeticoes: nLotes,
@@ -386,17 +394,20 @@ export default function PlanejamentoColheitaContinua() {
             <Calculator className="w-4 h-4" />
             Meta de colheita a cada {intervaloDias} dias
           </CardTitle>
-          <CardDescription>
-            Informe quantas plantas você quer <strong>prontas para colheita</strong> a cada {intervaloDias} dias, a{' '}
-            <strong>data de referência do 1.º lote</strong> (primeira colheita alvo ou primeiro plantio — conforme o modo)
-            e distribua as variedades em %. Com colheita alvo, todas as variedades do mix colhem no mesmo dia no 1.º lote;
-            com primeiro plantio, a germinação é a mesma data e a colheita prevista varia por receita. Os prazos por fase
-            vêm da <strong>receita</strong> de cada variedade. O sistema aplica
-            desperdício para todas: germinação {DESPERDICIO.germinacao * 100}%, vegetativa{' '}
-            {DESPERDICIO.mudasParaVegetativa * 100}%, maturação {DESPERDICIO.vegetativaParaMaturacao * 100}%
-            (sempre contabilizado no passe). Taxa combinada até a colheita: {(taxa * 100).toFixed(1)}% das
-            sementes. Baby leaf (12×6): capacidade de colheita conta 1 posição/furo na maturação; sementes
-            dobradas (2 células/furo). Torres padrão: 6×6, 1 planta/furo.
+          <CardDescription className="space-y-2">
+            <span className="block">
+              <strong>Meta</strong> = plantas a colher a cada {intervaloDias} dia(s).
+              Ritmo da fazenda: {RITMO_COLHEITA_TORRES_POR_DIA} torres mat/dia → a cada {RITMO_INTERVALO_DIAS_LOTE} dias
+              semeie 1 lote para {RITMO_TORRES_MAT_POR_LOTE_VEG} torres mat ({RITMO_TORRES_MAT_POR_LOTE_VEG} × {RITMO_PLANTAS_POR_TORRE_MAT_PADRAO} = <strong>{metaColheitaPorLoteRitmo().toLocaleString('pt-BR')}</strong> posições).
+            </span>
+            <span className="block">
+              <strong>Quantidade a semear</strong> já vem com as perdas de cada fase:
+              germinação {DESPERDICIO.germinacao * 100}% · mudas→veg {DESPERDICIO.mudasParaVegetativa * 100}% · veg→mat {DESPERDICIO.vegetativaParaMaturacao * 100}%
+              (sobrevivência acumulada {(taxa * 100).toFixed(1)}%).
+            </span>
+            <span className="block">
+              <strong>Passos:</strong> escolha variedades + %, data de referência, nº de lotes → clique <em>Gerar planos</em>.
+            </span>
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -411,6 +422,23 @@ export default function PlanejamentoColheitaContinua() {
                   placeholder="Ex: 120"
                   className="flex-1 min-w-[7rem]"
                 />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9 shrink-0 border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-700 dark:text-emerald-300 dark:hover:bg-emerald-950"
+                  onClick={() => {
+                    const meta = metaColheitaPorLoteRitmo();
+                    setMetaColheita(String(meta));
+                    setIntervaloDias(RITMO_INTERVALO_DIAS_LOTE);
+                    toast.success(
+                      `Ritmo fazenda aplicado: meta ${meta.toLocaleString('pt-BR')} posições a cada ${RITMO_INTERVALO_DIAS_LOTE} dias (${RITMO_COLHEITA_TORRES_POR_DIA} torres mat/dia, ${RITMO_TORRES_MAT_POR_LOTE_VEG} torres por lote).`,
+                    );
+                  }}
+                >
+                  <Zap className="w-3.5 h-3.5 mr-1" />
+                  Ritmo fazenda ({RITMO_COLHEITA_TORRES_POR_DIA} torres/dia)
+                </Button>
                 {metaMaxSugerida != null ? (
                   <Button
                     type="button"
@@ -694,11 +722,31 @@ export default function PlanejamentoColheitaContinua() {
             </Table>
             <p className="text-[10px] text-muted-foreground">
               Perdas para todas as variedades (sempre contabilizadas): germinação{' '}
-              {(DESPERDICIO.germinacao * 100).toFixed(0)}% · vegetativa{' '}
-              {(DESPERDICIO.mudasParaVegetativa * 100).toFixed(0)}% · maturação{' '}
+              {(DESPERDICIO.germinacao * 100).toFixed(0)}% · mudas→veg{' '}
+              {(DESPERDICIO.mudasParaVegetativa * 100).toFixed(0)}% · veg→mat{' '}
               {(DESPERDICIO.vegetativaParaMaturacao * 100).toFixed(0)}%. “Passar → …” é o que deve
               ir para a próxima fase em cada lote.
             </p>
+
+            <div className="rounded-lg border bg-emerald-50/60 dark:bg-emerald-950/30 p-3 text-sm space-y-1">
+              <p className="font-medium text-emerald-800 dark:text-emerald-200">
+                Resumo do lote (meta {resultado.meta.toLocaleString('pt-BR')} posições a cada {intervaloDias} dia{intervaloDias === 1 ? '' : 's'})
+              </p>
+              <p className="text-emerald-700 dark:text-emerald-300">
+                Sementes totais do mix:{' '}
+                <strong>
+                  {resultado.rows.reduce((s, r) => s + r.sementesPorLote, 0).toLocaleString('pt-BR')}
+                </strong>{' '}
+                (já com perdas {(DESPERDICIO.germinacao * 100).toFixed(0)}%/{(DESPERDICIO.mudasParaVegetativa * 100).toFixed(0)}%/{(DESPERDICIO.vegetativaParaMaturacao * 100).toFixed(0)}%)
+              </p>
+              <p className="text-emerald-700 dark:text-emerald-300">
+                Colheita esperada:{' '}
+                <strong>
+                  {resultado.rows.reduce((s, r) => s + r.colheitaCadaCiclo, 0).toLocaleString('pt-BR')}
+                </strong>{' '}
+                posições / lote
+              </p>
+            </div>
 
             {alertaMat && (
               <div className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-100">

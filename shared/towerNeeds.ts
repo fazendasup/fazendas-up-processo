@@ -50,11 +50,11 @@ export type TowerNeedsResult = {
 };
 
 export const DEFAULT_TOWER_NEEDS_PARAMS: TowerNeedsParams = {
-  matTowersPerDay: 1,
-  daysMudas: 14,
-  daysVegetativa: 14,
-  daysMaturacao: 14,
-  andaresMudas: 12,
+  matTowersPerDay: 2,
+  daysMudas: 20,
+  daysVegetativa: 10,
+  daysMaturacao: 10,
+  andaresMudas: 6,
   andaresVegetativa: 12,
   andaresMaturacao: 9,
   vegFloorToMatFloors: 3,
