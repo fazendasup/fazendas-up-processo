@@ -138,7 +138,7 @@ export default function PlanejamentoColheitaContinua() {
   const receitas = (receitasQuery.data || []) as ReceitaRow[];
 
   const [metaColheita, setMetaColheita] = useState(String(metaColheitaPorLoteRitmo()));
-  const [intervaloDias, setIntervaloDias] = useState(2);
+  const [intervaloDias, setIntervaloDias] = useState(RITMO_INTERVALO_DIAS_LOTE);
   const [numLotes, setNumLotes] = useState('8');
   const [modoDataInicio, setModoDataInicio] = useState<ModoDataPlantio>('colheita_alvo');
   const [dataReferencia, setDataReferencia] = useState(() => {
@@ -397,8 +397,10 @@ export default function PlanejamentoColheitaContinua() {
           <CardDescription className="space-y-2">
             <span className="block">
               <strong>Meta</strong> = plantas a colher a cada {intervaloDias} dia(s).
-              Ritmo da fazenda: {RITMO_COLHEITA_TORRES_POR_DIA} torres mat/dia → a cada {RITMO_INTERVALO_DIAS_LOTE} dias
-              semeie 1 lote para {RITMO_TORRES_MAT_POR_LOTE_VEG} torres mat ({RITMO_TORRES_MAT_POR_LOTE_VEG} × {RITMO_PLANTAS_POR_TORRE_MAT_PADRAO} = <strong>{metaColheitaPorLoteRitmo().toLocaleString('pt-BR')}</strong> posições).
+              Ritmo da fazenda: colhe e recebe {RITMO_COLHEITA_TORRES_POR_DIA} torres mat/dia →
+              semeie <strong>todo dia</strong> {RITMO_COLHEITA_TORRES_POR_DIA} × {RITMO_PLANTAS_POR_TORRE_MAT_PADRAO} ={' '}
+              <strong>{metaColheitaPorLoteRitmo().toLocaleString('pt-BR')}</strong> posições
+              (1 vegetativa inteira ainda alimenta {RITMO_TORRES_MAT_POR_LOTE_VEG} torres mat em 2 dias).
             </span>
             <span className="block">
               <strong>Quantidade a semear</strong> já vem com as perdas de cada fase:
@@ -432,7 +434,7 @@ export default function PlanejamentoColheitaContinua() {
                     setMetaColheita(String(meta));
                     setIntervaloDias(RITMO_INTERVALO_DIAS_LOTE);
                     toast.success(
-                      `Ritmo fazenda aplicado: meta ${meta.toLocaleString('pt-BR')} posições a cada ${RITMO_INTERVALO_DIAS_LOTE} dias (${RITMO_COLHEITA_TORRES_POR_DIA} torres mat/dia, ${RITMO_TORRES_MAT_POR_LOTE_VEG} torres por lote).`,
+                      `Ritmo fazenda: meta ${meta.toLocaleString('pt-BR')} posições todo dia (${RITMO_COLHEITA_TORRES_POR_DIA} torres mat × ${RITMO_PLANTAS_POR_TORRE_MAT_PADRAO}).`,
                     );
                   }}
                 >

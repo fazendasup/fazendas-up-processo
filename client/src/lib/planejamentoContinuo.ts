@@ -352,21 +352,21 @@ export type VariedadeMixCapacidade = {
 // ---------------------------------------------------------------------------
 /** Torres de maturação colhidas por dia. */
 export const RITMO_COLHEITA_TORRES_POR_DIA = 2;
-/** Dias entre lotes de semeadura consecutivos. */
-export const RITMO_INTERVALO_DIAS_LOTE = 2;
-/** Torres de maturação alimentadas por 1 torre de vegetativa. */
+/** Dias entre lotes de semeadura (1 = acompanha a saída diária para maturação). */
+export const RITMO_INTERVALO_DIAS_LOTE = 1;
+/** Torres de maturação alimentadas por 1 torre de vegetativa (esvazia em 2 dias: 2+2). */
 export const RITMO_TORRES_MAT_POR_LOTE_VEG = 4; // 1 veg tower → 4 mat
 /** Posições de colheita por torre padrão de maturação (9 andares × 36 plantas). */
 export const RITMO_PLANTAS_POR_TORRE_MAT_PADRAO = 324; // 9×36
 
-/** Meta de colheita (posições) por lote no ritmo padrão da fazenda. */
+/** Meta de colheita (posições) por lote no ritmo padrão: 2 torres/dia × 324 = 648. */
 export function metaColheitaPorLoteRitmo(opts?: {
   torresMatPorLote?: number;
   plantasPorTorreMat?: number;
 }): number {
-  const torres = opts?.torresMatPorLote ?? RITMO_TORRES_MAT_POR_LOTE_VEG;
+  const torres = opts?.torresMatPorLote ?? RITMO_COLHEITA_TORRES_POR_DIA;
   const plantas = opts?.plantasPorTorreMat ?? RITMO_PLANTAS_POR_TORRE_MAT_PADRAO;
-  return torres * plantas; // 1296
+  return torres * plantas; // 648
 }
 
 export function metaColheitaMaximaPorCapacidade(input: {
