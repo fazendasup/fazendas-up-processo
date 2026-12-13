@@ -201,21 +201,28 @@ export function PedidosHistorico() {
   const me = trpc.comercial.pedidos.me.useQuery();
   const podeVerValores = !ocultarValoresComerciais(me.data?.perfil);
   const clientes = trpc.comercial.pedidos.clientes.useQuery({ busca: clienteBusca || undefined, limite: 100 });
-  const relatorio = trpc.comercial.pedidos.relatorioHistorico.useQuery({
+  const filtroHistorico = {
     inicio: new Date(`${inicio}T12:00:00`),
     fim: new Date(`${fim}T12:00:00`),
     contaAzulCustomerId: contaAzulCustomerId || undefined,
-    status: (status || undefined) as any,
+    status: (status || undefined) as (typeof STATUS)[number] | undefined,
     canalCliente: (canalCliente || undefined) as CanalClienteFiltro | undefined,
-    busca: busca || undefined,
-  });
-  const relatorioAvarias = trpc.comercial.pedidos.relatorioAvarias.useQuery({
-    inicio: new Date(`${inicio}T12:00:00`),
-    fim: new Date(`${fim}T12:00:00`),
-    contaAzulCustomerId: contaAzulCustomerId || undefined,
-    canalCliente: (canalCliente || undefined) as CanalClienteFiltro | undefined,
-    busca: busca || undefined,
-  });
+    busca: busca.trim() || undefined,
+  };
+  const relatorio = trpc.comercial.pedidos.relatorioHistorico.useQuery(
+    filtroHistorico,
+    { refetchOnMount: "always" },
+  );
+  const relatorioAvarias = trpc.comercial.pedidos.relatorioAvarias.useQuery(
+    {
+      inicio: filtroHistorico.inicio,
+      fim: filtroHistorico.fim,
+      contaAzulCustomerId: filtroHistorico.contaAzulCustomerId,
+      canalCliente: filtroHistorico.canalCliente,
+      busca: filtroHistorico.busca,
+    },
+    { refetchOnMount: "always" },
+  );
 
   const rows = relatorio.data?.pedidos ?? [];
   const avariasRows = relatorioAvarias.data?.avarias ?? [];
@@ -321,6 +328,30 @@ export function PedidosHistorico() {
           </div>
         </CardContent>
       </Card>
+
+      {canalCliente ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-violet-300/70 bg-violet-50/50 px-3 py-2.5 dark:border-violet-900/50 dark:bg-violet-950/20">
+          <p className="text-sm text-violet-900 dark:text-violet-100">
+            Filtro ativo:{" "}
+            <strong>
+              {CANAIS_CLIENTE.find(c => c.value === canalCliente)?.label ?? canalCliente}
+            </strong>
+            {" — "}KPIs, pedidos, produtos, avarias e Conta Azul deste canal.
+            {relatorio.isFetching || relatorioAvarias.isFetching ? (
+              <span className="ml-2 text-xs text-muted-foreground">Atualizando…</span>
+            ) : null}
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-8 text-xs"
+            onClick={() => setCanalCliente("")}
+          >
+            Limpar canal
+          </Button>
+        </div>
+      ) : null}
 
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <HistoricoKpi icon={<CalendarDays className="h-4 w-4 text-cyan-700" />} label="Pedidos" value={resumo?.pedidos ?? 0} />
@@ -522,7 +553,12 @@ export function PedidosHistorico() {
             <div key={pedido.id} className="rounded-xl border p-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <p className="font-bold">{pedido.cliente?.nome ?? pedido.contaAzulCustomerId}</p>
+                  <p className="font-bold">
+                    {pedido.cliente?.nome ?? pedido.contaAzulCustomerId}
+                    <span className="ml-2 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                      {labelCanalCliente(pedido.cliente?.tipo)}
+                    </span>
+                  </p>
                   <p className="text-xs text-muted-foreground">
                     {new Date(pedido.dataEntrega).toLocaleDateString("pt-BR")} · {pedido.tipoVenda.replace(/_/g, " ").toLowerCase()} · criado por{" "}
                     {pedido.criadoPor?.nome ?? "não informado"}

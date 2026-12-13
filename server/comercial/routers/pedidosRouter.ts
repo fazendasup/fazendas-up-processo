@@ -1,6 +1,11 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { OrigemPedido, Prisma, StatusRelacionamento } from "../generated/prisma/index.js";
+import {
+  OrigemPedido,
+  Prisma,
+  StatusRelacionamento,
+  TipoCliente,
+} from "../generated/prisma/index.js";
 import type { PrismaClient } from "../generated/prisma/index.js";
 import { composicaoDoPedidoParaDashboard } from "../lib/composicao-valor.js";
 import {
@@ -93,6 +98,79 @@ const podeConfigurarEstoqueVivo = comercialRequirePerfis(
 
 const STATUS_PEDIDO = ["PENDENTE", "PRONTO", "ENTREGUE", "CANCELADO"] as const;
 const statusSchema = z.enum(["PENDENTE", "PRONTO", "ENTREGUE", "CANCELADO"]);
+const canalClienteSchema = z.enum(["supermercado", "restaurante", "outros"]);
+
+/** Canal comercial do histórico: supermercado / restaurante / demais tipos. */
+function tiposClienteDoCanal(
+  canal: z.infer<typeof canalClienteSchema>,
+): TipoCliente[] {
+  if (canal === "supermercado") return [TipoCliente.SUPERMERCADO];
+  if (canal === "restaurante") return [TipoCliente.RESTAURANTE];
+  return [
+    TipoCliente.PLANO_ASSINATURA,
+    TipoCliente.AVULSO,
+    TipoCliente.OUTROS,
+  ];
+}
+
+/**
+ * Filtra pedidos/avarias pelo canal do cadastro do cliente.
+ * Usa clienteId E contaAzulCustomerId — muitos pedidos operacionais só têm o
+ * externalId preenchido e a relação `cliente` fica null; filtrar só por
+ * `cliente.tipo` deixava o restante da página (KPIs, produtos, CA) inconsistente.
+ */
+async function wherePedidoPorCanal(
+  prisma: PrismaClient,
+  canal: z.infer<typeof canalClienteSchema> | undefined,
+): Promise<Prisma.PedidoOperacionalWhereInput> {
+  if (!canal) return {};
+  const tipos = tiposClienteDoCanal(canal);
+  const clientes = await prisma.cliente.findMany({
+    where: { tipo: { in: tipos } },
+    select: { id: true, externalId: true },
+  });
+  const clienteIds = clientes.map(c => c.id);
+  const externalIds = clientes
+    .map(c => c.externalId?.trim())
+    .filter((id): id is string => Boolean(id));
+  if (clienteIds.length === 0 && externalIds.length === 0) {
+    return { id: "__canal_sem_clientes__" };
+  }
+  const or: Prisma.PedidoOperacionalWhereInput[] = [];
+  if (clienteIds.length > 0) or.push({ clienteId: { in: clienteIds } });
+  if (externalIds.length > 0) {
+    or.push({ contaAzulCustomerId: { in: externalIds } });
+  }
+  // Também pega quem tem a relação tipada (mesmo se externalId mudou).
+  or.push({ cliente: { tipo: { in: tipos } } });
+  return { OR: or };
+}
+
+async function whereAvariaPorCanal(
+  prisma: PrismaClient,
+  canal: z.infer<typeof canalClienteSchema> | undefined,
+): Promise<Prisma.PedidoOperacionalAvariaWhereInput> {
+  if (!canal) return {};
+  const tipos = tiposClienteDoCanal(canal);
+  const clientes = await prisma.cliente.findMany({
+    where: { tipo: { in: tipos } },
+    select: { id: true, externalId: true },
+  });
+  const clienteIds = clientes.map(c => c.id);
+  const externalIds = clientes
+    .map(c => c.externalId?.trim())
+    .filter((id): id is string => Boolean(id));
+  if (clienteIds.length === 0 && externalIds.length === 0) {
+    return { id: "__canal_sem_clientes__" };
+  }
+  const or: Prisma.PedidoOperacionalAvariaWhereInput[] = [];
+  if (clienteIds.length > 0) or.push({ clienteId: { in: clienteIds } });
+  if (externalIds.length > 0) {
+    or.push({ contaAzulCustomerId: { in: externalIds } });
+  }
+  or.push({ cliente: { tipo: { in: tipos } } });
+  return { OR: or };
+}
 
 /** Nome/categoria atuais do catálogo ( Conta Azul ), com fallback ao snapshot do item. */
 function comNomeCatalogoProduto<
@@ -2951,11 +3029,17 @@ export const pedidosRouter = router({
         fim: z.coerce.date(),
         contaAzulCustomerId: z.string().optional(),
         status: statusSchema.optional(),
+        /** supermercado | restaurante | outros (plano/avulso/outros). */
+        canalCliente: canalClienteSchema.optional(),
         busca: z.string().optional(),
       })
     )
     .query(async ({ ctx, input }) => {
       const busca = input.busca?.trim();
+      const filtroCanal = await wherePedidoPorCanal(
+        ctx.prisma!,
+        input.canalCliente,
+      );
       const intervalo = intervaloComCortePedidos(input.inicio, input.fim);
       if (intervalo.vazio) {
         return {
@@ -2990,6 +3074,7 @@ export const pedidosRouter = router({
             ? { contaAzulCustomerId: input.contaAzulCustomerId }
             : {}),
           ...(input.status ? { status: input.status } : {}),
+          ...filtroCanal,
           ...(busca
             ? {
                 OR: [
@@ -3032,12 +3117,22 @@ export const pedidosRouter = router({
         ],
         take: 500,
       });
+      const tiposCanal = input.canalCliente
+        ? tiposClienteDoCanal(input.canalCliente)
+        : null;
       const vendasContaAzulRaw = await ctx.prisma!.pedido.findMany({
         where: {
           origemPedido: OrigemPedido.CONTA_AZUL,
           dataPedido: { gte: intervalo.inicio, lte: intervalo.fim },
-          ...(input.contaAzulCustomerId
-            ? { cliente: { externalId: input.contaAzulCustomerId } }
+          ...(input.contaAzulCustomerId || tiposCanal
+            ? {
+                cliente: {
+                  ...(input.contaAzulCustomerId
+                    ? { externalId: input.contaAzulCustomerId }
+                    : {}),
+                  ...(tiposCanal ? { tipo: { in: tiposCanal } } : {}),
+                },
+              }
             : {}),
           ...(busca
             ? {
@@ -3052,7 +3147,13 @@ export const pedidosRouter = router({
         },
         include: {
           cliente: {
-            select: { id: true, externalId: true, nome: true, cnpjCpf: true },
+            select: {
+              id: true,
+              externalId: true,
+              nome: true,
+              cnpjCpf: true,
+              tipo: true,
+            },
           },
           itens: true,
         },
@@ -3107,9 +3208,33 @@ export const pedidosRouter = router({
         intervalo.fim
       );
       const ocultarValores = deveOcultarValores(ctx);
-      const conciliacaoContaAzul = ocultarValores
-        ? conciliacao.clientes.map(ocultarValoresConciliacaoCliente)
+      const clientesDoCanal = input.canalCliente
+        ? await ctx.prisma!.cliente.findMany({
+            where: { tipo: { in: tiposClienteDoCanal(input.canalCliente) } },
+            select: { externalId: true },
+          })
+        : [];
+      const idsCanal = input.canalCliente
+        ? new Set(
+            [
+              ...clientesDoCanal
+                .map(c => c.externalId?.trim())
+                .filter((id): id is string => Boolean(id)),
+              ...pedidos.map(p => p.contaAzulCustomerId),
+              ...vendasContaAzul
+                .map(p => p.cliente?.externalId)
+                .filter((id): id is string => Boolean(id)),
+            ],
+          )
+        : null;
+      const conciliacaoFiltrada = idsCanal
+        ? conciliacao.clientes.filter(c =>
+            idsCanal.has(String(c.contaAzulCustomerId ?? "")),
+          )
         : conciliacao.clientes;
+      const conciliacaoContaAzul = ocultarValores
+        ? conciliacaoFiltrada.map(ocultarValoresConciliacaoCliente)
+        : conciliacaoFiltrada;
 
       return {
         resumo: {
@@ -3119,26 +3244,70 @@ export const pedidosRouter = router({
           produtos: produtos.size,
           valorEstimado: ocultarValores ? null : valorEstimado,
           status: statusResumo,
-          contaAzulPedidos: conciliacao.resumo.contaAzulPedidos,
-          contaAzulUnidades: conciliacao.resumo.contaAzulUnidades,
+          contaAzulPedidos: input.canalCliente
+            ? vendasContaAzul.length
+            : conciliacao.resumo.contaAzulPedidos,
+          contaAzulUnidades: input.canalCliente
+            ? vendasContaAzul.reduce(
+                (s, p) =>
+                  s +
+                  p.itens.reduce((si, i) => si + Number(i.quantidade ?? 0), 0),
+                0,
+              )
+            : conciliacao.resumo.contaAzulUnidades,
           contaAzulValor: ocultarValores
             ? null
-            : conciliacao.resumo.contaAzulValor,
+            : input.canalCliente
+              ? vendasContaAzul.reduce(
+                  (s, p) => s + Number(p.valorLiquido ?? 0),
+                  0,
+                )
+              : conciliacao.resumo.contaAzulValor,
           contaAzulValorGerencial: ocultarValores
             ? null
-            : conciliacao.resumo.contaAzulValorGerencial,
+            : input.canalCliente
+              ? conciliacaoFiltrada.reduce(
+                  (s, c) =>
+                    s + Number((c as { contaAzul?: { valorGerencial?: number } }).contaAzul?.valorGerencial
+                      ?? (c as { contaAzul?: { valorLiquido?: number } }).contaAzul?.valorLiquido
+                      ?? 0),
+                  0,
+                )
+              : conciliacao.resumo.contaAzulValorGerencial,
           descontoBoletoTotal: ocultarValores
             ? null
-            : conciliacao.resumo.descontoBoletoTotal,
+            : input.canalCliente
+              ? conciliacaoFiltrada.reduce(
+                  (s, c) =>
+                    s +
+                    Number(
+                      (c as { descontoBoleto?: number }).descontoBoleto ?? 0,
+                    ),
+                  0,
+                )
+              : conciliacao.resumo.descontoBoletoTotal,
           diferencaValorContaAzul: ocultarValores
             ? null
-            : conciliacao.resumo.operacionalValor -
-              conciliacao.resumo.contaAzulValor,
-          clientesDivergentesContaAzul: conciliacao.resumo.clientesDivergentes,
-          clientesAguardandoVendaContaAzul:
-            conciliacao.resumo.clientesAguardandoVenda,
-          clientesVendaSemPedidoContaAzul:
-            conciliacao.resumo.clientesVendaSemPedido,
+            : valorEstimado -
+              (input.canalCliente
+                ? vendasContaAzul.reduce(
+                    (s, p) => s + Number(p.valorLiquido ?? 0),
+                    0,
+                  )
+                : conciliacao.resumo.contaAzulValor),
+          clientesDivergentesContaAzul: input.canalCliente
+            ? conciliacaoFiltrada.filter(
+                c => c.status === "divergente" || Boolean((c as { divergente?: boolean }).divergente),
+              ).length
+            : conciliacao.resumo.clientesDivergentes,
+          clientesAguardandoVendaContaAzul: input.canalCliente
+            ? conciliacaoFiltrada.filter(c => c.status === "aguardando_venda")
+                .length
+            : conciliacao.resumo.clientesAguardandoVenda,
+          clientesVendaSemPedidoContaAzul: input.canalCliente
+            ? conciliacaoFiltrada.filter(c => c.status === "venda_sem_pedido")
+                .length
+            : conciliacao.resumo.clientesVendaSemPedido,
           ultimaSincronizacaoContaAzul:
             conciliacao.ultimaSincronizacaoContaAzul,
         },
@@ -3172,11 +3341,16 @@ export const pedidosRouter = router({
         inicio: z.coerce.date(),
         fim: z.coerce.date(),
         contaAzulCustomerId: z.string().optional(),
+        canalCliente: canalClienteSchema.optional(),
         busca: z.string().optional(),
       })
     )
     .query(async ({ ctx, input }) => {
       const busca = input.busca?.trim();
+      const filtroCanal = await whereAvariaPorCanal(
+        ctx.prisma!,
+        input.canalCliente,
+      );
       const intervalo = intervaloComCortePedidos(input.inicio, input.fim);
       if (intervalo.vazio) {
         return {
@@ -3191,6 +3365,7 @@ export const pedidosRouter = router({
           ...(input.contaAzulCustomerId
             ? { contaAzulCustomerId: input.contaAzulCustomerId }
             : {}),
+          ...filtroCanal,
           ...(busca
             ? {
                 OR: [
