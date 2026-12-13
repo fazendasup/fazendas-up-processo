@@ -14,6 +14,26 @@ import { exportTableDocument } from "@/lib/exportTableDocument";
 import { partesProdutoComPeso } from "@shared/produtoPeso";
 
 const STATUS = ["PENDENTE", "PRONTO", "ENTREGUE", "CANCELADO"] as const;
+const CANAIS_CLIENTE = [
+  { value: "supermercado", label: "Supermercado" },
+  { value: "restaurante", label: "Restaurante" },
+  { value: "outros", label: "Outros" },
+] as const;
+
+type CanalClienteFiltro = (typeof CANAIS_CLIENTE)[number]["value"];
+
+function labelCanalCliente(tipo: unknown): string {
+  const t = String(tipo ?? "")
+    .trim()
+    .toUpperCase();
+  if (t === "SUPERMERCADO") return "Supermercado";
+  if (t === "RESTAURANTE") return "Restaurante";
+  if (!t) return "Outros";
+  if (t === "PLANO_ASSINATURA") return "Plano / outros";
+  if (t === "AVULSO") return "Avulso / outros";
+  if (t === "OUTROS") return "Outros";
+  return "Outros";
+}
 
 function NomeProdutoComPeso({
   nome,
@@ -84,6 +104,7 @@ function buildPedidosExport(rows: any[]) {
   const headers = [
     "Data entrega",
     "Cliente",
+    "Canal",
     "Status",
     "Tipo venda",
     "Produto",
@@ -99,6 +120,7 @@ function buildPedidosExport(rows: any[]) {
     (pedido.itens ?? []).map((item: any) => [
       new Date(pedido.dataEntrega).toISOString().slice(0, 10),
       String(pedido.cliente?.nome ?? pedido.contaAzulCustomerId ?? ""),
+      labelCanalCliente(pedido.cliente?.tipo),
       String(pedido.status ?? ""),
       String(pedido.tipoVenda ?? ""),
       String(item.produtoNome ?? ""),
@@ -173,6 +195,7 @@ export function PedidosHistorico() {
   const [clienteBusca, setClienteBusca] = useState("");
   const [contaAzulCustomerId, setContaAzulCustomerId] = useState("");
   const [status, setStatus] = useState("");
+  const [canalCliente, setCanalCliente] = useState<"" | CanalClienteFiltro>("");
   const [busca, setBusca] = useState("");
 
   const me = trpc.comercial.pedidos.me.useQuery();
@@ -183,12 +206,14 @@ export function PedidosHistorico() {
     fim: new Date(`${fim}T12:00:00`),
     contaAzulCustomerId: contaAzulCustomerId || undefined,
     status: (status || undefined) as any,
+    canalCliente: (canalCliente || undefined) as CanalClienteFiltro | undefined,
     busca: busca || undefined,
   });
   const relatorioAvarias = trpc.comercial.pedidos.relatorioAvarias.useQuery({
     inicio: new Date(`${inicio}T12:00:00`),
     fim: new Date(`${fim}T12:00:00`),
     contaAzulCustomerId: contaAzulCustomerId || undefined,
+    canalCliente: (canalCliente || undefined) as CanalClienteFiltro | undefined,
     busca: busca || undefined,
   });
 
@@ -231,7 +256,7 @@ export function PedidosHistorico() {
       </div>
 
       <Card>
-        <CardContent className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-6">
+        <CardContent className="grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-7">
           <div>
             <Label className="text-xs">Início</Label>
             <Input type="date" value={inicio} onChange={(e) => setInicio(e.target.value)} />
@@ -257,6 +282,24 @@ export function PedidosHistorico() {
               searchValue={clienteBusca}
               onSearchChange={setClienteBusca}
             />
+          </div>
+          <div>
+            <Label className="text-xs">Canal</Label>
+            <select
+              className="h-9 w-full rounded-md border bg-background px-2 text-sm"
+              value={canalCliente}
+              onChange={(e) =>
+                setCanalCliente((e.target.value || "") as "" | CanalClienteFiltro)
+              }
+              aria-label="Filtrar por canal do cliente"
+            >
+              <option value="">Todos</option>
+              {CANAIS_CLIENTE.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
           </div>
           <div>
             <Label className="text-xs">Status</Label>
