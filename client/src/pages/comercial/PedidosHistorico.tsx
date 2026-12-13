@@ -379,10 +379,17 @@ export function PedidosHistorico() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Produtos no período</CardTitle>
+            <CardTitle className="text-base">
+              Produtos no período
+              {(relatorio.data?.produtos?.length ?? 0) > 0 ? (
+                <span className="ml-2 text-sm font-normal text-muted-foreground">
+                  ({relatorio.data!.produtos.length})
+                </span>
+              ) : null}
+            </CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-2 md:grid-cols-2">
-            {(relatorio.data?.produtos ?? []).slice(0, 12).map((p: any) => (
+          <CardContent className="grid max-h-[28rem] gap-2 overflow-y-auto md:grid-cols-2">
+            {(relatorio.data?.produtos ?? []).map((p: any) => (
               <div key={p.nome} className="rounded-lg border bg-muted/20 p-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">

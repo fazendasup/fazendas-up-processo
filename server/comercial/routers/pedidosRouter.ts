@@ -3115,7 +3115,7 @@ export const pedidosRouter = router({
           { cliente: { nome: "asc" } },
           { criadoEm: "desc" },
         ],
-        take: 500,
+        take: 5000,
       });
       const tiposCanal = input.canalCliente
         ? tiposClienteDoCanal(input.canalCliente)
@@ -3158,7 +3158,7 @@ export const pedidosRouter = router({
           itens: true,
         },
         orderBy: [{ dataPedido: "desc" }, { cliente: { nome: "asc" } }],
-        take: 500,
+        take: 5000,
       });
       const vendasContaAzul = vendasContaAzulRaw.filter(
         p => classificarStatusPedido(p.statusPedido) === "venda"
@@ -3189,15 +3189,19 @@ export const pedidosRouter = router({
           unidades += quantidade;
           const valorItem = quantidade * (money(item.precoUnit) ?? 0);
           valorEstimado += valorItem;
-          const key = item.produtoNome;
+          const catalogado = comNomeCatalogoProduto(item);
+          const key = item.produtoId || catalogado.produtoNome;
           const atual = produtos.get(key) ?? {
-            nome: item.produtoNome,
-            categoria: item.categoria,
+            nome: catalogado.produtoNome,
+            categoria: catalogado.categoria ?? item.categoria ?? null,
             quantidade: 0,
             pedidos: 0,
           };
           atual.quantidade += quantidade;
           atual.pedidos += 1;
+          if (!atual.categoria && catalogado.categoria) {
+            atual.categoria = catalogado.categoria;
+          }
           produtos.set(key, atual);
         }
       }
