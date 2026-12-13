@@ -125,6 +125,17 @@ export type PortalFoto = $Result.DefaultSelection<Prisma.$PortalFotoPayload>
  */
 export type RegraComercialCliente = $Result.DefaultSelection<Prisma.$RegraComercialClientePayload>
 /**
+ * Model RegraComercialPedidoDia
+ * Template de pedido por dia da semana — a verdade para cópia semanal.
+ * Alterações na emissão (PedidoOperacional) não afetam este padrão.
+ */
+export type RegraComercialPedidoDia = $Result.DefaultSelection<Prisma.$RegraComercialPedidoDiaPayload>
+/**
+ * Model RegraComercialPedidoItem
+ * 
+ */
+export type RegraComercialPedidoItem = $Result.DefaultSelection<Prisma.$RegraComercialPedidoItemPayload>
+/**
  * Model ClienteLegadoContaAzulLink
  * 
  */
@@ -921,6 +932,26 @@ export class PrismaClient<
   get regraComercialCliente(): Prisma.RegraComercialClienteDelegate<ExtArgs, ClientOptions>;
 
   /**
+   * `prisma.regraComercialPedidoDia`: Exposes CRUD operations for the **RegraComercialPedidoDia** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more RegraComercialPedidoDias
+    * const regraComercialPedidoDias = await prisma.regraComercialPedidoDia.findMany()
+    * ```
+    */
+  get regraComercialPedidoDia(): Prisma.RegraComercialPedidoDiaDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.regraComercialPedidoItem`: Exposes CRUD operations for the **RegraComercialPedidoItem** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more RegraComercialPedidoItems
+    * const regraComercialPedidoItems = await prisma.regraComercialPedidoItem.findMany()
+    * ```
+    */
+  get regraComercialPedidoItem(): Prisma.RegraComercialPedidoItemDelegate<ExtArgs, ClientOptions>;
+
+  /**
    * `prisma.clienteLegadoContaAzulLink`: Exposes CRUD operations for the **ClienteLegadoContaAzulLink** model.
     * Example usage:
     * ```ts
@@ -1611,6 +1642,8 @@ export namespace Prisma {
     PortalCadastro: 'PortalCadastro',
     PortalFoto: 'PortalFoto',
     RegraComercialCliente: 'RegraComercialCliente',
+    RegraComercialPedidoDia: 'RegraComercialPedidoDia',
+    RegraComercialPedidoItem: 'RegraComercialPedidoItem',
     ClienteLegadoContaAzulLink: 'ClienteLegadoContaAzulLink',
     PrecoEspecialCliente: 'PrecoEspecialCliente',
     PedidoOperacional: 'PedidoOperacional',
@@ -1652,7 +1685,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "usuario" | "refreshToken" | "grupoCliente" | "cliente" | "estoqueVivoConfig" | "relatorioVendasClasseConfig" | "estoqueVivoMix" | "estoqueVivoMixComponente" | "produtoComercial" | "estoqueSemanalPortal" | "portalAcesso" | "portalPedidoPagamento" | "portalConta" | "portalContrato" | "portalContratoAceite" | "portalProgramacao" | "portalProgramacaoDia" | "portalProgramacaoItem" | "portalProgramacaoEntrega" | "portalCadastro" | "portalFoto" | "regraComercialCliente" | "clienteLegadoContaAzulLink" | "precoEspecialCliente" | "pedidoOperacional" | "rotaEntrega" | "paradaEntrega" | "historicoLocalizacaoEntrega" | "pedidoOperacionalItem" | "pedidoOperacionalAvaria" | "pedidoOperacionalAuditoria" | "fechamentoSemanal" | "pedido" | "pedidoConciliacaoEvento" | "itemPedido" | "interacao" | "oportunidade" | "mensagem" | "execucaoApi" | "kpiSnapshot" | "integrationCredential" | "contaAzulEnvioConfig" | "syncState" | "regraClassificacao" | "templateMensagem"
+      modelProps: "usuario" | "refreshToken" | "grupoCliente" | "cliente" | "estoqueVivoConfig" | "relatorioVendasClasseConfig" | "estoqueVivoMix" | "estoqueVivoMixComponente" | "produtoComercial" | "estoqueSemanalPortal" | "portalAcesso" | "portalPedidoPagamento" | "portalConta" | "portalContrato" | "portalContratoAceite" | "portalProgramacao" | "portalProgramacaoDia" | "portalProgramacaoItem" | "portalProgramacaoEntrega" | "portalCadastro" | "portalFoto" | "regraComercialCliente" | "regraComercialPedidoDia" | "regraComercialPedidoItem" | "clienteLegadoContaAzulLink" | "precoEspecialCliente" | "pedidoOperacional" | "rotaEntrega" | "paradaEntrega" | "historicoLocalizacaoEntrega" | "pedidoOperacionalItem" | "pedidoOperacionalAvaria" | "pedidoOperacionalAuditoria" | "fechamentoSemanal" | "pedido" | "pedidoConciliacaoEvento" | "itemPedido" | "interacao" | "oportunidade" | "mensagem" | "execucaoApi" | "kpiSnapshot" | "integrationCredential" | "contaAzulEnvioConfig" | "syncState" | "regraClassificacao" | "templateMensagem"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -3105,6 +3138,138 @@ export namespace Prisma {
           count: {
             args: Prisma.RegraComercialClienteCountArgs<ExtArgs>
             result: $Utils.Optional<RegraComercialClienteCountAggregateOutputType> | number
+          }
+        }
+      }
+      RegraComercialPedidoDia: {
+        payload: Prisma.$RegraComercialPedidoDiaPayload<ExtArgs>
+        fields: Prisma.RegraComercialPedidoDiaFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.RegraComercialPedidoDiaFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RegraComercialPedidoDiaPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.RegraComercialPedidoDiaFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RegraComercialPedidoDiaPayload>
+          }
+          findFirst: {
+            args: Prisma.RegraComercialPedidoDiaFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RegraComercialPedidoDiaPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.RegraComercialPedidoDiaFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RegraComercialPedidoDiaPayload>
+          }
+          findMany: {
+            args: Prisma.RegraComercialPedidoDiaFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RegraComercialPedidoDiaPayload>[]
+          }
+          create: {
+            args: Prisma.RegraComercialPedidoDiaCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RegraComercialPedidoDiaPayload>
+          }
+          createMany: {
+            args: Prisma.RegraComercialPedidoDiaCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          delete: {
+            args: Prisma.RegraComercialPedidoDiaDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RegraComercialPedidoDiaPayload>
+          }
+          update: {
+            args: Prisma.RegraComercialPedidoDiaUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RegraComercialPedidoDiaPayload>
+          }
+          deleteMany: {
+            args: Prisma.RegraComercialPedidoDiaDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.RegraComercialPedidoDiaUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          upsert: {
+            args: Prisma.RegraComercialPedidoDiaUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RegraComercialPedidoDiaPayload>
+          }
+          aggregate: {
+            args: Prisma.RegraComercialPedidoDiaAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateRegraComercialPedidoDia>
+          }
+          groupBy: {
+            args: Prisma.RegraComercialPedidoDiaGroupByArgs<ExtArgs>
+            result: $Utils.Optional<RegraComercialPedidoDiaGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.RegraComercialPedidoDiaCountArgs<ExtArgs>
+            result: $Utils.Optional<RegraComercialPedidoDiaCountAggregateOutputType> | number
+          }
+        }
+      }
+      RegraComercialPedidoItem: {
+        payload: Prisma.$RegraComercialPedidoItemPayload<ExtArgs>
+        fields: Prisma.RegraComercialPedidoItemFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.RegraComercialPedidoItemFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RegraComercialPedidoItemPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.RegraComercialPedidoItemFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RegraComercialPedidoItemPayload>
+          }
+          findFirst: {
+            args: Prisma.RegraComercialPedidoItemFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RegraComercialPedidoItemPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.RegraComercialPedidoItemFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RegraComercialPedidoItemPayload>
+          }
+          findMany: {
+            args: Prisma.RegraComercialPedidoItemFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RegraComercialPedidoItemPayload>[]
+          }
+          create: {
+            args: Prisma.RegraComercialPedidoItemCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RegraComercialPedidoItemPayload>
+          }
+          createMany: {
+            args: Prisma.RegraComercialPedidoItemCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          delete: {
+            args: Prisma.RegraComercialPedidoItemDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RegraComercialPedidoItemPayload>
+          }
+          update: {
+            args: Prisma.RegraComercialPedidoItemUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RegraComercialPedidoItemPayload>
+          }
+          deleteMany: {
+            args: Prisma.RegraComercialPedidoItemDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.RegraComercialPedidoItemUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          upsert: {
+            args: Prisma.RegraComercialPedidoItemUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$RegraComercialPedidoItemPayload>
+          }
+          aggregate: {
+            args: Prisma.RegraComercialPedidoItemAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateRegraComercialPedidoItem>
+          }
+          groupBy: {
+            args: Prisma.RegraComercialPedidoItemGroupByArgs<ExtArgs>
+            result: $Utils.Optional<RegraComercialPedidoItemGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.RegraComercialPedidoItemCountArgs<ExtArgs>
+            result: $Utils.Optional<RegraComercialPedidoItemCountAggregateOutputType> | number
           }
         }
       }
@@ -4744,6 +4909,8 @@ export namespace Prisma {
     portalCadastro?: PortalCadastroOmit
     portalFoto?: PortalFotoOmit
     regraComercialCliente?: RegraComercialClienteOmit
+    regraComercialPedidoDia?: RegraComercialPedidoDiaOmit
+    regraComercialPedidoItem?: RegraComercialPedidoItemOmit
     clienteLegadoContaAzulLink?: ClienteLegadoContaAzulLinkOmit
     precoEspecialCliente?: PrecoEspecialClienteOmit
     pedidoOperacional?: PedidoOperacionalOmit
@@ -5141,6 +5308,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia: number
     estoqueVivoMixComponentes: number
     estoquesSemanaisPortal: number
+    regraPedidoItens: number
   }
 
   export type ProdutoComercialCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -5152,6 +5320,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: boolean | ProdutoComercialCountOutputTypeCountEstoqueVivoMixesReferenciaArgs
     estoqueVivoMixComponentes?: boolean | ProdutoComercialCountOutputTypeCountEstoqueVivoMixComponentesArgs
     estoquesSemanaisPortal?: boolean | ProdutoComercialCountOutputTypeCountEstoquesSemanaisPortalArgs
+    regraPedidoItens?: boolean | ProdutoComercialCountOutputTypeCountRegraPedidoItensArgs
   }
 
   // Custom InputTypes
@@ -5219,6 +5388,13 @@ export namespace Prisma {
    */
   export type ProdutoComercialCountOutputTypeCountEstoquesSemanaisPortalArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: EstoqueSemanalPortalWhereInput
+  }
+
+  /**
+   * ProdutoComercialCountOutputType without action
+   */
+  export type ProdutoComercialCountOutputTypeCountRegraPedidoItensArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: RegraComercialPedidoItemWhereInput
   }
 
 
@@ -5330,10 +5506,12 @@ export namespace Prisma {
 
   export type RegraComercialClienteCountOutputType = {
     precosEspeciais: number
+    padraoDias: number
   }
 
   export type RegraComercialClienteCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     precosEspeciais?: boolean | RegraComercialClienteCountOutputTypeCountPrecosEspeciaisArgs
+    padraoDias?: boolean | RegraComercialClienteCountOutputTypeCountPadraoDiasArgs
   }
 
   // Custom InputTypes
@@ -5352,6 +5530,44 @@ export namespace Prisma {
    */
   export type RegraComercialClienteCountOutputTypeCountPrecosEspeciaisArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: PrecoEspecialClienteWhereInput
+  }
+
+  /**
+   * RegraComercialClienteCountOutputType without action
+   */
+  export type RegraComercialClienteCountOutputTypeCountPadraoDiasArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: RegraComercialPedidoDiaWhereInput
+  }
+
+
+  /**
+   * Count Type RegraComercialPedidoDiaCountOutputType
+   */
+
+  export type RegraComercialPedidoDiaCountOutputType = {
+    itens: number
+  }
+
+  export type RegraComercialPedidoDiaCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    itens?: boolean | RegraComercialPedidoDiaCountOutputTypeCountItensArgs
+  }
+
+  // Custom InputTypes
+  /**
+   * RegraComercialPedidoDiaCountOutputType without action
+   */
+  export type RegraComercialPedidoDiaCountOutputTypeDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RegraComercialPedidoDiaCountOutputType
+     */
+    select?: RegraComercialPedidoDiaCountOutputTypeSelect<ExtArgs> | null
+  }
+
+  /**
+   * RegraComercialPedidoDiaCountOutputType without action
+   */
+  export type RegraComercialPedidoDiaCountOutputTypeCountItensArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: RegraComercialPedidoItemWhereInput
   }
 
 
@@ -14270,6 +14486,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: boolean | ProdutoComercial$estoqueVivoMixesReferenciaArgs<ExtArgs>
     estoqueVivoMixComponentes?: boolean | ProdutoComercial$estoqueVivoMixComponentesArgs<ExtArgs>
     estoquesSemanaisPortal?: boolean | ProdutoComercial$estoquesSemanaisPortalArgs<ExtArgs>
+    regraPedidoItens?: boolean | ProdutoComercial$regraPedidoItensArgs<ExtArgs>
     _count?: boolean | ProdutoComercialCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["produtoComercial"]>
 
@@ -14318,6 +14535,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: boolean | ProdutoComercial$estoqueVivoMixesReferenciaArgs<ExtArgs>
     estoqueVivoMixComponentes?: boolean | ProdutoComercial$estoqueVivoMixComponentesArgs<ExtArgs>
     estoquesSemanaisPortal?: boolean | ProdutoComercial$estoquesSemanaisPortalArgs<ExtArgs>
+    regraPedidoItens?: boolean | ProdutoComercial$regraPedidoItensArgs<ExtArgs>
     _count?: boolean | ProdutoComercialCountOutputTypeDefaultArgs<ExtArgs>
   }
 
@@ -14334,6 +14552,7 @@ export namespace Prisma {
       estoqueVivoMixesReferencia: Prisma.$EstoqueVivoMixPayload<ExtArgs>[]
       estoqueVivoMixComponentes: Prisma.$EstoqueVivoMixComponentePayload<ExtArgs>[]
       estoquesSemanaisPortal: Prisma.$EstoqueSemanalPortalPayload<ExtArgs>[]
+      regraPedidoItens: Prisma.$RegraComercialPedidoItemPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
@@ -14727,6 +14946,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia<T extends ProdutoComercial$estoqueVivoMixesReferenciaArgs<ExtArgs> = {}>(args?: Subset<T, ProdutoComercial$estoqueVivoMixesReferenciaArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EstoqueVivoMixPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     estoqueVivoMixComponentes<T extends ProdutoComercial$estoqueVivoMixComponentesArgs<ExtArgs> = {}>(args?: Subset<T, ProdutoComercial$estoqueVivoMixComponentesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EstoqueVivoMixComponentePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     estoquesSemanaisPortal<T extends ProdutoComercial$estoquesSemanaisPortalArgs<ExtArgs> = {}>(args?: Subset<T, ProdutoComercial$estoquesSemanaisPortalArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EstoqueSemanalPortalPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    regraPedidoItens<T extends ProdutoComercial$regraPedidoItensArgs<ExtArgs> = {}>(args?: Subset<T, ProdutoComercial$regraPedidoItensArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$RegraComercialPedidoItemPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -15354,6 +15574,30 @@ export namespace Prisma {
     take?: number
     skip?: number
     distinct?: EstoqueSemanalPortalScalarFieldEnum | EstoqueSemanalPortalScalarFieldEnum[]
+  }
+
+  /**
+   * ProdutoComercial.regraPedidoItens
+   */
+  export type ProdutoComercial$regraPedidoItensArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RegraComercialPedidoItem
+     */
+    select?: RegraComercialPedidoItemSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RegraComercialPedidoItem
+     */
+    omit?: RegraComercialPedidoItemOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RegraComercialPedidoItemInclude<ExtArgs> | null
+    where?: RegraComercialPedidoItemWhereInput
+    orderBy?: RegraComercialPedidoItemOrderByWithRelationInput | RegraComercialPedidoItemOrderByWithRelationInput[]
+    cursor?: RegraComercialPedidoItemWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: RegraComercialPedidoItemScalarFieldEnum | RegraComercialPedidoItemScalarFieldEnum[]
   }
 
   /**
@@ -27493,6 +27737,7 @@ export namespace Prisma {
     atualizadoEm?: boolean
     cliente?: boolean | RegraComercialCliente$clienteArgs<ExtArgs>
     precosEspeciais?: boolean | RegraComercialCliente$precosEspeciaisArgs<ExtArgs>
+    padraoDias?: boolean | RegraComercialCliente$padraoDiasArgs<ExtArgs>
     _count?: boolean | RegraComercialClienteCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["regraComercialCliente"]>
 
@@ -27521,6 +27766,7 @@ export namespace Prisma {
   export type RegraComercialClienteInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     cliente?: boolean | RegraComercialCliente$clienteArgs<ExtArgs>
     precosEspeciais?: boolean | RegraComercialCliente$precosEspeciaisArgs<ExtArgs>
+    padraoDias?: boolean | RegraComercialCliente$padraoDiasArgs<ExtArgs>
     _count?: boolean | RegraComercialClienteCountOutputTypeDefaultArgs<ExtArgs>
   }
 
@@ -27529,6 +27775,7 @@ export namespace Prisma {
     objects: {
       cliente: Prisma.$ClientePayload<ExtArgs> | null
       precosEspeciais: Prisma.$PrecoEspecialClientePayload<ExtArgs>[]
+      padraoDias: Prisma.$RegraComercialPedidoDiaPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
@@ -27892,6 +28139,7 @@ export namespace Prisma {
     readonly [Symbol.toStringTag]: "PrismaPromise"
     cliente<T extends RegraComercialCliente$clienteArgs<ExtArgs> = {}>(args?: Subset<T, RegraComercialCliente$clienteArgs<ExtArgs>>): Prisma__ClienteClient<$Result.GetResult<Prisma.$ClientePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
     precosEspeciais<T extends RegraComercialCliente$precosEspeciaisArgs<ExtArgs> = {}>(args?: Subset<T, RegraComercialCliente$precosEspeciaisArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PrecoEspecialClientePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    padraoDias<T extends RegraComercialCliente$padraoDiasArgs<ExtArgs> = {}>(args?: Subset<T, RegraComercialCliente$padraoDiasArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$RegraComercialPedidoDiaPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -28323,6 +28571,30 @@ export namespace Prisma {
   }
 
   /**
+   * RegraComercialCliente.padraoDias
+   */
+  export type RegraComercialCliente$padraoDiasArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RegraComercialPedidoDia
+     */
+    select?: RegraComercialPedidoDiaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RegraComercialPedidoDia
+     */
+    omit?: RegraComercialPedidoDiaOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RegraComercialPedidoDiaInclude<ExtArgs> | null
+    where?: RegraComercialPedidoDiaWhereInput
+    orderBy?: RegraComercialPedidoDiaOrderByWithRelationInput | RegraComercialPedidoDiaOrderByWithRelationInput[]
+    cursor?: RegraComercialPedidoDiaWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: RegraComercialPedidoDiaScalarFieldEnum | RegraComercialPedidoDiaScalarFieldEnum[]
+  }
+
+  /**
    * RegraComercialCliente without action
    */
   export type RegraComercialClienteDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -28338,6 +28610,1966 @@ export namespace Prisma {
      * Choose, which related nodes to fetch as well
      */
     include?: RegraComercialClienteInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model RegraComercialPedidoDia
+   */
+
+  export type AggregateRegraComercialPedidoDia = {
+    _count: RegraComercialPedidoDiaCountAggregateOutputType | null
+    _avg: RegraComercialPedidoDiaAvgAggregateOutputType | null
+    _sum: RegraComercialPedidoDiaSumAggregateOutputType | null
+    _min: RegraComercialPedidoDiaMinAggregateOutputType | null
+    _max: RegraComercialPedidoDiaMaxAggregateOutputType | null
+  }
+
+  export type RegraComercialPedidoDiaAvgAggregateOutputType = {
+    diaSemana: number | null
+  }
+
+  export type RegraComercialPedidoDiaSumAggregateOutputType = {
+    diaSemana: number | null
+  }
+
+  export type RegraComercialPedidoDiaMinAggregateOutputType = {
+    id: string | null
+    regraId: string | null
+    diaSemana: number | null
+    criadoEm: Date | null
+    atualizadoEm: Date | null
+  }
+
+  export type RegraComercialPedidoDiaMaxAggregateOutputType = {
+    id: string | null
+    regraId: string | null
+    diaSemana: number | null
+    criadoEm: Date | null
+    atualizadoEm: Date | null
+  }
+
+  export type RegraComercialPedidoDiaCountAggregateOutputType = {
+    id: number
+    regraId: number
+    diaSemana: number
+    criadoEm: number
+    atualizadoEm: number
+    _all: number
+  }
+
+
+  export type RegraComercialPedidoDiaAvgAggregateInputType = {
+    diaSemana?: true
+  }
+
+  export type RegraComercialPedidoDiaSumAggregateInputType = {
+    diaSemana?: true
+  }
+
+  export type RegraComercialPedidoDiaMinAggregateInputType = {
+    id?: true
+    regraId?: true
+    diaSemana?: true
+    criadoEm?: true
+    atualizadoEm?: true
+  }
+
+  export type RegraComercialPedidoDiaMaxAggregateInputType = {
+    id?: true
+    regraId?: true
+    diaSemana?: true
+    criadoEm?: true
+    atualizadoEm?: true
+  }
+
+  export type RegraComercialPedidoDiaCountAggregateInputType = {
+    id?: true
+    regraId?: true
+    diaSemana?: true
+    criadoEm?: true
+    atualizadoEm?: true
+    _all?: true
+  }
+
+  export type RegraComercialPedidoDiaAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which RegraComercialPedidoDia to aggregate.
+     */
+    where?: RegraComercialPedidoDiaWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of RegraComercialPedidoDias to fetch.
+     */
+    orderBy?: RegraComercialPedidoDiaOrderByWithRelationInput | RegraComercialPedidoDiaOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: RegraComercialPedidoDiaWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` RegraComercialPedidoDias from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` RegraComercialPedidoDias.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned RegraComercialPedidoDias
+    **/
+    _count?: true | RegraComercialPedidoDiaCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: RegraComercialPedidoDiaAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: RegraComercialPedidoDiaSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: RegraComercialPedidoDiaMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: RegraComercialPedidoDiaMaxAggregateInputType
+  }
+
+  export type GetRegraComercialPedidoDiaAggregateType<T extends RegraComercialPedidoDiaAggregateArgs> = {
+        [P in keyof T & keyof AggregateRegraComercialPedidoDia]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateRegraComercialPedidoDia[P]>
+      : GetScalarType<T[P], AggregateRegraComercialPedidoDia[P]>
+  }
+
+
+
+
+  export type RegraComercialPedidoDiaGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: RegraComercialPedidoDiaWhereInput
+    orderBy?: RegraComercialPedidoDiaOrderByWithAggregationInput | RegraComercialPedidoDiaOrderByWithAggregationInput[]
+    by: RegraComercialPedidoDiaScalarFieldEnum[] | RegraComercialPedidoDiaScalarFieldEnum
+    having?: RegraComercialPedidoDiaScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: RegraComercialPedidoDiaCountAggregateInputType | true
+    _avg?: RegraComercialPedidoDiaAvgAggregateInputType
+    _sum?: RegraComercialPedidoDiaSumAggregateInputType
+    _min?: RegraComercialPedidoDiaMinAggregateInputType
+    _max?: RegraComercialPedidoDiaMaxAggregateInputType
+  }
+
+  export type RegraComercialPedidoDiaGroupByOutputType = {
+    id: string
+    regraId: string
+    diaSemana: number
+    criadoEm: Date
+    atualizadoEm: Date
+    _count: RegraComercialPedidoDiaCountAggregateOutputType | null
+    _avg: RegraComercialPedidoDiaAvgAggregateOutputType | null
+    _sum: RegraComercialPedidoDiaSumAggregateOutputType | null
+    _min: RegraComercialPedidoDiaMinAggregateOutputType | null
+    _max: RegraComercialPedidoDiaMaxAggregateOutputType | null
+  }
+
+  type GetRegraComercialPedidoDiaGroupByPayload<T extends RegraComercialPedidoDiaGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<RegraComercialPedidoDiaGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof RegraComercialPedidoDiaGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], RegraComercialPedidoDiaGroupByOutputType[P]>
+            : GetScalarType<T[P], RegraComercialPedidoDiaGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type RegraComercialPedidoDiaSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    regraId?: boolean
+    diaSemana?: boolean
+    criadoEm?: boolean
+    atualizadoEm?: boolean
+    regra?: boolean | RegraComercialClienteDefaultArgs<ExtArgs>
+    itens?: boolean | RegraComercialPedidoDia$itensArgs<ExtArgs>
+    _count?: boolean | RegraComercialPedidoDiaCountOutputTypeDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["regraComercialPedidoDia"]>
+
+
+
+  export type RegraComercialPedidoDiaSelectScalar = {
+    id?: boolean
+    regraId?: boolean
+    diaSemana?: boolean
+    criadoEm?: boolean
+    atualizadoEm?: boolean
+  }
+
+  export type RegraComercialPedidoDiaOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "regraId" | "diaSemana" | "criadoEm" | "atualizadoEm", ExtArgs["result"]["regraComercialPedidoDia"]>
+  export type RegraComercialPedidoDiaInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    regra?: boolean | RegraComercialClienteDefaultArgs<ExtArgs>
+    itens?: boolean | RegraComercialPedidoDia$itensArgs<ExtArgs>
+    _count?: boolean | RegraComercialPedidoDiaCountOutputTypeDefaultArgs<ExtArgs>
+  }
+
+  export type $RegraComercialPedidoDiaPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "RegraComercialPedidoDia"
+    objects: {
+      regra: Prisma.$RegraComercialClientePayload<ExtArgs>
+      itens: Prisma.$RegraComercialPedidoItemPayload<ExtArgs>[]
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      regraId: string
+      diaSemana: number
+      criadoEm: Date
+      atualizadoEm: Date
+    }, ExtArgs["result"]["regraComercialPedidoDia"]>
+    composites: {}
+  }
+
+  type RegraComercialPedidoDiaGetPayload<S extends boolean | null | undefined | RegraComercialPedidoDiaDefaultArgs> = $Result.GetResult<Prisma.$RegraComercialPedidoDiaPayload, S>
+
+  type RegraComercialPedidoDiaCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<RegraComercialPedidoDiaFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: RegraComercialPedidoDiaCountAggregateInputType | true
+    }
+
+  export interface RegraComercialPedidoDiaDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['RegraComercialPedidoDia'], meta: { name: 'RegraComercialPedidoDia' } }
+    /**
+     * Find zero or one RegraComercialPedidoDia that matches the filter.
+     * @param {RegraComercialPedidoDiaFindUniqueArgs} args - Arguments to find a RegraComercialPedidoDia
+     * @example
+     * // Get one RegraComercialPedidoDia
+     * const regraComercialPedidoDia = await prisma.regraComercialPedidoDia.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends RegraComercialPedidoDiaFindUniqueArgs>(args: SelectSubset<T, RegraComercialPedidoDiaFindUniqueArgs<ExtArgs>>): Prisma__RegraComercialPedidoDiaClient<$Result.GetResult<Prisma.$RegraComercialPedidoDiaPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one RegraComercialPedidoDia that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {RegraComercialPedidoDiaFindUniqueOrThrowArgs} args - Arguments to find a RegraComercialPedidoDia
+     * @example
+     * // Get one RegraComercialPedidoDia
+     * const regraComercialPedidoDia = await prisma.regraComercialPedidoDia.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends RegraComercialPedidoDiaFindUniqueOrThrowArgs>(args: SelectSubset<T, RegraComercialPedidoDiaFindUniqueOrThrowArgs<ExtArgs>>): Prisma__RegraComercialPedidoDiaClient<$Result.GetResult<Prisma.$RegraComercialPedidoDiaPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first RegraComercialPedidoDia that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RegraComercialPedidoDiaFindFirstArgs} args - Arguments to find a RegraComercialPedidoDia
+     * @example
+     * // Get one RegraComercialPedidoDia
+     * const regraComercialPedidoDia = await prisma.regraComercialPedidoDia.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends RegraComercialPedidoDiaFindFirstArgs>(args?: SelectSubset<T, RegraComercialPedidoDiaFindFirstArgs<ExtArgs>>): Prisma__RegraComercialPedidoDiaClient<$Result.GetResult<Prisma.$RegraComercialPedidoDiaPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first RegraComercialPedidoDia that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RegraComercialPedidoDiaFindFirstOrThrowArgs} args - Arguments to find a RegraComercialPedidoDia
+     * @example
+     * // Get one RegraComercialPedidoDia
+     * const regraComercialPedidoDia = await prisma.regraComercialPedidoDia.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends RegraComercialPedidoDiaFindFirstOrThrowArgs>(args?: SelectSubset<T, RegraComercialPedidoDiaFindFirstOrThrowArgs<ExtArgs>>): Prisma__RegraComercialPedidoDiaClient<$Result.GetResult<Prisma.$RegraComercialPedidoDiaPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more RegraComercialPedidoDias that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RegraComercialPedidoDiaFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all RegraComercialPedidoDias
+     * const regraComercialPedidoDias = await prisma.regraComercialPedidoDia.findMany()
+     * 
+     * // Get first 10 RegraComercialPedidoDias
+     * const regraComercialPedidoDias = await prisma.regraComercialPedidoDia.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const regraComercialPedidoDiaWithIdOnly = await prisma.regraComercialPedidoDia.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends RegraComercialPedidoDiaFindManyArgs>(args?: SelectSubset<T, RegraComercialPedidoDiaFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$RegraComercialPedidoDiaPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a RegraComercialPedidoDia.
+     * @param {RegraComercialPedidoDiaCreateArgs} args - Arguments to create a RegraComercialPedidoDia.
+     * @example
+     * // Create one RegraComercialPedidoDia
+     * const RegraComercialPedidoDia = await prisma.regraComercialPedidoDia.create({
+     *   data: {
+     *     // ... data to create a RegraComercialPedidoDia
+     *   }
+     * })
+     * 
+     */
+    create<T extends RegraComercialPedidoDiaCreateArgs>(args: SelectSubset<T, RegraComercialPedidoDiaCreateArgs<ExtArgs>>): Prisma__RegraComercialPedidoDiaClient<$Result.GetResult<Prisma.$RegraComercialPedidoDiaPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many RegraComercialPedidoDias.
+     * @param {RegraComercialPedidoDiaCreateManyArgs} args - Arguments to create many RegraComercialPedidoDias.
+     * @example
+     * // Create many RegraComercialPedidoDias
+     * const regraComercialPedidoDia = await prisma.regraComercialPedidoDia.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends RegraComercialPedidoDiaCreateManyArgs>(args?: SelectSubset<T, RegraComercialPedidoDiaCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Delete a RegraComercialPedidoDia.
+     * @param {RegraComercialPedidoDiaDeleteArgs} args - Arguments to delete one RegraComercialPedidoDia.
+     * @example
+     * // Delete one RegraComercialPedidoDia
+     * const RegraComercialPedidoDia = await prisma.regraComercialPedidoDia.delete({
+     *   where: {
+     *     // ... filter to delete one RegraComercialPedidoDia
+     *   }
+     * })
+     * 
+     */
+    delete<T extends RegraComercialPedidoDiaDeleteArgs>(args: SelectSubset<T, RegraComercialPedidoDiaDeleteArgs<ExtArgs>>): Prisma__RegraComercialPedidoDiaClient<$Result.GetResult<Prisma.$RegraComercialPedidoDiaPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one RegraComercialPedidoDia.
+     * @param {RegraComercialPedidoDiaUpdateArgs} args - Arguments to update one RegraComercialPedidoDia.
+     * @example
+     * // Update one RegraComercialPedidoDia
+     * const regraComercialPedidoDia = await prisma.regraComercialPedidoDia.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends RegraComercialPedidoDiaUpdateArgs>(args: SelectSubset<T, RegraComercialPedidoDiaUpdateArgs<ExtArgs>>): Prisma__RegraComercialPedidoDiaClient<$Result.GetResult<Prisma.$RegraComercialPedidoDiaPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more RegraComercialPedidoDias.
+     * @param {RegraComercialPedidoDiaDeleteManyArgs} args - Arguments to filter RegraComercialPedidoDias to delete.
+     * @example
+     * // Delete a few RegraComercialPedidoDias
+     * const { count } = await prisma.regraComercialPedidoDia.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends RegraComercialPedidoDiaDeleteManyArgs>(args?: SelectSubset<T, RegraComercialPedidoDiaDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more RegraComercialPedidoDias.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RegraComercialPedidoDiaUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many RegraComercialPedidoDias
+     * const regraComercialPedidoDia = await prisma.regraComercialPedidoDia.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends RegraComercialPedidoDiaUpdateManyArgs>(args: SelectSubset<T, RegraComercialPedidoDiaUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create or update one RegraComercialPedidoDia.
+     * @param {RegraComercialPedidoDiaUpsertArgs} args - Arguments to update or create a RegraComercialPedidoDia.
+     * @example
+     * // Update or create a RegraComercialPedidoDia
+     * const regraComercialPedidoDia = await prisma.regraComercialPedidoDia.upsert({
+     *   create: {
+     *     // ... data to create a RegraComercialPedidoDia
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the RegraComercialPedidoDia we want to update
+     *   }
+     * })
+     */
+    upsert<T extends RegraComercialPedidoDiaUpsertArgs>(args: SelectSubset<T, RegraComercialPedidoDiaUpsertArgs<ExtArgs>>): Prisma__RegraComercialPedidoDiaClient<$Result.GetResult<Prisma.$RegraComercialPedidoDiaPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of RegraComercialPedidoDias.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RegraComercialPedidoDiaCountArgs} args - Arguments to filter RegraComercialPedidoDias to count.
+     * @example
+     * // Count the number of RegraComercialPedidoDias
+     * const count = await prisma.regraComercialPedidoDia.count({
+     *   where: {
+     *     // ... the filter for the RegraComercialPedidoDias we want to count
+     *   }
+     * })
+    **/
+    count<T extends RegraComercialPedidoDiaCountArgs>(
+      args?: Subset<T, RegraComercialPedidoDiaCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], RegraComercialPedidoDiaCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a RegraComercialPedidoDia.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RegraComercialPedidoDiaAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends RegraComercialPedidoDiaAggregateArgs>(args: Subset<T, RegraComercialPedidoDiaAggregateArgs>): Prisma.PrismaPromise<GetRegraComercialPedidoDiaAggregateType<T>>
+
+    /**
+     * Group by RegraComercialPedidoDia.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RegraComercialPedidoDiaGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends RegraComercialPedidoDiaGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: RegraComercialPedidoDiaGroupByArgs['orderBy'] }
+        : { orderBy?: RegraComercialPedidoDiaGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, RegraComercialPedidoDiaGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetRegraComercialPedidoDiaGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the RegraComercialPedidoDia model
+   */
+  readonly fields: RegraComercialPedidoDiaFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for RegraComercialPedidoDia.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__RegraComercialPedidoDiaClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    regra<T extends RegraComercialClienteDefaultArgs<ExtArgs> = {}>(args?: Subset<T, RegraComercialClienteDefaultArgs<ExtArgs>>): Prisma__RegraComercialClienteClient<$Result.GetResult<Prisma.$RegraComercialClientePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    itens<T extends RegraComercialPedidoDia$itensArgs<ExtArgs> = {}>(args?: Subset<T, RegraComercialPedidoDia$itensArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$RegraComercialPedidoItemPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the RegraComercialPedidoDia model
+   */
+  interface RegraComercialPedidoDiaFieldRefs {
+    readonly id: FieldRef<"RegraComercialPedidoDia", 'String'>
+    readonly regraId: FieldRef<"RegraComercialPedidoDia", 'String'>
+    readonly diaSemana: FieldRef<"RegraComercialPedidoDia", 'Int'>
+    readonly criadoEm: FieldRef<"RegraComercialPedidoDia", 'DateTime'>
+    readonly atualizadoEm: FieldRef<"RegraComercialPedidoDia", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * RegraComercialPedidoDia findUnique
+   */
+  export type RegraComercialPedidoDiaFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RegraComercialPedidoDia
+     */
+    select?: RegraComercialPedidoDiaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RegraComercialPedidoDia
+     */
+    omit?: RegraComercialPedidoDiaOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RegraComercialPedidoDiaInclude<ExtArgs> | null
+    /**
+     * Filter, which RegraComercialPedidoDia to fetch.
+     */
+    where: RegraComercialPedidoDiaWhereUniqueInput
+  }
+
+  /**
+   * RegraComercialPedidoDia findUniqueOrThrow
+   */
+  export type RegraComercialPedidoDiaFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RegraComercialPedidoDia
+     */
+    select?: RegraComercialPedidoDiaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RegraComercialPedidoDia
+     */
+    omit?: RegraComercialPedidoDiaOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RegraComercialPedidoDiaInclude<ExtArgs> | null
+    /**
+     * Filter, which RegraComercialPedidoDia to fetch.
+     */
+    where: RegraComercialPedidoDiaWhereUniqueInput
+  }
+
+  /**
+   * RegraComercialPedidoDia findFirst
+   */
+  export type RegraComercialPedidoDiaFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RegraComercialPedidoDia
+     */
+    select?: RegraComercialPedidoDiaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RegraComercialPedidoDia
+     */
+    omit?: RegraComercialPedidoDiaOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RegraComercialPedidoDiaInclude<ExtArgs> | null
+    /**
+     * Filter, which RegraComercialPedidoDia to fetch.
+     */
+    where?: RegraComercialPedidoDiaWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of RegraComercialPedidoDias to fetch.
+     */
+    orderBy?: RegraComercialPedidoDiaOrderByWithRelationInput | RegraComercialPedidoDiaOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for RegraComercialPedidoDias.
+     */
+    cursor?: RegraComercialPedidoDiaWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` RegraComercialPedidoDias from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` RegraComercialPedidoDias.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of RegraComercialPedidoDias.
+     */
+    distinct?: RegraComercialPedidoDiaScalarFieldEnum | RegraComercialPedidoDiaScalarFieldEnum[]
+  }
+
+  /**
+   * RegraComercialPedidoDia findFirstOrThrow
+   */
+  export type RegraComercialPedidoDiaFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RegraComercialPedidoDia
+     */
+    select?: RegraComercialPedidoDiaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RegraComercialPedidoDia
+     */
+    omit?: RegraComercialPedidoDiaOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RegraComercialPedidoDiaInclude<ExtArgs> | null
+    /**
+     * Filter, which RegraComercialPedidoDia to fetch.
+     */
+    where?: RegraComercialPedidoDiaWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of RegraComercialPedidoDias to fetch.
+     */
+    orderBy?: RegraComercialPedidoDiaOrderByWithRelationInput | RegraComercialPedidoDiaOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for RegraComercialPedidoDias.
+     */
+    cursor?: RegraComercialPedidoDiaWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` RegraComercialPedidoDias from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` RegraComercialPedidoDias.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of RegraComercialPedidoDias.
+     */
+    distinct?: RegraComercialPedidoDiaScalarFieldEnum | RegraComercialPedidoDiaScalarFieldEnum[]
+  }
+
+  /**
+   * RegraComercialPedidoDia findMany
+   */
+  export type RegraComercialPedidoDiaFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RegraComercialPedidoDia
+     */
+    select?: RegraComercialPedidoDiaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RegraComercialPedidoDia
+     */
+    omit?: RegraComercialPedidoDiaOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RegraComercialPedidoDiaInclude<ExtArgs> | null
+    /**
+     * Filter, which RegraComercialPedidoDias to fetch.
+     */
+    where?: RegraComercialPedidoDiaWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of RegraComercialPedidoDias to fetch.
+     */
+    orderBy?: RegraComercialPedidoDiaOrderByWithRelationInput | RegraComercialPedidoDiaOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing RegraComercialPedidoDias.
+     */
+    cursor?: RegraComercialPedidoDiaWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` RegraComercialPedidoDias from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` RegraComercialPedidoDias.
+     */
+    skip?: number
+    distinct?: RegraComercialPedidoDiaScalarFieldEnum | RegraComercialPedidoDiaScalarFieldEnum[]
+  }
+
+  /**
+   * RegraComercialPedidoDia create
+   */
+  export type RegraComercialPedidoDiaCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RegraComercialPedidoDia
+     */
+    select?: RegraComercialPedidoDiaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RegraComercialPedidoDia
+     */
+    omit?: RegraComercialPedidoDiaOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RegraComercialPedidoDiaInclude<ExtArgs> | null
+    /**
+     * The data needed to create a RegraComercialPedidoDia.
+     */
+    data: XOR<RegraComercialPedidoDiaCreateInput, RegraComercialPedidoDiaUncheckedCreateInput>
+  }
+
+  /**
+   * RegraComercialPedidoDia createMany
+   */
+  export type RegraComercialPedidoDiaCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many RegraComercialPedidoDias.
+     */
+    data: RegraComercialPedidoDiaCreateManyInput | RegraComercialPedidoDiaCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * RegraComercialPedidoDia update
+   */
+  export type RegraComercialPedidoDiaUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RegraComercialPedidoDia
+     */
+    select?: RegraComercialPedidoDiaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RegraComercialPedidoDia
+     */
+    omit?: RegraComercialPedidoDiaOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RegraComercialPedidoDiaInclude<ExtArgs> | null
+    /**
+     * The data needed to update a RegraComercialPedidoDia.
+     */
+    data: XOR<RegraComercialPedidoDiaUpdateInput, RegraComercialPedidoDiaUncheckedUpdateInput>
+    /**
+     * Choose, which RegraComercialPedidoDia to update.
+     */
+    where: RegraComercialPedidoDiaWhereUniqueInput
+  }
+
+  /**
+   * RegraComercialPedidoDia updateMany
+   */
+  export type RegraComercialPedidoDiaUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update RegraComercialPedidoDias.
+     */
+    data: XOR<RegraComercialPedidoDiaUpdateManyMutationInput, RegraComercialPedidoDiaUncheckedUpdateManyInput>
+    /**
+     * Filter which RegraComercialPedidoDias to update
+     */
+    where?: RegraComercialPedidoDiaWhereInput
+    /**
+     * Limit how many RegraComercialPedidoDias to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * RegraComercialPedidoDia upsert
+   */
+  export type RegraComercialPedidoDiaUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RegraComercialPedidoDia
+     */
+    select?: RegraComercialPedidoDiaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RegraComercialPedidoDia
+     */
+    omit?: RegraComercialPedidoDiaOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RegraComercialPedidoDiaInclude<ExtArgs> | null
+    /**
+     * The filter to search for the RegraComercialPedidoDia to update in case it exists.
+     */
+    where: RegraComercialPedidoDiaWhereUniqueInput
+    /**
+     * In case the RegraComercialPedidoDia found by the `where` argument doesn't exist, create a new RegraComercialPedidoDia with this data.
+     */
+    create: XOR<RegraComercialPedidoDiaCreateInput, RegraComercialPedidoDiaUncheckedCreateInput>
+    /**
+     * In case the RegraComercialPedidoDia was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<RegraComercialPedidoDiaUpdateInput, RegraComercialPedidoDiaUncheckedUpdateInput>
+  }
+
+  /**
+   * RegraComercialPedidoDia delete
+   */
+  export type RegraComercialPedidoDiaDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RegraComercialPedidoDia
+     */
+    select?: RegraComercialPedidoDiaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RegraComercialPedidoDia
+     */
+    omit?: RegraComercialPedidoDiaOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RegraComercialPedidoDiaInclude<ExtArgs> | null
+    /**
+     * Filter which RegraComercialPedidoDia to delete.
+     */
+    where: RegraComercialPedidoDiaWhereUniqueInput
+  }
+
+  /**
+   * RegraComercialPedidoDia deleteMany
+   */
+  export type RegraComercialPedidoDiaDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which RegraComercialPedidoDias to delete
+     */
+    where?: RegraComercialPedidoDiaWhereInput
+    /**
+     * Limit how many RegraComercialPedidoDias to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * RegraComercialPedidoDia.itens
+   */
+  export type RegraComercialPedidoDia$itensArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RegraComercialPedidoItem
+     */
+    select?: RegraComercialPedidoItemSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RegraComercialPedidoItem
+     */
+    omit?: RegraComercialPedidoItemOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RegraComercialPedidoItemInclude<ExtArgs> | null
+    where?: RegraComercialPedidoItemWhereInput
+    orderBy?: RegraComercialPedidoItemOrderByWithRelationInput | RegraComercialPedidoItemOrderByWithRelationInput[]
+    cursor?: RegraComercialPedidoItemWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: RegraComercialPedidoItemScalarFieldEnum | RegraComercialPedidoItemScalarFieldEnum[]
+  }
+
+  /**
+   * RegraComercialPedidoDia without action
+   */
+  export type RegraComercialPedidoDiaDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RegraComercialPedidoDia
+     */
+    select?: RegraComercialPedidoDiaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RegraComercialPedidoDia
+     */
+    omit?: RegraComercialPedidoDiaOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RegraComercialPedidoDiaInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model RegraComercialPedidoItem
+   */
+
+  export type AggregateRegraComercialPedidoItem = {
+    _count: RegraComercialPedidoItemCountAggregateOutputType | null
+    _avg: RegraComercialPedidoItemAvgAggregateOutputType | null
+    _sum: RegraComercialPedidoItemSumAggregateOutputType | null
+    _min: RegraComercialPedidoItemMinAggregateOutputType | null
+    _max: RegraComercialPedidoItemMaxAggregateOutputType | null
+  }
+
+  export type RegraComercialPedidoItemAvgAggregateOutputType = {
+    quantidade: Decimal | null
+  }
+
+  export type RegraComercialPedidoItemSumAggregateOutputType = {
+    quantidade: Decimal | null
+  }
+
+  export type RegraComercialPedidoItemMinAggregateOutputType = {
+    id: string | null
+    diaId: string | null
+    produtoId: string | null
+    quantidade: Decimal | null
+    observacoes: string | null
+  }
+
+  export type RegraComercialPedidoItemMaxAggregateOutputType = {
+    id: string | null
+    diaId: string | null
+    produtoId: string | null
+    quantidade: Decimal | null
+    observacoes: string | null
+  }
+
+  export type RegraComercialPedidoItemCountAggregateOutputType = {
+    id: number
+    diaId: number
+    produtoId: number
+    quantidade: number
+    observacoes: number
+    _all: number
+  }
+
+
+  export type RegraComercialPedidoItemAvgAggregateInputType = {
+    quantidade?: true
+  }
+
+  export type RegraComercialPedidoItemSumAggregateInputType = {
+    quantidade?: true
+  }
+
+  export type RegraComercialPedidoItemMinAggregateInputType = {
+    id?: true
+    diaId?: true
+    produtoId?: true
+    quantidade?: true
+    observacoes?: true
+  }
+
+  export type RegraComercialPedidoItemMaxAggregateInputType = {
+    id?: true
+    diaId?: true
+    produtoId?: true
+    quantidade?: true
+    observacoes?: true
+  }
+
+  export type RegraComercialPedidoItemCountAggregateInputType = {
+    id?: true
+    diaId?: true
+    produtoId?: true
+    quantidade?: true
+    observacoes?: true
+    _all?: true
+  }
+
+  export type RegraComercialPedidoItemAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which RegraComercialPedidoItem to aggregate.
+     */
+    where?: RegraComercialPedidoItemWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of RegraComercialPedidoItems to fetch.
+     */
+    orderBy?: RegraComercialPedidoItemOrderByWithRelationInput | RegraComercialPedidoItemOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: RegraComercialPedidoItemWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` RegraComercialPedidoItems from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` RegraComercialPedidoItems.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned RegraComercialPedidoItems
+    **/
+    _count?: true | RegraComercialPedidoItemCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: RegraComercialPedidoItemAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: RegraComercialPedidoItemSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: RegraComercialPedidoItemMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: RegraComercialPedidoItemMaxAggregateInputType
+  }
+
+  export type GetRegraComercialPedidoItemAggregateType<T extends RegraComercialPedidoItemAggregateArgs> = {
+        [P in keyof T & keyof AggregateRegraComercialPedidoItem]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateRegraComercialPedidoItem[P]>
+      : GetScalarType<T[P], AggregateRegraComercialPedidoItem[P]>
+  }
+
+
+
+
+  export type RegraComercialPedidoItemGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: RegraComercialPedidoItemWhereInput
+    orderBy?: RegraComercialPedidoItemOrderByWithAggregationInput | RegraComercialPedidoItemOrderByWithAggregationInput[]
+    by: RegraComercialPedidoItemScalarFieldEnum[] | RegraComercialPedidoItemScalarFieldEnum
+    having?: RegraComercialPedidoItemScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: RegraComercialPedidoItemCountAggregateInputType | true
+    _avg?: RegraComercialPedidoItemAvgAggregateInputType
+    _sum?: RegraComercialPedidoItemSumAggregateInputType
+    _min?: RegraComercialPedidoItemMinAggregateInputType
+    _max?: RegraComercialPedidoItemMaxAggregateInputType
+  }
+
+  export type RegraComercialPedidoItemGroupByOutputType = {
+    id: string
+    diaId: string
+    produtoId: string
+    quantidade: Decimal
+    observacoes: string | null
+    _count: RegraComercialPedidoItemCountAggregateOutputType | null
+    _avg: RegraComercialPedidoItemAvgAggregateOutputType | null
+    _sum: RegraComercialPedidoItemSumAggregateOutputType | null
+    _min: RegraComercialPedidoItemMinAggregateOutputType | null
+    _max: RegraComercialPedidoItemMaxAggregateOutputType | null
+  }
+
+  type GetRegraComercialPedidoItemGroupByPayload<T extends RegraComercialPedidoItemGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<RegraComercialPedidoItemGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof RegraComercialPedidoItemGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], RegraComercialPedidoItemGroupByOutputType[P]>
+            : GetScalarType<T[P], RegraComercialPedidoItemGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type RegraComercialPedidoItemSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    diaId?: boolean
+    produtoId?: boolean
+    quantidade?: boolean
+    observacoes?: boolean
+    dia?: boolean | RegraComercialPedidoDiaDefaultArgs<ExtArgs>
+    produto?: boolean | ProdutoComercialDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["regraComercialPedidoItem"]>
+
+
+
+  export type RegraComercialPedidoItemSelectScalar = {
+    id?: boolean
+    diaId?: boolean
+    produtoId?: boolean
+    quantidade?: boolean
+    observacoes?: boolean
+  }
+
+  export type RegraComercialPedidoItemOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "diaId" | "produtoId" | "quantidade" | "observacoes", ExtArgs["result"]["regraComercialPedidoItem"]>
+  export type RegraComercialPedidoItemInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    dia?: boolean | RegraComercialPedidoDiaDefaultArgs<ExtArgs>
+    produto?: boolean | ProdutoComercialDefaultArgs<ExtArgs>
+  }
+
+  export type $RegraComercialPedidoItemPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "RegraComercialPedidoItem"
+    objects: {
+      dia: Prisma.$RegraComercialPedidoDiaPayload<ExtArgs>
+      produto: Prisma.$ProdutoComercialPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      diaId: string
+      produtoId: string
+      quantidade: Prisma.Decimal
+      observacoes: string | null
+    }, ExtArgs["result"]["regraComercialPedidoItem"]>
+    composites: {}
+  }
+
+  type RegraComercialPedidoItemGetPayload<S extends boolean | null | undefined | RegraComercialPedidoItemDefaultArgs> = $Result.GetResult<Prisma.$RegraComercialPedidoItemPayload, S>
+
+  type RegraComercialPedidoItemCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<RegraComercialPedidoItemFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: RegraComercialPedidoItemCountAggregateInputType | true
+    }
+
+  export interface RegraComercialPedidoItemDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['RegraComercialPedidoItem'], meta: { name: 'RegraComercialPedidoItem' } }
+    /**
+     * Find zero or one RegraComercialPedidoItem that matches the filter.
+     * @param {RegraComercialPedidoItemFindUniqueArgs} args - Arguments to find a RegraComercialPedidoItem
+     * @example
+     * // Get one RegraComercialPedidoItem
+     * const regraComercialPedidoItem = await prisma.regraComercialPedidoItem.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends RegraComercialPedidoItemFindUniqueArgs>(args: SelectSubset<T, RegraComercialPedidoItemFindUniqueArgs<ExtArgs>>): Prisma__RegraComercialPedidoItemClient<$Result.GetResult<Prisma.$RegraComercialPedidoItemPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one RegraComercialPedidoItem that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {RegraComercialPedidoItemFindUniqueOrThrowArgs} args - Arguments to find a RegraComercialPedidoItem
+     * @example
+     * // Get one RegraComercialPedidoItem
+     * const regraComercialPedidoItem = await prisma.regraComercialPedidoItem.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends RegraComercialPedidoItemFindUniqueOrThrowArgs>(args: SelectSubset<T, RegraComercialPedidoItemFindUniqueOrThrowArgs<ExtArgs>>): Prisma__RegraComercialPedidoItemClient<$Result.GetResult<Prisma.$RegraComercialPedidoItemPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first RegraComercialPedidoItem that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RegraComercialPedidoItemFindFirstArgs} args - Arguments to find a RegraComercialPedidoItem
+     * @example
+     * // Get one RegraComercialPedidoItem
+     * const regraComercialPedidoItem = await prisma.regraComercialPedidoItem.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends RegraComercialPedidoItemFindFirstArgs>(args?: SelectSubset<T, RegraComercialPedidoItemFindFirstArgs<ExtArgs>>): Prisma__RegraComercialPedidoItemClient<$Result.GetResult<Prisma.$RegraComercialPedidoItemPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first RegraComercialPedidoItem that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RegraComercialPedidoItemFindFirstOrThrowArgs} args - Arguments to find a RegraComercialPedidoItem
+     * @example
+     * // Get one RegraComercialPedidoItem
+     * const regraComercialPedidoItem = await prisma.regraComercialPedidoItem.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends RegraComercialPedidoItemFindFirstOrThrowArgs>(args?: SelectSubset<T, RegraComercialPedidoItemFindFirstOrThrowArgs<ExtArgs>>): Prisma__RegraComercialPedidoItemClient<$Result.GetResult<Prisma.$RegraComercialPedidoItemPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more RegraComercialPedidoItems that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RegraComercialPedidoItemFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all RegraComercialPedidoItems
+     * const regraComercialPedidoItems = await prisma.regraComercialPedidoItem.findMany()
+     * 
+     * // Get first 10 RegraComercialPedidoItems
+     * const regraComercialPedidoItems = await prisma.regraComercialPedidoItem.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const regraComercialPedidoItemWithIdOnly = await prisma.regraComercialPedidoItem.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends RegraComercialPedidoItemFindManyArgs>(args?: SelectSubset<T, RegraComercialPedidoItemFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$RegraComercialPedidoItemPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a RegraComercialPedidoItem.
+     * @param {RegraComercialPedidoItemCreateArgs} args - Arguments to create a RegraComercialPedidoItem.
+     * @example
+     * // Create one RegraComercialPedidoItem
+     * const RegraComercialPedidoItem = await prisma.regraComercialPedidoItem.create({
+     *   data: {
+     *     // ... data to create a RegraComercialPedidoItem
+     *   }
+     * })
+     * 
+     */
+    create<T extends RegraComercialPedidoItemCreateArgs>(args: SelectSubset<T, RegraComercialPedidoItemCreateArgs<ExtArgs>>): Prisma__RegraComercialPedidoItemClient<$Result.GetResult<Prisma.$RegraComercialPedidoItemPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many RegraComercialPedidoItems.
+     * @param {RegraComercialPedidoItemCreateManyArgs} args - Arguments to create many RegraComercialPedidoItems.
+     * @example
+     * // Create many RegraComercialPedidoItems
+     * const regraComercialPedidoItem = await prisma.regraComercialPedidoItem.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends RegraComercialPedidoItemCreateManyArgs>(args?: SelectSubset<T, RegraComercialPedidoItemCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Delete a RegraComercialPedidoItem.
+     * @param {RegraComercialPedidoItemDeleteArgs} args - Arguments to delete one RegraComercialPedidoItem.
+     * @example
+     * // Delete one RegraComercialPedidoItem
+     * const RegraComercialPedidoItem = await prisma.regraComercialPedidoItem.delete({
+     *   where: {
+     *     // ... filter to delete one RegraComercialPedidoItem
+     *   }
+     * })
+     * 
+     */
+    delete<T extends RegraComercialPedidoItemDeleteArgs>(args: SelectSubset<T, RegraComercialPedidoItemDeleteArgs<ExtArgs>>): Prisma__RegraComercialPedidoItemClient<$Result.GetResult<Prisma.$RegraComercialPedidoItemPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one RegraComercialPedidoItem.
+     * @param {RegraComercialPedidoItemUpdateArgs} args - Arguments to update one RegraComercialPedidoItem.
+     * @example
+     * // Update one RegraComercialPedidoItem
+     * const regraComercialPedidoItem = await prisma.regraComercialPedidoItem.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends RegraComercialPedidoItemUpdateArgs>(args: SelectSubset<T, RegraComercialPedidoItemUpdateArgs<ExtArgs>>): Prisma__RegraComercialPedidoItemClient<$Result.GetResult<Prisma.$RegraComercialPedidoItemPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more RegraComercialPedidoItems.
+     * @param {RegraComercialPedidoItemDeleteManyArgs} args - Arguments to filter RegraComercialPedidoItems to delete.
+     * @example
+     * // Delete a few RegraComercialPedidoItems
+     * const { count } = await prisma.regraComercialPedidoItem.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends RegraComercialPedidoItemDeleteManyArgs>(args?: SelectSubset<T, RegraComercialPedidoItemDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more RegraComercialPedidoItems.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RegraComercialPedidoItemUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many RegraComercialPedidoItems
+     * const regraComercialPedidoItem = await prisma.regraComercialPedidoItem.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends RegraComercialPedidoItemUpdateManyArgs>(args: SelectSubset<T, RegraComercialPedidoItemUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create or update one RegraComercialPedidoItem.
+     * @param {RegraComercialPedidoItemUpsertArgs} args - Arguments to update or create a RegraComercialPedidoItem.
+     * @example
+     * // Update or create a RegraComercialPedidoItem
+     * const regraComercialPedidoItem = await prisma.regraComercialPedidoItem.upsert({
+     *   create: {
+     *     // ... data to create a RegraComercialPedidoItem
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the RegraComercialPedidoItem we want to update
+     *   }
+     * })
+     */
+    upsert<T extends RegraComercialPedidoItemUpsertArgs>(args: SelectSubset<T, RegraComercialPedidoItemUpsertArgs<ExtArgs>>): Prisma__RegraComercialPedidoItemClient<$Result.GetResult<Prisma.$RegraComercialPedidoItemPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of RegraComercialPedidoItems.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RegraComercialPedidoItemCountArgs} args - Arguments to filter RegraComercialPedidoItems to count.
+     * @example
+     * // Count the number of RegraComercialPedidoItems
+     * const count = await prisma.regraComercialPedidoItem.count({
+     *   where: {
+     *     // ... the filter for the RegraComercialPedidoItems we want to count
+     *   }
+     * })
+    **/
+    count<T extends RegraComercialPedidoItemCountArgs>(
+      args?: Subset<T, RegraComercialPedidoItemCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], RegraComercialPedidoItemCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a RegraComercialPedidoItem.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RegraComercialPedidoItemAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends RegraComercialPedidoItemAggregateArgs>(args: Subset<T, RegraComercialPedidoItemAggregateArgs>): Prisma.PrismaPromise<GetRegraComercialPedidoItemAggregateType<T>>
+
+    /**
+     * Group by RegraComercialPedidoItem.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {RegraComercialPedidoItemGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends RegraComercialPedidoItemGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: RegraComercialPedidoItemGroupByArgs['orderBy'] }
+        : { orderBy?: RegraComercialPedidoItemGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, RegraComercialPedidoItemGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetRegraComercialPedidoItemGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the RegraComercialPedidoItem model
+   */
+  readonly fields: RegraComercialPedidoItemFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for RegraComercialPedidoItem.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__RegraComercialPedidoItemClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    dia<T extends RegraComercialPedidoDiaDefaultArgs<ExtArgs> = {}>(args?: Subset<T, RegraComercialPedidoDiaDefaultArgs<ExtArgs>>): Prisma__RegraComercialPedidoDiaClient<$Result.GetResult<Prisma.$RegraComercialPedidoDiaPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    produto<T extends ProdutoComercialDefaultArgs<ExtArgs> = {}>(args?: Subset<T, ProdutoComercialDefaultArgs<ExtArgs>>): Prisma__ProdutoComercialClient<$Result.GetResult<Prisma.$ProdutoComercialPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the RegraComercialPedidoItem model
+   */
+  interface RegraComercialPedidoItemFieldRefs {
+    readonly id: FieldRef<"RegraComercialPedidoItem", 'String'>
+    readonly diaId: FieldRef<"RegraComercialPedidoItem", 'String'>
+    readonly produtoId: FieldRef<"RegraComercialPedidoItem", 'String'>
+    readonly quantidade: FieldRef<"RegraComercialPedidoItem", 'Decimal'>
+    readonly observacoes: FieldRef<"RegraComercialPedidoItem", 'String'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * RegraComercialPedidoItem findUnique
+   */
+  export type RegraComercialPedidoItemFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RegraComercialPedidoItem
+     */
+    select?: RegraComercialPedidoItemSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RegraComercialPedidoItem
+     */
+    omit?: RegraComercialPedidoItemOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RegraComercialPedidoItemInclude<ExtArgs> | null
+    /**
+     * Filter, which RegraComercialPedidoItem to fetch.
+     */
+    where: RegraComercialPedidoItemWhereUniqueInput
+  }
+
+  /**
+   * RegraComercialPedidoItem findUniqueOrThrow
+   */
+  export type RegraComercialPedidoItemFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RegraComercialPedidoItem
+     */
+    select?: RegraComercialPedidoItemSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RegraComercialPedidoItem
+     */
+    omit?: RegraComercialPedidoItemOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RegraComercialPedidoItemInclude<ExtArgs> | null
+    /**
+     * Filter, which RegraComercialPedidoItem to fetch.
+     */
+    where: RegraComercialPedidoItemWhereUniqueInput
+  }
+
+  /**
+   * RegraComercialPedidoItem findFirst
+   */
+  export type RegraComercialPedidoItemFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RegraComercialPedidoItem
+     */
+    select?: RegraComercialPedidoItemSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RegraComercialPedidoItem
+     */
+    omit?: RegraComercialPedidoItemOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RegraComercialPedidoItemInclude<ExtArgs> | null
+    /**
+     * Filter, which RegraComercialPedidoItem to fetch.
+     */
+    where?: RegraComercialPedidoItemWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of RegraComercialPedidoItems to fetch.
+     */
+    orderBy?: RegraComercialPedidoItemOrderByWithRelationInput | RegraComercialPedidoItemOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for RegraComercialPedidoItems.
+     */
+    cursor?: RegraComercialPedidoItemWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` RegraComercialPedidoItems from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` RegraComercialPedidoItems.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of RegraComercialPedidoItems.
+     */
+    distinct?: RegraComercialPedidoItemScalarFieldEnum | RegraComercialPedidoItemScalarFieldEnum[]
+  }
+
+  /**
+   * RegraComercialPedidoItem findFirstOrThrow
+   */
+  export type RegraComercialPedidoItemFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RegraComercialPedidoItem
+     */
+    select?: RegraComercialPedidoItemSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RegraComercialPedidoItem
+     */
+    omit?: RegraComercialPedidoItemOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RegraComercialPedidoItemInclude<ExtArgs> | null
+    /**
+     * Filter, which RegraComercialPedidoItem to fetch.
+     */
+    where?: RegraComercialPedidoItemWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of RegraComercialPedidoItems to fetch.
+     */
+    orderBy?: RegraComercialPedidoItemOrderByWithRelationInput | RegraComercialPedidoItemOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for RegraComercialPedidoItems.
+     */
+    cursor?: RegraComercialPedidoItemWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` RegraComercialPedidoItems from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` RegraComercialPedidoItems.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of RegraComercialPedidoItems.
+     */
+    distinct?: RegraComercialPedidoItemScalarFieldEnum | RegraComercialPedidoItemScalarFieldEnum[]
+  }
+
+  /**
+   * RegraComercialPedidoItem findMany
+   */
+  export type RegraComercialPedidoItemFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RegraComercialPedidoItem
+     */
+    select?: RegraComercialPedidoItemSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RegraComercialPedidoItem
+     */
+    omit?: RegraComercialPedidoItemOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RegraComercialPedidoItemInclude<ExtArgs> | null
+    /**
+     * Filter, which RegraComercialPedidoItems to fetch.
+     */
+    where?: RegraComercialPedidoItemWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of RegraComercialPedidoItems to fetch.
+     */
+    orderBy?: RegraComercialPedidoItemOrderByWithRelationInput | RegraComercialPedidoItemOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing RegraComercialPedidoItems.
+     */
+    cursor?: RegraComercialPedidoItemWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` RegraComercialPedidoItems from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` RegraComercialPedidoItems.
+     */
+    skip?: number
+    distinct?: RegraComercialPedidoItemScalarFieldEnum | RegraComercialPedidoItemScalarFieldEnum[]
+  }
+
+  /**
+   * RegraComercialPedidoItem create
+   */
+  export type RegraComercialPedidoItemCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RegraComercialPedidoItem
+     */
+    select?: RegraComercialPedidoItemSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RegraComercialPedidoItem
+     */
+    omit?: RegraComercialPedidoItemOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RegraComercialPedidoItemInclude<ExtArgs> | null
+    /**
+     * The data needed to create a RegraComercialPedidoItem.
+     */
+    data: XOR<RegraComercialPedidoItemCreateInput, RegraComercialPedidoItemUncheckedCreateInput>
+  }
+
+  /**
+   * RegraComercialPedidoItem createMany
+   */
+  export type RegraComercialPedidoItemCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many RegraComercialPedidoItems.
+     */
+    data: RegraComercialPedidoItemCreateManyInput | RegraComercialPedidoItemCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * RegraComercialPedidoItem update
+   */
+  export type RegraComercialPedidoItemUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RegraComercialPedidoItem
+     */
+    select?: RegraComercialPedidoItemSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RegraComercialPedidoItem
+     */
+    omit?: RegraComercialPedidoItemOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RegraComercialPedidoItemInclude<ExtArgs> | null
+    /**
+     * The data needed to update a RegraComercialPedidoItem.
+     */
+    data: XOR<RegraComercialPedidoItemUpdateInput, RegraComercialPedidoItemUncheckedUpdateInput>
+    /**
+     * Choose, which RegraComercialPedidoItem to update.
+     */
+    where: RegraComercialPedidoItemWhereUniqueInput
+  }
+
+  /**
+   * RegraComercialPedidoItem updateMany
+   */
+  export type RegraComercialPedidoItemUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update RegraComercialPedidoItems.
+     */
+    data: XOR<RegraComercialPedidoItemUpdateManyMutationInput, RegraComercialPedidoItemUncheckedUpdateManyInput>
+    /**
+     * Filter which RegraComercialPedidoItems to update
+     */
+    where?: RegraComercialPedidoItemWhereInput
+    /**
+     * Limit how many RegraComercialPedidoItems to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * RegraComercialPedidoItem upsert
+   */
+  export type RegraComercialPedidoItemUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RegraComercialPedidoItem
+     */
+    select?: RegraComercialPedidoItemSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RegraComercialPedidoItem
+     */
+    omit?: RegraComercialPedidoItemOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RegraComercialPedidoItemInclude<ExtArgs> | null
+    /**
+     * The filter to search for the RegraComercialPedidoItem to update in case it exists.
+     */
+    where: RegraComercialPedidoItemWhereUniqueInput
+    /**
+     * In case the RegraComercialPedidoItem found by the `where` argument doesn't exist, create a new RegraComercialPedidoItem with this data.
+     */
+    create: XOR<RegraComercialPedidoItemCreateInput, RegraComercialPedidoItemUncheckedCreateInput>
+    /**
+     * In case the RegraComercialPedidoItem was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<RegraComercialPedidoItemUpdateInput, RegraComercialPedidoItemUncheckedUpdateInput>
+  }
+
+  /**
+   * RegraComercialPedidoItem delete
+   */
+  export type RegraComercialPedidoItemDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RegraComercialPedidoItem
+     */
+    select?: RegraComercialPedidoItemSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RegraComercialPedidoItem
+     */
+    omit?: RegraComercialPedidoItemOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RegraComercialPedidoItemInclude<ExtArgs> | null
+    /**
+     * Filter which RegraComercialPedidoItem to delete.
+     */
+    where: RegraComercialPedidoItemWhereUniqueInput
+  }
+
+  /**
+   * RegraComercialPedidoItem deleteMany
+   */
+  export type RegraComercialPedidoItemDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which RegraComercialPedidoItems to delete
+     */
+    where?: RegraComercialPedidoItemWhereInput
+    /**
+     * Limit how many RegraComercialPedidoItems to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * RegraComercialPedidoItem without action
+   */
+  export type RegraComercialPedidoItemDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the RegraComercialPedidoItem
+     */
+    select?: RegraComercialPedidoItemSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the RegraComercialPedidoItem
+     */
+    omit?: RegraComercialPedidoItemOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: RegraComercialPedidoItemInclude<ExtArgs> | null
   }
 
 
@@ -52232,6 +54464,28 @@ export namespace Prisma {
   export type RegraComercialClienteScalarFieldEnum = (typeof RegraComercialClienteScalarFieldEnum)[keyof typeof RegraComercialClienteScalarFieldEnum]
 
 
+  export const RegraComercialPedidoDiaScalarFieldEnum: {
+    id: 'id',
+    regraId: 'regraId',
+    diaSemana: 'diaSemana',
+    criadoEm: 'criadoEm',
+    atualizadoEm: 'atualizadoEm'
+  };
+
+  export type RegraComercialPedidoDiaScalarFieldEnum = (typeof RegraComercialPedidoDiaScalarFieldEnum)[keyof typeof RegraComercialPedidoDiaScalarFieldEnum]
+
+
+  export const RegraComercialPedidoItemScalarFieldEnum: {
+    id: 'id',
+    diaId: 'diaId',
+    produtoId: 'produtoId',
+    quantidade: 'quantidade',
+    observacoes: 'observacoes'
+  };
+
+  export type RegraComercialPedidoItemScalarFieldEnum = (typeof RegraComercialPedidoItemScalarFieldEnum)[keyof typeof RegraComercialPedidoItemScalarFieldEnum]
+
+
   export const ClienteLegadoContaAzulLinkScalarFieldEnum: {
     id: 'id',
     legacyClientId: 'legacyClientId',
@@ -52900,6 +55154,24 @@ export namespace Prisma {
   };
 
   export type RegraComercialClienteOrderByRelevanceFieldEnum = (typeof RegraComercialClienteOrderByRelevanceFieldEnum)[keyof typeof RegraComercialClienteOrderByRelevanceFieldEnum]
+
+
+  export const RegraComercialPedidoDiaOrderByRelevanceFieldEnum: {
+    id: 'id',
+    regraId: 'regraId'
+  };
+
+  export type RegraComercialPedidoDiaOrderByRelevanceFieldEnum = (typeof RegraComercialPedidoDiaOrderByRelevanceFieldEnum)[keyof typeof RegraComercialPedidoDiaOrderByRelevanceFieldEnum]
+
+
+  export const RegraComercialPedidoItemOrderByRelevanceFieldEnum: {
+    id: 'id',
+    diaId: 'diaId',
+    produtoId: 'produtoId',
+    observacoes: 'observacoes'
+  };
+
+  export type RegraComercialPedidoItemOrderByRelevanceFieldEnum = (typeof RegraComercialPedidoItemOrderByRelevanceFieldEnum)[keyof typeof RegraComercialPedidoItemOrderByRelevanceFieldEnum]
 
 
   export const ClienteLegadoContaAzulLinkOrderByRelevanceFieldEnum: {
@@ -54032,6 +56304,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixListRelationFilter
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteListRelationFilter
     estoquesSemanaisPortal?: EstoqueSemanalPortalListRelationFilter
+    regraPedidoItens?: RegraComercialPedidoItemListRelationFilter
   }
 
   export type ProdutoComercialOrderByWithRelationInput = {
@@ -54073,6 +56346,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixOrderByRelationAggregateInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteOrderByRelationAggregateInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalOrderByRelationAggregateInput
+    regraPedidoItens?: RegraComercialPedidoItemOrderByRelationAggregateInput
     _relevance?: ProdutoComercialOrderByRelevanceInput
   }
 
@@ -54118,6 +56392,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixListRelationFilter
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteListRelationFilter
     estoquesSemanaisPortal?: EstoqueSemanalPortalListRelationFilter
+    regraPedidoItens?: RegraComercialPedidoItemListRelationFilter
   }, "id" | "nome" | "contaAzulProdutoId">
 
   export type ProdutoComercialOrderByWithAggregationInput = {
@@ -55126,6 +57401,7 @@ export namespace Prisma {
     atualizadoEm?: DateTimeFilter<"RegraComercialCliente"> | Date | string
     cliente?: XOR<ClienteNullableScalarRelationFilter, ClienteWhereInput> | null
     precosEspeciais?: PrecoEspecialClienteListRelationFilter
+    padraoDias?: RegraComercialPedidoDiaListRelationFilter
   }
 
   export type RegraComercialClienteOrderByWithRelationInput = {
@@ -55147,6 +57423,7 @@ export namespace Prisma {
     atualizadoEm?: SortOrder
     cliente?: ClienteOrderByWithRelationInput
     precosEspeciais?: PrecoEspecialClienteOrderByRelationAggregateInput
+    padraoDias?: RegraComercialPedidoDiaOrderByRelationAggregateInput
     _relevance?: RegraComercialClienteOrderByRelevanceInput
   }
 
@@ -55172,6 +57449,7 @@ export namespace Prisma {
     atualizadoEm?: DateTimeFilter<"RegraComercialCliente"> | Date | string
     cliente?: XOR<ClienteNullableScalarRelationFilter, ClienteWhereInput> | null
     precosEspeciais?: PrecoEspecialClienteListRelationFilter
+    padraoDias?: RegraComercialPedidoDiaListRelationFilter
   }, "id" | "contaAzulCustomerId">
 
   export type RegraComercialClienteOrderByWithAggregationInput = {
@@ -55218,6 +57496,130 @@ export namespace Prisma {
     prazoBoletoAcumuloDias?: IntNullableWithAggregatesFilter<"RegraComercialCliente"> | number | null
     criadoEm?: DateTimeWithAggregatesFilter<"RegraComercialCliente"> | Date | string
     atualizadoEm?: DateTimeWithAggregatesFilter<"RegraComercialCliente"> | Date | string
+  }
+
+  export type RegraComercialPedidoDiaWhereInput = {
+    AND?: RegraComercialPedidoDiaWhereInput | RegraComercialPedidoDiaWhereInput[]
+    OR?: RegraComercialPedidoDiaWhereInput[]
+    NOT?: RegraComercialPedidoDiaWhereInput | RegraComercialPedidoDiaWhereInput[]
+    id?: StringFilter<"RegraComercialPedidoDia"> | string
+    regraId?: StringFilter<"RegraComercialPedidoDia"> | string
+    diaSemana?: IntFilter<"RegraComercialPedidoDia"> | number
+    criadoEm?: DateTimeFilter<"RegraComercialPedidoDia"> | Date | string
+    atualizadoEm?: DateTimeFilter<"RegraComercialPedidoDia"> | Date | string
+    regra?: XOR<RegraComercialClienteScalarRelationFilter, RegraComercialClienteWhereInput>
+    itens?: RegraComercialPedidoItemListRelationFilter
+  }
+
+  export type RegraComercialPedidoDiaOrderByWithRelationInput = {
+    id?: SortOrder
+    regraId?: SortOrder
+    diaSemana?: SortOrder
+    criadoEm?: SortOrder
+    atualizadoEm?: SortOrder
+    regra?: RegraComercialClienteOrderByWithRelationInput
+    itens?: RegraComercialPedidoItemOrderByRelationAggregateInput
+    _relevance?: RegraComercialPedidoDiaOrderByRelevanceInput
+  }
+
+  export type RegraComercialPedidoDiaWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    regraId_diaSemana?: RegraComercialPedidoDiaRegraIdDiaSemanaCompoundUniqueInput
+    AND?: RegraComercialPedidoDiaWhereInput | RegraComercialPedidoDiaWhereInput[]
+    OR?: RegraComercialPedidoDiaWhereInput[]
+    NOT?: RegraComercialPedidoDiaWhereInput | RegraComercialPedidoDiaWhereInput[]
+    regraId?: StringFilter<"RegraComercialPedidoDia"> | string
+    diaSemana?: IntFilter<"RegraComercialPedidoDia"> | number
+    criadoEm?: DateTimeFilter<"RegraComercialPedidoDia"> | Date | string
+    atualizadoEm?: DateTimeFilter<"RegraComercialPedidoDia"> | Date | string
+    regra?: XOR<RegraComercialClienteScalarRelationFilter, RegraComercialClienteWhereInput>
+    itens?: RegraComercialPedidoItemListRelationFilter
+  }, "id" | "regraId_diaSemana">
+
+  export type RegraComercialPedidoDiaOrderByWithAggregationInput = {
+    id?: SortOrder
+    regraId?: SortOrder
+    diaSemana?: SortOrder
+    criadoEm?: SortOrder
+    atualizadoEm?: SortOrder
+    _count?: RegraComercialPedidoDiaCountOrderByAggregateInput
+    _avg?: RegraComercialPedidoDiaAvgOrderByAggregateInput
+    _max?: RegraComercialPedidoDiaMaxOrderByAggregateInput
+    _min?: RegraComercialPedidoDiaMinOrderByAggregateInput
+    _sum?: RegraComercialPedidoDiaSumOrderByAggregateInput
+  }
+
+  export type RegraComercialPedidoDiaScalarWhereWithAggregatesInput = {
+    AND?: RegraComercialPedidoDiaScalarWhereWithAggregatesInput | RegraComercialPedidoDiaScalarWhereWithAggregatesInput[]
+    OR?: RegraComercialPedidoDiaScalarWhereWithAggregatesInput[]
+    NOT?: RegraComercialPedidoDiaScalarWhereWithAggregatesInput | RegraComercialPedidoDiaScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"RegraComercialPedidoDia"> | string
+    regraId?: StringWithAggregatesFilter<"RegraComercialPedidoDia"> | string
+    diaSemana?: IntWithAggregatesFilter<"RegraComercialPedidoDia"> | number
+    criadoEm?: DateTimeWithAggregatesFilter<"RegraComercialPedidoDia"> | Date | string
+    atualizadoEm?: DateTimeWithAggregatesFilter<"RegraComercialPedidoDia"> | Date | string
+  }
+
+  export type RegraComercialPedidoItemWhereInput = {
+    AND?: RegraComercialPedidoItemWhereInput | RegraComercialPedidoItemWhereInput[]
+    OR?: RegraComercialPedidoItemWhereInput[]
+    NOT?: RegraComercialPedidoItemWhereInput | RegraComercialPedidoItemWhereInput[]
+    id?: StringFilter<"RegraComercialPedidoItem"> | string
+    diaId?: StringFilter<"RegraComercialPedidoItem"> | string
+    produtoId?: StringFilter<"RegraComercialPedidoItem"> | string
+    quantidade?: DecimalFilter<"RegraComercialPedidoItem"> | Decimal | DecimalJsLike | number | string
+    observacoes?: StringNullableFilter<"RegraComercialPedidoItem"> | string | null
+    dia?: XOR<RegraComercialPedidoDiaScalarRelationFilter, RegraComercialPedidoDiaWhereInput>
+    produto?: XOR<ProdutoComercialScalarRelationFilter, ProdutoComercialWhereInput>
+  }
+
+  export type RegraComercialPedidoItemOrderByWithRelationInput = {
+    id?: SortOrder
+    diaId?: SortOrder
+    produtoId?: SortOrder
+    quantidade?: SortOrder
+    observacoes?: SortOrderInput | SortOrder
+    dia?: RegraComercialPedidoDiaOrderByWithRelationInput
+    produto?: ProdutoComercialOrderByWithRelationInput
+    _relevance?: RegraComercialPedidoItemOrderByRelevanceInput
+  }
+
+  export type RegraComercialPedidoItemWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    diaId_produtoId?: RegraComercialPedidoItemDiaIdProdutoIdCompoundUniqueInput
+    AND?: RegraComercialPedidoItemWhereInput | RegraComercialPedidoItemWhereInput[]
+    OR?: RegraComercialPedidoItemWhereInput[]
+    NOT?: RegraComercialPedidoItemWhereInput | RegraComercialPedidoItemWhereInput[]
+    diaId?: StringFilter<"RegraComercialPedidoItem"> | string
+    produtoId?: StringFilter<"RegraComercialPedidoItem"> | string
+    quantidade?: DecimalFilter<"RegraComercialPedidoItem"> | Decimal | DecimalJsLike | number | string
+    observacoes?: StringNullableFilter<"RegraComercialPedidoItem"> | string | null
+    dia?: XOR<RegraComercialPedidoDiaScalarRelationFilter, RegraComercialPedidoDiaWhereInput>
+    produto?: XOR<ProdutoComercialScalarRelationFilter, ProdutoComercialWhereInput>
+  }, "id" | "diaId_produtoId">
+
+  export type RegraComercialPedidoItemOrderByWithAggregationInput = {
+    id?: SortOrder
+    diaId?: SortOrder
+    produtoId?: SortOrder
+    quantidade?: SortOrder
+    observacoes?: SortOrderInput | SortOrder
+    _count?: RegraComercialPedidoItemCountOrderByAggregateInput
+    _avg?: RegraComercialPedidoItemAvgOrderByAggregateInput
+    _max?: RegraComercialPedidoItemMaxOrderByAggregateInput
+    _min?: RegraComercialPedidoItemMinOrderByAggregateInput
+    _sum?: RegraComercialPedidoItemSumOrderByAggregateInput
+  }
+
+  export type RegraComercialPedidoItemScalarWhereWithAggregatesInput = {
+    AND?: RegraComercialPedidoItemScalarWhereWithAggregatesInput | RegraComercialPedidoItemScalarWhereWithAggregatesInput[]
+    OR?: RegraComercialPedidoItemScalarWhereWithAggregatesInput[]
+    NOT?: RegraComercialPedidoItemScalarWhereWithAggregatesInput | RegraComercialPedidoItemScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"RegraComercialPedidoItem"> | string
+    diaId?: StringWithAggregatesFilter<"RegraComercialPedidoItem"> | string
+    produtoId?: StringWithAggregatesFilter<"RegraComercialPedidoItem"> | string
+    quantidade?: DecimalWithAggregatesFilter<"RegraComercialPedidoItem"> | Decimal | DecimalJsLike | number | string
+    observacoes?: StringNullableWithAggregatesFilter<"RegraComercialPedidoItem"> | string | null
   }
 
   export type ClienteLegadoContaAzulLinkWhereInput = {
@@ -57859,6 +60261,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixCreateNestedManyWithoutProdutoReferenciaInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteCreateNestedManyWithoutProdutoInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalCreateNestedManyWithoutProdutoInput
+    regraPedidoItens?: RegraComercialPedidoItemCreateNestedManyWithoutProdutoInput
   }
 
   export type ProdutoComercialUncheckedCreateInput = {
@@ -57899,6 +60302,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixUncheckedCreateNestedManyWithoutProdutoReferenciaInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUncheckedCreateNestedManyWithoutProdutoInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUncheckedCreateNestedManyWithoutProdutoInput
+    regraPedidoItens?: RegraComercialPedidoItemUncheckedCreateNestedManyWithoutProdutoInput
   }
 
   export type ProdutoComercialUpdateInput = {
@@ -57939,6 +60343,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixUpdateManyWithoutProdutoReferenciaNestedInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUpdateManyWithoutProdutoNestedInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUpdateManyWithoutProdutoNestedInput
+    regraPedidoItens?: RegraComercialPedidoItemUpdateManyWithoutProdutoNestedInput
   }
 
   export type ProdutoComercialUncheckedUpdateInput = {
@@ -57979,6 +60384,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixUncheckedUpdateManyWithoutProdutoReferenciaNestedInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUncheckedUpdateManyWithoutProdutoNestedInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUncheckedUpdateManyWithoutProdutoNestedInput
+    regraPedidoItens?: RegraComercialPedidoItemUncheckedUpdateManyWithoutProdutoNestedInput
   }
 
   export type ProdutoComercialCreateManyInput = {
@@ -59067,6 +61473,7 @@ export namespace Prisma {
     atualizadoEm?: Date | string
     cliente?: ClienteCreateNestedOneWithoutRegraComercialInput
     precosEspeciais?: PrecoEspecialClienteCreateNestedManyWithoutRegraInput
+    padraoDias?: RegraComercialPedidoDiaCreateNestedManyWithoutRegraInput
   }
 
   export type RegraComercialClienteUncheckedCreateInput = {
@@ -59087,6 +61494,7 @@ export namespace Prisma {
     criadoEm?: Date | string
     atualizadoEm?: Date | string
     precosEspeciais?: PrecoEspecialClienteUncheckedCreateNestedManyWithoutRegraInput
+    padraoDias?: RegraComercialPedidoDiaUncheckedCreateNestedManyWithoutRegraInput
   }
 
   export type RegraComercialClienteUpdateInput = {
@@ -59107,6 +61515,7 @@ export namespace Prisma {
     atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     cliente?: ClienteUpdateOneWithoutRegraComercialNestedInput
     precosEspeciais?: PrecoEspecialClienteUpdateManyWithoutRegraNestedInput
+    padraoDias?: RegraComercialPedidoDiaUpdateManyWithoutRegraNestedInput
   }
 
   export type RegraComercialClienteUncheckedUpdateInput = {
@@ -59127,6 +61536,7 @@ export namespace Prisma {
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     precosEspeciais?: PrecoEspecialClienteUncheckedUpdateManyWithoutRegraNestedInput
+    padraoDias?: RegraComercialPedidoDiaUncheckedUpdateManyWithoutRegraNestedInput
   }
 
   export type RegraComercialClienteCreateManyInput = {
@@ -59183,6 +61593,119 @@ export namespace Prisma {
     prazoBoletoAcumuloDias?: NullableIntFieldUpdateOperationsInput | number | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RegraComercialPedidoDiaCreateInput = {
+    id?: string
+    diaSemana: number
+    criadoEm?: Date | string
+    atualizadoEm?: Date | string
+    regra: RegraComercialClienteCreateNestedOneWithoutPadraoDiasInput
+    itens?: RegraComercialPedidoItemCreateNestedManyWithoutDiaInput
+  }
+
+  export type RegraComercialPedidoDiaUncheckedCreateInput = {
+    id?: string
+    regraId: string
+    diaSemana: number
+    criadoEm?: Date | string
+    atualizadoEm?: Date | string
+    itens?: RegraComercialPedidoItemUncheckedCreateNestedManyWithoutDiaInput
+  }
+
+  export type RegraComercialPedidoDiaUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    diaSemana?: IntFieldUpdateOperationsInput | number
+    criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+    atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+    regra?: RegraComercialClienteUpdateOneRequiredWithoutPadraoDiasNestedInput
+    itens?: RegraComercialPedidoItemUpdateManyWithoutDiaNestedInput
+  }
+
+  export type RegraComercialPedidoDiaUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    regraId?: StringFieldUpdateOperationsInput | string
+    diaSemana?: IntFieldUpdateOperationsInput | number
+    criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+    atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+    itens?: RegraComercialPedidoItemUncheckedUpdateManyWithoutDiaNestedInput
+  }
+
+  export type RegraComercialPedidoDiaCreateManyInput = {
+    id?: string
+    regraId: string
+    diaSemana: number
+    criadoEm?: Date | string
+    atualizadoEm?: Date | string
+  }
+
+  export type RegraComercialPedidoDiaUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    diaSemana?: IntFieldUpdateOperationsInput | number
+    criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+    atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RegraComercialPedidoDiaUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    regraId?: StringFieldUpdateOperationsInput | string
+    diaSemana?: IntFieldUpdateOperationsInput | number
+    criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+    atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RegraComercialPedidoItemCreateInput = {
+    id?: string
+    quantidade: Decimal | DecimalJsLike | number | string
+    observacoes?: string | null
+    dia: RegraComercialPedidoDiaCreateNestedOneWithoutItensInput
+    produto: ProdutoComercialCreateNestedOneWithoutRegraPedidoItensInput
+  }
+
+  export type RegraComercialPedidoItemUncheckedCreateInput = {
+    id?: string
+    diaId: string
+    produtoId: string
+    quantidade: Decimal | DecimalJsLike | number | string
+    observacoes?: string | null
+  }
+
+  export type RegraComercialPedidoItemUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    quantidade?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    dia?: RegraComercialPedidoDiaUpdateOneRequiredWithoutItensNestedInput
+    produto?: ProdutoComercialUpdateOneRequiredWithoutRegraPedidoItensNestedInput
+  }
+
+  export type RegraComercialPedidoItemUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    diaId?: StringFieldUpdateOperationsInput | string
+    produtoId?: StringFieldUpdateOperationsInput | string
+    quantidade?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+  }
+
+  export type RegraComercialPedidoItemCreateManyInput = {
+    id?: string
+    diaId: string
+    produtoId: string
+    quantidade: Decimal | DecimalJsLike | number | string
+    observacoes?: string | null
+  }
+
+  export type RegraComercialPedidoItemUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    quantidade?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+  }
+
+  export type RegraComercialPedidoItemUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    diaId?: StringFieldUpdateOperationsInput | string
+    produtoId?: StringFieldUpdateOperationsInput | string
+    quantidade?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    observacoes?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type ClienteLegadoContaAzulLinkCreateInput = {
@@ -62177,6 +64700,12 @@ export namespace Prisma {
     none?: EstoqueVivoMixWhereInput
   }
 
+  export type RegraComercialPedidoItemListRelationFilter = {
+    every?: RegraComercialPedidoItemWhereInput
+    some?: RegraComercialPedidoItemWhereInput
+    none?: RegraComercialPedidoItemWhereInput
+  }
+
   export type PortalProgramacaoItemOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
@@ -62194,6 +64723,10 @@ export namespace Prisma {
   }
 
   export type EstoqueVivoMixOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type RegraComercialPedidoItemOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
 
@@ -63038,6 +65571,16 @@ export namespace Prisma {
     isNot?: ClienteWhereInput | null
   }
 
+  export type RegraComercialPedidoDiaListRelationFilter = {
+    every?: RegraComercialPedidoDiaWhereInput
+    some?: RegraComercialPedidoDiaWhereInput
+    none?: RegraComercialPedidoDiaWhereInput
+  }
+
+  export type RegraComercialPedidoDiaOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
   export type RegraComercialClienteOrderByRelevanceInput = {
     fields: RegraComercialClienteOrderByRelevanceFieldEnum | RegraComercialClienteOrderByRelevanceFieldEnum[]
     sort: SortOrder
@@ -63151,6 +65694,102 @@ export namespace Prisma {
     _max?: NestedIntNullableFilter<$PrismaModel>
   }
 
+  export type RegraComercialClienteScalarRelationFilter = {
+    is?: RegraComercialClienteWhereInput
+    isNot?: RegraComercialClienteWhereInput
+  }
+
+  export type RegraComercialPedidoDiaOrderByRelevanceInput = {
+    fields: RegraComercialPedidoDiaOrderByRelevanceFieldEnum | RegraComercialPedidoDiaOrderByRelevanceFieldEnum[]
+    sort: SortOrder
+    search: string
+  }
+
+  export type RegraComercialPedidoDiaRegraIdDiaSemanaCompoundUniqueInput = {
+    regraId: string
+    diaSemana: number
+  }
+
+  export type RegraComercialPedidoDiaCountOrderByAggregateInput = {
+    id?: SortOrder
+    regraId?: SortOrder
+    diaSemana?: SortOrder
+    criadoEm?: SortOrder
+    atualizadoEm?: SortOrder
+  }
+
+  export type RegraComercialPedidoDiaAvgOrderByAggregateInput = {
+    diaSemana?: SortOrder
+  }
+
+  export type RegraComercialPedidoDiaMaxOrderByAggregateInput = {
+    id?: SortOrder
+    regraId?: SortOrder
+    diaSemana?: SortOrder
+    criadoEm?: SortOrder
+    atualizadoEm?: SortOrder
+  }
+
+  export type RegraComercialPedidoDiaMinOrderByAggregateInput = {
+    id?: SortOrder
+    regraId?: SortOrder
+    diaSemana?: SortOrder
+    criadoEm?: SortOrder
+    atualizadoEm?: SortOrder
+  }
+
+  export type RegraComercialPedidoDiaSumOrderByAggregateInput = {
+    diaSemana?: SortOrder
+  }
+
+  export type RegraComercialPedidoDiaScalarRelationFilter = {
+    is?: RegraComercialPedidoDiaWhereInput
+    isNot?: RegraComercialPedidoDiaWhereInput
+  }
+
+  export type RegraComercialPedidoItemOrderByRelevanceInput = {
+    fields: RegraComercialPedidoItemOrderByRelevanceFieldEnum | RegraComercialPedidoItemOrderByRelevanceFieldEnum[]
+    sort: SortOrder
+    search: string
+  }
+
+  export type RegraComercialPedidoItemDiaIdProdutoIdCompoundUniqueInput = {
+    diaId: string
+    produtoId: string
+  }
+
+  export type RegraComercialPedidoItemCountOrderByAggregateInput = {
+    id?: SortOrder
+    diaId?: SortOrder
+    produtoId?: SortOrder
+    quantidade?: SortOrder
+    observacoes?: SortOrder
+  }
+
+  export type RegraComercialPedidoItemAvgOrderByAggregateInput = {
+    quantidade?: SortOrder
+  }
+
+  export type RegraComercialPedidoItemMaxOrderByAggregateInput = {
+    id?: SortOrder
+    diaId?: SortOrder
+    produtoId?: SortOrder
+    quantidade?: SortOrder
+    observacoes?: SortOrder
+  }
+
+  export type RegraComercialPedidoItemMinOrderByAggregateInput = {
+    id?: SortOrder
+    diaId?: SortOrder
+    produtoId?: SortOrder
+    quantidade?: SortOrder
+    observacoes?: SortOrder
+  }
+
+  export type RegraComercialPedidoItemSumOrderByAggregateInput = {
+    quantidade?: SortOrder
+  }
+
   export type ClienteLegadoContaAzulLinkOrderByRelevanceInput = {
     fields: ClienteLegadoContaAzulLinkOrderByRelevanceFieldEnum | ClienteLegadoContaAzulLinkOrderByRelevanceFieldEnum[]
     sort: SortOrder
@@ -63202,11 +65841,6 @@ export namespace Prisma {
 
   export type ClienteLegadoContaAzulLinkSumOrderByAggregateInput = {
     confianca?: SortOrder
-  }
-
-  export type RegraComercialClienteScalarRelationFilter = {
-    is?: RegraComercialClienteWhereInput
-    isNot?: RegraComercialClienteWhereInput
   }
 
   export type PrecoEspecialClienteOrderByRelevanceInput = {
@@ -65973,6 +68607,13 @@ export namespace Prisma {
     connect?: EstoqueSemanalPortalWhereUniqueInput | EstoqueSemanalPortalWhereUniqueInput[]
   }
 
+  export type RegraComercialPedidoItemCreateNestedManyWithoutProdutoInput = {
+    create?: XOR<RegraComercialPedidoItemCreateWithoutProdutoInput, RegraComercialPedidoItemUncheckedCreateWithoutProdutoInput> | RegraComercialPedidoItemCreateWithoutProdutoInput[] | RegraComercialPedidoItemUncheckedCreateWithoutProdutoInput[]
+    connectOrCreate?: RegraComercialPedidoItemCreateOrConnectWithoutProdutoInput | RegraComercialPedidoItemCreateOrConnectWithoutProdutoInput[]
+    createMany?: RegraComercialPedidoItemCreateManyProdutoInputEnvelope
+    connect?: RegraComercialPedidoItemWhereUniqueInput | RegraComercialPedidoItemWhereUniqueInput[]
+  }
+
   export type PortalFotoUncheckedCreateNestedOneWithoutProdutoInput = {
     create?: XOR<PortalFotoCreateWithoutProdutoInput, PortalFotoUncheckedCreateWithoutProdutoInput>
     connectOrCreate?: PortalFotoCreateOrConnectWithoutProdutoInput
@@ -66033,6 +68674,13 @@ export namespace Prisma {
     connectOrCreate?: EstoqueSemanalPortalCreateOrConnectWithoutProdutoInput | EstoqueSemanalPortalCreateOrConnectWithoutProdutoInput[]
     createMany?: EstoqueSemanalPortalCreateManyProdutoInputEnvelope
     connect?: EstoqueSemanalPortalWhereUniqueInput | EstoqueSemanalPortalWhereUniqueInput[]
+  }
+
+  export type RegraComercialPedidoItemUncheckedCreateNestedManyWithoutProdutoInput = {
+    create?: XOR<RegraComercialPedidoItemCreateWithoutProdutoInput, RegraComercialPedidoItemUncheckedCreateWithoutProdutoInput> | RegraComercialPedidoItemCreateWithoutProdutoInput[] | RegraComercialPedidoItemUncheckedCreateWithoutProdutoInput[]
+    connectOrCreate?: RegraComercialPedidoItemCreateOrConnectWithoutProdutoInput | RegraComercialPedidoItemCreateOrConnectWithoutProdutoInput[]
+    createMany?: RegraComercialPedidoItemCreateManyProdutoInputEnvelope
+    connect?: RegraComercialPedidoItemWhereUniqueInput | RegraComercialPedidoItemWhereUniqueInput[]
   }
 
   export type EnumModoCompraProdutoFieldUpdateOperationsInput = {
@@ -66171,6 +68819,20 @@ export namespace Prisma {
     deleteMany?: EstoqueSemanalPortalScalarWhereInput | EstoqueSemanalPortalScalarWhereInput[]
   }
 
+  export type RegraComercialPedidoItemUpdateManyWithoutProdutoNestedInput = {
+    create?: XOR<RegraComercialPedidoItemCreateWithoutProdutoInput, RegraComercialPedidoItemUncheckedCreateWithoutProdutoInput> | RegraComercialPedidoItemCreateWithoutProdutoInput[] | RegraComercialPedidoItemUncheckedCreateWithoutProdutoInput[]
+    connectOrCreate?: RegraComercialPedidoItemCreateOrConnectWithoutProdutoInput | RegraComercialPedidoItemCreateOrConnectWithoutProdutoInput[]
+    upsert?: RegraComercialPedidoItemUpsertWithWhereUniqueWithoutProdutoInput | RegraComercialPedidoItemUpsertWithWhereUniqueWithoutProdutoInput[]
+    createMany?: RegraComercialPedidoItemCreateManyProdutoInputEnvelope
+    set?: RegraComercialPedidoItemWhereUniqueInput | RegraComercialPedidoItemWhereUniqueInput[]
+    disconnect?: RegraComercialPedidoItemWhereUniqueInput | RegraComercialPedidoItemWhereUniqueInput[]
+    delete?: RegraComercialPedidoItemWhereUniqueInput | RegraComercialPedidoItemWhereUniqueInput[]
+    connect?: RegraComercialPedidoItemWhereUniqueInput | RegraComercialPedidoItemWhereUniqueInput[]
+    update?: RegraComercialPedidoItemUpdateWithWhereUniqueWithoutProdutoInput | RegraComercialPedidoItemUpdateWithWhereUniqueWithoutProdutoInput[]
+    updateMany?: RegraComercialPedidoItemUpdateManyWithWhereWithoutProdutoInput | RegraComercialPedidoItemUpdateManyWithWhereWithoutProdutoInput[]
+    deleteMany?: RegraComercialPedidoItemScalarWhereInput | RegraComercialPedidoItemScalarWhereInput[]
+  }
+
   export type PortalFotoUncheckedUpdateOneWithoutProdutoNestedInput = {
     create?: XOR<PortalFotoCreateWithoutProdutoInput, PortalFotoUncheckedCreateWithoutProdutoInput>
     connectOrCreate?: PortalFotoCreateOrConnectWithoutProdutoInput
@@ -66291,6 +68953,20 @@ export namespace Prisma {
     update?: EstoqueSemanalPortalUpdateWithWhereUniqueWithoutProdutoInput | EstoqueSemanalPortalUpdateWithWhereUniqueWithoutProdutoInput[]
     updateMany?: EstoqueSemanalPortalUpdateManyWithWhereWithoutProdutoInput | EstoqueSemanalPortalUpdateManyWithWhereWithoutProdutoInput[]
     deleteMany?: EstoqueSemanalPortalScalarWhereInput | EstoqueSemanalPortalScalarWhereInput[]
+  }
+
+  export type RegraComercialPedidoItemUncheckedUpdateManyWithoutProdutoNestedInput = {
+    create?: XOR<RegraComercialPedidoItemCreateWithoutProdutoInput, RegraComercialPedidoItemUncheckedCreateWithoutProdutoInput> | RegraComercialPedidoItemCreateWithoutProdutoInput[] | RegraComercialPedidoItemUncheckedCreateWithoutProdutoInput[]
+    connectOrCreate?: RegraComercialPedidoItemCreateOrConnectWithoutProdutoInput | RegraComercialPedidoItemCreateOrConnectWithoutProdutoInput[]
+    upsert?: RegraComercialPedidoItemUpsertWithWhereUniqueWithoutProdutoInput | RegraComercialPedidoItemUpsertWithWhereUniqueWithoutProdutoInput[]
+    createMany?: RegraComercialPedidoItemCreateManyProdutoInputEnvelope
+    set?: RegraComercialPedidoItemWhereUniqueInput | RegraComercialPedidoItemWhereUniqueInput[]
+    disconnect?: RegraComercialPedidoItemWhereUniqueInput | RegraComercialPedidoItemWhereUniqueInput[]
+    delete?: RegraComercialPedidoItemWhereUniqueInput | RegraComercialPedidoItemWhereUniqueInput[]
+    connect?: RegraComercialPedidoItemWhereUniqueInput | RegraComercialPedidoItemWhereUniqueInput[]
+    update?: RegraComercialPedidoItemUpdateWithWhereUniqueWithoutProdutoInput | RegraComercialPedidoItemUpdateWithWhereUniqueWithoutProdutoInput[]
+    updateMany?: RegraComercialPedidoItemUpdateManyWithWhereWithoutProdutoInput | RegraComercialPedidoItemUpdateManyWithWhereWithoutProdutoInput[]
+    deleteMany?: RegraComercialPedidoItemScalarWhereInput | RegraComercialPedidoItemScalarWhereInput[]
   }
 
   export type ProdutoComercialCreateNestedOneWithoutEstoquesSemanaisPortalInput = {
@@ -66674,11 +69350,25 @@ export namespace Prisma {
     connect?: PrecoEspecialClienteWhereUniqueInput | PrecoEspecialClienteWhereUniqueInput[]
   }
 
+  export type RegraComercialPedidoDiaCreateNestedManyWithoutRegraInput = {
+    create?: XOR<RegraComercialPedidoDiaCreateWithoutRegraInput, RegraComercialPedidoDiaUncheckedCreateWithoutRegraInput> | RegraComercialPedidoDiaCreateWithoutRegraInput[] | RegraComercialPedidoDiaUncheckedCreateWithoutRegraInput[]
+    connectOrCreate?: RegraComercialPedidoDiaCreateOrConnectWithoutRegraInput | RegraComercialPedidoDiaCreateOrConnectWithoutRegraInput[]
+    createMany?: RegraComercialPedidoDiaCreateManyRegraInputEnvelope
+    connect?: RegraComercialPedidoDiaWhereUniqueInput | RegraComercialPedidoDiaWhereUniqueInput[]
+  }
+
   export type PrecoEspecialClienteUncheckedCreateNestedManyWithoutRegraInput = {
     create?: XOR<PrecoEspecialClienteCreateWithoutRegraInput, PrecoEspecialClienteUncheckedCreateWithoutRegraInput> | PrecoEspecialClienteCreateWithoutRegraInput[] | PrecoEspecialClienteUncheckedCreateWithoutRegraInput[]
     connectOrCreate?: PrecoEspecialClienteCreateOrConnectWithoutRegraInput | PrecoEspecialClienteCreateOrConnectWithoutRegraInput[]
     createMany?: PrecoEspecialClienteCreateManyRegraInputEnvelope
     connect?: PrecoEspecialClienteWhereUniqueInput | PrecoEspecialClienteWhereUniqueInput[]
+  }
+
+  export type RegraComercialPedidoDiaUncheckedCreateNestedManyWithoutRegraInput = {
+    create?: XOR<RegraComercialPedidoDiaCreateWithoutRegraInput, RegraComercialPedidoDiaUncheckedCreateWithoutRegraInput> | RegraComercialPedidoDiaCreateWithoutRegraInput[] | RegraComercialPedidoDiaUncheckedCreateWithoutRegraInput[]
+    connectOrCreate?: RegraComercialPedidoDiaCreateOrConnectWithoutRegraInput | RegraComercialPedidoDiaCreateOrConnectWithoutRegraInput[]
+    createMany?: RegraComercialPedidoDiaCreateManyRegraInputEnvelope
+    connect?: RegraComercialPedidoDiaWhereUniqueInput | RegraComercialPedidoDiaWhereUniqueInput[]
   }
 
   export type NullableEnumTipoVendaPedidoFieldUpdateOperationsInput = {
@@ -66721,6 +69411,20 @@ export namespace Prisma {
     deleteMany?: PrecoEspecialClienteScalarWhereInput | PrecoEspecialClienteScalarWhereInput[]
   }
 
+  export type RegraComercialPedidoDiaUpdateManyWithoutRegraNestedInput = {
+    create?: XOR<RegraComercialPedidoDiaCreateWithoutRegraInput, RegraComercialPedidoDiaUncheckedCreateWithoutRegraInput> | RegraComercialPedidoDiaCreateWithoutRegraInput[] | RegraComercialPedidoDiaUncheckedCreateWithoutRegraInput[]
+    connectOrCreate?: RegraComercialPedidoDiaCreateOrConnectWithoutRegraInput | RegraComercialPedidoDiaCreateOrConnectWithoutRegraInput[]
+    upsert?: RegraComercialPedidoDiaUpsertWithWhereUniqueWithoutRegraInput | RegraComercialPedidoDiaUpsertWithWhereUniqueWithoutRegraInput[]
+    createMany?: RegraComercialPedidoDiaCreateManyRegraInputEnvelope
+    set?: RegraComercialPedidoDiaWhereUniqueInput | RegraComercialPedidoDiaWhereUniqueInput[]
+    disconnect?: RegraComercialPedidoDiaWhereUniqueInput | RegraComercialPedidoDiaWhereUniqueInput[]
+    delete?: RegraComercialPedidoDiaWhereUniqueInput | RegraComercialPedidoDiaWhereUniqueInput[]
+    connect?: RegraComercialPedidoDiaWhereUniqueInput | RegraComercialPedidoDiaWhereUniqueInput[]
+    update?: RegraComercialPedidoDiaUpdateWithWhereUniqueWithoutRegraInput | RegraComercialPedidoDiaUpdateWithWhereUniqueWithoutRegraInput[]
+    updateMany?: RegraComercialPedidoDiaUpdateManyWithWhereWithoutRegraInput | RegraComercialPedidoDiaUpdateManyWithWhereWithoutRegraInput[]
+    deleteMany?: RegraComercialPedidoDiaScalarWhereInput | RegraComercialPedidoDiaScalarWhereInput[]
+  }
+
   export type PrecoEspecialClienteUncheckedUpdateManyWithoutRegraNestedInput = {
     create?: XOR<PrecoEspecialClienteCreateWithoutRegraInput, PrecoEspecialClienteUncheckedCreateWithoutRegraInput> | PrecoEspecialClienteCreateWithoutRegraInput[] | PrecoEspecialClienteUncheckedCreateWithoutRegraInput[]
     connectOrCreate?: PrecoEspecialClienteCreateOrConnectWithoutRegraInput | PrecoEspecialClienteCreateOrConnectWithoutRegraInput[]
@@ -66733,6 +69437,104 @@ export namespace Prisma {
     update?: PrecoEspecialClienteUpdateWithWhereUniqueWithoutRegraInput | PrecoEspecialClienteUpdateWithWhereUniqueWithoutRegraInput[]
     updateMany?: PrecoEspecialClienteUpdateManyWithWhereWithoutRegraInput | PrecoEspecialClienteUpdateManyWithWhereWithoutRegraInput[]
     deleteMany?: PrecoEspecialClienteScalarWhereInput | PrecoEspecialClienteScalarWhereInput[]
+  }
+
+  export type RegraComercialPedidoDiaUncheckedUpdateManyWithoutRegraNestedInput = {
+    create?: XOR<RegraComercialPedidoDiaCreateWithoutRegraInput, RegraComercialPedidoDiaUncheckedCreateWithoutRegraInput> | RegraComercialPedidoDiaCreateWithoutRegraInput[] | RegraComercialPedidoDiaUncheckedCreateWithoutRegraInput[]
+    connectOrCreate?: RegraComercialPedidoDiaCreateOrConnectWithoutRegraInput | RegraComercialPedidoDiaCreateOrConnectWithoutRegraInput[]
+    upsert?: RegraComercialPedidoDiaUpsertWithWhereUniqueWithoutRegraInput | RegraComercialPedidoDiaUpsertWithWhereUniqueWithoutRegraInput[]
+    createMany?: RegraComercialPedidoDiaCreateManyRegraInputEnvelope
+    set?: RegraComercialPedidoDiaWhereUniqueInput | RegraComercialPedidoDiaWhereUniqueInput[]
+    disconnect?: RegraComercialPedidoDiaWhereUniqueInput | RegraComercialPedidoDiaWhereUniqueInput[]
+    delete?: RegraComercialPedidoDiaWhereUniqueInput | RegraComercialPedidoDiaWhereUniqueInput[]
+    connect?: RegraComercialPedidoDiaWhereUniqueInput | RegraComercialPedidoDiaWhereUniqueInput[]
+    update?: RegraComercialPedidoDiaUpdateWithWhereUniqueWithoutRegraInput | RegraComercialPedidoDiaUpdateWithWhereUniqueWithoutRegraInput[]
+    updateMany?: RegraComercialPedidoDiaUpdateManyWithWhereWithoutRegraInput | RegraComercialPedidoDiaUpdateManyWithWhereWithoutRegraInput[]
+    deleteMany?: RegraComercialPedidoDiaScalarWhereInput | RegraComercialPedidoDiaScalarWhereInput[]
+  }
+
+  export type RegraComercialClienteCreateNestedOneWithoutPadraoDiasInput = {
+    create?: XOR<RegraComercialClienteCreateWithoutPadraoDiasInput, RegraComercialClienteUncheckedCreateWithoutPadraoDiasInput>
+    connectOrCreate?: RegraComercialClienteCreateOrConnectWithoutPadraoDiasInput
+    connect?: RegraComercialClienteWhereUniqueInput
+  }
+
+  export type RegraComercialPedidoItemCreateNestedManyWithoutDiaInput = {
+    create?: XOR<RegraComercialPedidoItemCreateWithoutDiaInput, RegraComercialPedidoItemUncheckedCreateWithoutDiaInput> | RegraComercialPedidoItemCreateWithoutDiaInput[] | RegraComercialPedidoItemUncheckedCreateWithoutDiaInput[]
+    connectOrCreate?: RegraComercialPedidoItemCreateOrConnectWithoutDiaInput | RegraComercialPedidoItemCreateOrConnectWithoutDiaInput[]
+    createMany?: RegraComercialPedidoItemCreateManyDiaInputEnvelope
+    connect?: RegraComercialPedidoItemWhereUniqueInput | RegraComercialPedidoItemWhereUniqueInput[]
+  }
+
+  export type RegraComercialPedidoItemUncheckedCreateNestedManyWithoutDiaInput = {
+    create?: XOR<RegraComercialPedidoItemCreateWithoutDiaInput, RegraComercialPedidoItemUncheckedCreateWithoutDiaInput> | RegraComercialPedidoItemCreateWithoutDiaInput[] | RegraComercialPedidoItemUncheckedCreateWithoutDiaInput[]
+    connectOrCreate?: RegraComercialPedidoItemCreateOrConnectWithoutDiaInput | RegraComercialPedidoItemCreateOrConnectWithoutDiaInput[]
+    createMany?: RegraComercialPedidoItemCreateManyDiaInputEnvelope
+    connect?: RegraComercialPedidoItemWhereUniqueInput | RegraComercialPedidoItemWhereUniqueInput[]
+  }
+
+  export type RegraComercialClienteUpdateOneRequiredWithoutPadraoDiasNestedInput = {
+    create?: XOR<RegraComercialClienteCreateWithoutPadraoDiasInput, RegraComercialClienteUncheckedCreateWithoutPadraoDiasInput>
+    connectOrCreate?: RegraComercialClienteCreateOrConnectWithoutPadraoDiasInput
+    upsert?: RegraComercialClienteUpsertWithoutPadraoDiasInput
+    connect?: RegraComercialClienteWhereUniqueInput
+    update?: XOR<XOR<RegraComercialClienteUpdateToOneWithWhereWithoutPadraoDiasInput, RegraComercialClienteUpdateWithoutPadraoDiasInput>, RegraComercialClienteUncheckedUpdateWithoutPadraoDiasInput>
+  }
+
+  export type RegraComercialPedidoItemUpdateManyWithoutDiaNestedInput = {
+    create?: XOR<RegraComercialPedidoItemCreateWithoutDiaInput, RegraComercialPedidoItemUncheckedCreateWithoutDiaInput> | RegraComercialPedidoItemCreateWithoutDiaInput[] | RegraComercialPedidoItemUncheckedCreateWithoutDiaInput[]
+    connectOrCreate?: RegraComercialPedidoItemCreateOrConnectWithoutDiaInput | RegraComercialPedidoItemCreateOrConnectWithoutDiaInput[]
+    upsert?: RegraComercialPedidoItemUpsertWithWhereUniqueWithoutDiaInput | RegraComercialPedidoItemUpsertWithWhereUniqueWithoutDiaInput[]
+    createMany?: RegraComercialPedidoItemCreateManyDiaInputEnvelope
+    set?: RegraComercialPedidoItemWhereUniqueInput | RegraComercialPedidoItemWhereUniqueInput[]
+    disconnect?: RegraComercialPedidoItemWhereUniqueInput | RegraComercialPedidoItemWhereUniqueInput[]
+    delete?: RegraComercialPedidoItemWhereUniqueInput | RegraComercialPedidoItemWhereUniqueInput[]
+    connect?: RegraComercialPedidoItemWhereUniqueInput | RegraComercialPedidoItemWhereUniqueInput[]
+    update?: RegraComercialPedidoItemUpdateWithWhereUniqueWithoutDiaInput | RegraComercialPedidoItemUpdateWithWhereUniqueWithoutDiaInput[]
+    updateMany?: RegraComercialPedidoItemUpdateManyWithWhereWithoutDiaInput | RegraComercialPedidoItemUpdateManyWithWhereWithoutDiaInput[]
+    deleteMany?: RegraComercialPedidoItemScalarWhereInput | RegraComercialPedidoItemScalarWhereInput[]
+  }
+
+  export type RegraComercialPedidoItemUncheckedUpdateManyWithoutDiaNestedInput = {
+    create?: XOR<RegraComercialPedidoItemCreateWithoutDiaInput, RegraComercialPedidoItemUncheckedCreateWithoutDiaInput> | RegraComercialPedidoItemCreateWithoutDiaInput[] | RegraComercialPedidoItemUncheckedCreateWithoutDiaInput[]
+    connectOrCreate?: RegraComercialPedidoItemCreateOrConnectWithoutDiaInput | RegraComercialPedidoItemCreateOrConnectWithoutDiaInput[]
+    upsert?: RegraComercialPedidoItemUpsertWithWhereUniqueWithoutDiaInput | RegraComercialPedidoItemUpsertWithWhereUniqueWithoutDiaInput[]
+    createMany?: RegraComercialPedidoItemCreateManyDiaInputEnvelope
+    set?: RegraComercialPedidoItemWhereUniqueInput | RegraComercialPedidoItemWhereUniqueInput[]
+    disconnect?: RegraComercialPedidoItemWhereUniqueInput | RegraComercialPedidoItemWhereUniqueInput[]
+    delete?: RegraComercialPedidoItemWhereUniqueInput | RegraComercialPedidoItemWhereUniqueInput[]
+    connect?: RegraComercialPedidoItemWhereUniqueInput | RegraComercialPedidoItemWhereUniqueInput[]
+    update?: RegraComercialPedidoItemUpdateWithWhereUniqueWithoutDiaInput | RegraComercialPedidoItemUpdateWithWhereUniqueWithoutDiaInput[]
+    updateMany?: RegraComercialPedidoItemUpdateManyWithWhereWithoutDiaInput | RegraComercialPedidoItemUpdateManyWithWhereWithoutDiaInput[]
+    deleteMany?: RegraComercialPedidoItemScalarWhereInput | RegraComercialPedidoItemScalarWhereInput[]
+  }
+
+  export type RegraComercialPedidoDiaCreateNestedOneWithoutItensInput = {
+    create?: XOR<RegraComercialPedidoDiaCreateWithoutItensInput, RegraComercialPedidoDiaUncheckedCreateWithoutItensInput>
+    connectOrCreate?: RegraComercialPedidoDiaCreateOrConnectWithoutItensInput
+    connect?: RegraComercialPedidoDiaWhereUniqueInput
+  }
+
+  export type ProdutoComercialCreateNestedOneWithoutRegraPedidoItensInput = {
+    create?: XOR<ProdutoComercialCreateWithoutRegraPedidoItensInput, ProdutoComercialUncheckedCreateWithoutRegraPedidoItensInput>
+    connectOrCreate?: ProdutoComercialCreateOrConnectWithoutRegraPedidoItensInput
+    connect?: ProdutoComercialWhereUniqueInput
+  }
+
+  export type RegraComercialPedidoDiaUpdateOneRequiredWithoutItensNestedInput = {
+    create?: XOR<RegraComercialPedidoDiaCreateWithoutItensInput, RegraComercialPedidoDiaUncheckedCreateWithoutItensInput>
+    connectOrCreate?: RegraComercialPedidoDiaCreateOrConnectWithoutItensInput
+    upsert?: RegraComercialPedidoDiaUpsertWithoutItensInput
+    connect?: RegraComercialPedidoDiaWhereUniqueInput
+    update?: XOR<XOR<RegraComercialPedidoDiaUpdateToOneWithWhereWithoutItensInput, RegraComercialPedidoDiaUpdateWithoutItensInput>, RegraComercialPedidoDiaUncheckedUpdateWithoutItensInput>
+  }
+
+  export type ProdutoComercialUpdateOneRequiredWithoutRegraPedidoItensNestedInput = {
+    create?: XOR<ProdutoComercialCreateWithoutRegraPedidoItensInput, ProdutoComercialUncheckedCreateWithoutRegraPedidoItensInput>
+    connectOrCreate?: ProdutoComercialCreateOrConnectWithoutRegraPedidoItensInput
+    upsert?: ProdutoComercialUpsertWithoutRegraPedidoItensInput
+    connect?: ProdutoComercialWhereUniqueInput
+    update?: XOR<XOR<ProdutoComercialUpdateToOneWithWhereWithoutRegraPedidoItensInput, ProdutoComercialUpdateWithoutRegraPedidoItensInput>, ProdutoComercialUncheckedUpdateWithoutRegraPedidoItensInput>
   }
 
   export type ClienteCreateNestedOneWithoutLinksLegadoContaAzulInput = {
@@ -69703,6 +72505,7 @@ export namespace Prisma {
     criadoEm?: Date | string
     atualizadoEm?: Date | string
     precosEspeciais?: PrecoEspecialClienteCreateNestedManyWithoutRegraInput
+    padraoDias?: RegraComercialPedidoDiaCreateNestedManyWithoutRegraInput
   }
 
   export type RegraComercialClienteUncheckedCreateWithoutClienteInput = {
@@ -69722,6 +72525,7 @@ export namespace Prisma {
     criadoEm?: Date | string
     atualizadoEm?: Date | string
     precosEspeciais?: PrecoEspecialClienteUncheckedCreateNestedManyWithoutRegraInput
+    padraoDias?: RegraComercialPedidoDiaUncheckedCreateNestedManyWithoutRegraInput
   }
 
   export type RegraComercialClienteCreateOrConnectWithoutClienteInput = {
@@ -70208,6 +73012,7 @@ export namespace Prisma {
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     precosEspeciais?: PrecoEspecialClienteUpdateManyWithoutRegraNestedInput
+    padraoDias?: RegraComercialPedidoDiaUpdateManyWithoutRegraNestedInput
   }
 
   export type RegraComercialClienteUncheckedUpdateWithoutClienteInput = {
@@ -70227,6 +73032,7 @@ export namespace Prisma {
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     precosEspeciais?: PrecoEspecialClienteUncheckedUpdateManyWithoutRegraNestedInput
+    padraoDias?: RegraComercialPedidoDiaUncheckedUpdateManyWithoutRegraNestedInput
   }
 
   export type PedidoOperacionalUpsertWithWhereUniqueWithoutClienteInput = {
@@ -70501,6 +73307,7 @@ export namespace Prisma {
     mixReferenciadoPor?: ProdutoComercialCreateNestedManyWithoutMixProdutoReferenciaInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteCreateNestedManyWithoutProdutoInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalCreateNestedManyWithoutProdutoInput
+    regraPedidoItens?: RegraComercialPedidoItemCreateNestedManyWithoutProdutoInput
   }
 
   export type ProdutoComercialUncheckedCreateWithoutEstoqueVivoMixesReferenciaInput = {
@@ -70540,6 +73347,7 @@ export namespace Prisma {
     mixReferenciadoPor?: ProdutoComercialUncheckedCreateNestedManyWithoutMixProdutoReferenciaInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUncheckedCreateNestedManyWithoutProdutoInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUncheckedCreateNestedManyWithoutProdutoInput
+    regraPedidoItens?: RegraComercialPedidoItemUncheckedCreateNestedManyWithoutProdutoInput
   }
 
   export type ProdutoComercialCreateOrConnectWithoutEstoqueVivoMixesReferenciaInput = {
@@ -70617,6 +73425,7 @@ export namespace Prisma {
     mixReferenciadoPor?: ProdutoComercialUpdateManyWithoutMixProdutoReferenciaNestedInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUpdateManyWithoutProdutoNestedInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUpdateManyWithoutProdutoNestedInput
+    regraPedidoItens?: RegraComercialPedidoItemUpdateManyWithoutProdutoNestedInput
   }
 
   export type ProdutoComercialUncheckedUpdateWithoutEstoqueVivoMixesReferenciaInput = {
@@ -70656,6 +73465,7 @@ export namespace Prisma {
     mixReferenciadoPor?: ProdutoComercialUncheckedUpdateManyWithoutMixProdutoReferenciaNestedInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUncheckedUpdateManyWithoutProdutoNestedInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUncheckedUpdateManyWithoutProdutoNestedInput
+    regraPedidoItens?: RegraComercialPedidoItemUncheckedUpdateManyWithoutProdutoNestedInput
   }
 
   export type EstoqueVivoMixComponenteUpsertWithWhereUniqueWithoutMixInput = {
@@ -70746,6 +73556,7 @@ export namespace Prisma {
     mixReferenciadoPor?: ProdutoComercialCreateNestedManyWithoutMixProdutoReferenciaInput
     estoqueVivoMixesReferencia?: EstoqueVivoMixCreateNestedManyWithoutProdutoReferenciaInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalCreateNestedManyWithoutProdutoInput
+    regraPedidoItens?: RegraComercialPedidoItemCreateNestedManyWithoutProdutoInput
   }
 
   export type ProdutoComercialUncheckedCreateWithoutEstoqueVivoMixComponentesInput = {
@@ -70785,6 +73596,7 @@ export namespace Prisma {
     mixReferenciadoPor?: ProdutoComercialUncheckedCreateNestedManyWithoutMixProdutoReferenciaInput
     estoqueVivoMixesReferencia?: EstoqueVivoMixUncheckedCreateNestedManyWithoutProdutoReferenciaInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUncheckedCreateNestedManyWithoutProdutoInput
+    regraPedidoItens?: RegraComercialPedidoItemUncheckedCreateNestedManyWithoutProdutoInput
   }
 
   export type ProdutoComercialCreateOrConnectWithoutEstoqueVivoMixComponentesInput = {
@@ -70871,6 +73683,7 @@ export namespace Prisma {
     mixReferenciadoPor?: ProdutoComercialUpdateManyWithoutMixProdutoReferenciaNestedInput
     estoqueVivoMixesReferencia?: EstoqueVivoMixUpdateManyWithoutProdutoReferenciaNestedInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUpdateManyWithoutProdutoNestedInput
+    regraPedidoItens?: RegraComercialPedidoItemUpdateManyWithoutProdutoNestedInput
   }
 
   export type ProdutoComercialUncheckedUpdateWithoutEstoqueVivoMixComponentesInput = {
@@ -70910,6 +73723,7 @@ export namespace Prisma {
     mixReferenciadoPor?: ProdutoComercialUncheckedUpdateManyWithoutMixProdutoReferenciaNestedInput
     estoqueVivoMixesReferencia?: EstoqueVivoMixUncheckedUpdateManyWithoutProdutoReferenciaNestedInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUncheckedUpdateManyWithoutProdutoNestedInput
+    regraPedidoItens?: RegraComercialPedidoItemUncheckedUpdateManyWithoutProdutoNestedInput
   }
 
   export type PortalFotoCreateWithoutProdutoInput = {
@@ -71086,6 +73900,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixCreateNestedManyWithoutProdutoReferenciaInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteCreateNestedManyWithoutProdutoInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalCreateNestedManyWithoutProdutoInput
+    regraPedidoItens?: RegraComercialPedidoItemCreateNestedManyWithoutProdutoInput
   }
 
   export type ProdutoComercialUncheckedCreateWithoutMixReferenciadoPorInput = {
@@ -71125,6 +73940,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixUncheckedCreateNestedManyWithoutProdutoReferenciaInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUncheckedCreateNestedManyWithoutProdutoInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUncheckedCreateNestedManyWithoutProdutoInput
+    regraPedidoItens?: RegraComercialPedidoItemUncheckedCreateNestedManyWithoutProdutoInput
   }
 
   export type ProdutoComercialCreateOrConnectWithoutMixReferenciadoPorInput = {
@@ -71169,6 +73985,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixCreateNestedManyWithoutProdutoReferenciaInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteCreateNestedManyWithoutProdutoInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalCreateNestedManyWithoutProdutoInput
+    regraPedidoItens?: RegraComercialPedidoItemCreateNestedManyWithoutProdutoInput
   }
 
   export type ProdutoComercialUncheckedCreateWithoutMixProdutoReferenciaInput = {
@@ -71208,6 +74025,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixUncheckedCreateNestedManyWithoutProdutoReferenciaInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUncheckedCreateNestedManyWithoutProdutoInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUncheckedCreateNestedManyWithoutProdutoInput
+    regraPedidoItens?: RegraComercialPedidoItemUncheckedCreateNestedManyWithoutProdutoInput
   }
 
   export type ProdutoComercialCreateOrConnectWithoutMixProdutoReferenciaInput = {
@@ -71297,6 +74115,30 @@ export namespace Prisma {
 
   export type EstoqueSemanalPortalCreateManyProdutoInputEnvelope = {
     data: EstoqueSemanalPortalCreateManyProdutoInput | EstoqueSemanalPortalCreateManyProdutoInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type RegraComercialPedidoItemCreateWithoutProdutoInput = {
+    id?: string
+    quantidade: Decimal | DecimalJsLike | number | string
+    observacoes?: string | null
+    dia: RegraComercialPedidoDiaCreateNestedOneWithoutItensInput
+  }
+
+  export type RegraComercialPedidoItemUncheckedCreateWithoutProdutoInput = {
+    id?: string
+    diaId: string
+    quantidade: Decimal | DecimalJsLike | number | string
+    observacoes?: string | null
+  }
+
+  export type RegraComercialPedidoItemCreateOrConnectWithoutProdutoInput = {
+    where: RegraComercialPedidoItemWhereUniqueInput
+    create: XOR<RegraComercialPedidoItemCreateWithoutProdutoInput, RegraComercialPedidoItemUncheckedCreateWithoutProdutoInput>
+  }
+
+  export type RegraComercialPedidoItemCreateManyProdutoInputEnvelope = {
+    data: RegraComercialPedidoItemCreateManyProdutoInput | RegraComercialPedidoItemCreateManyProdutoInput[]
     skipDuplicates?: boolean
   }
 
@@ -71472,6 +74314,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixUpdateManyWithoutProdutoReferenciaNestedInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUpdateManyWithoutProdutoNestedInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUpdateManyWithoutProdutoNestedInput
+    regraPedidoItens?: RegraComercialPedidoItemUpdateManyWithoutProdutoNestedInput
   }
 
   export type ProdutoComercialUncheckedUpdateWithoutMixReferenciadoPorInput = {
@@ -71511,6 +74354,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixUncheckedUpdateManyWithoutProdutoReferenciaNestedInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUncheckedUpdateManyWithoutProdutoNestedInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUncheckedUpdateManyWithoutProdutoNestedInput
+    regraPedidoItens?: RegraComercialPedidoItemUncheckedUpdateManyWithoutProdutoNestedInput
   }
 
   export type ProdutoComercialUpsertWithWhereUniqueWithoutMixProdutoReferenciaInput = {
@@ -71624,6 +74468,33 @@ export namespace Prisma {
     data: XOR<EstoqueSemanalPortalUpdateManyMutationInput, EstoqueSemanalPortalUncheckedUpdateManyWithoutProdutoInput>
   }
 
+  export type RegraComercialPedidoItemUpsertWithWhereUniqueWithoutProdutoInput = {
+    where: RegraComercialPedidoItemWhereUniqueInput
+    update: XOR<RegraComercialPedidoItemUpdateWithoutProdutoInput, RegraComercialPedidoItemUncheckedUpdateWithoutProdutoInput>
+    create: XOR<RegraComercialPedidoItemCreateWithoutProdutoInput, RegraComercialPedidoItemUncheckedCreateWithoutProdutoInput>
+  }
+
+  export type RegraComercialPedidoItemUpdateWithWhereUniqueWithoutProdutoInput = {
+    where: RegraComercialPedidoItemWhereUniqueInput
+    data: XOR<RegraComercialPedidoItemUpdateWithoutProdutoInput, RegraComercialPedidoItemUncheckedUpdateWithoutProdutoInput>
+  }
+
+  export type RegraComercialPedidoItemUpdateManyWithWhereWithoutProdutoInput = {
+    where: RegraComercialPedidoItemScalarWhereInput
+    data: XOR<RegraComercialPedidoItemUpdateManyMutationInput, RegraComercialPedidoItemUncheckedUpdateManyWithoutProdutoInput>
+  }
+
+  export type RegraComercialPedidoItemScalarWhereInput = {
+    AND?: RegraComercialPedidoItemScalarWhereInput | RegraComercialPedidoItemScalarWhereInput[]
+    OR?: RegraComercialPedidoItemScalarWhereInput[]
+    NOT?: RegraComercialPedidoItemScalarWhereInput | RegraComercialPedidoItemScalarWhereInput[]
+    id?: StringFilter<"RegraComercialPedidoItem"> | string
+    diaId?: StringFilter<"RegraComercialPedidoItem"> | string
+    produtoId?: StringFilter<"RegraComercialPedidoItem"> | string
+    quantidade?: DecimalFilter<"RegraComercialPedidoItem"> | Decimal | DecimalJsLike | number | string
+    observacoes?: StringNullableFilter<"RegraComercialPedidoItem"> | string | null
+  }
+
   export type ProdutoComercialCreateWithoutEstoquesSemanaisPortalInput = {
     id?: string
     nome: string
@@ -71661,6 +74532,7 @@ export namespace Prisma {
     mixReferenciadoPor?: ProdutoComercialCreateNestedManyWithoutMixProdutoReferenciaInput
     estoqueVivoMixesReferencia?: EstoqueVivoMixCreateNestedManyWithoutProdutoReferenciaInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteCreateNestedManyWithoutProdutoInput
+    regraPedidoItens?: RegraComercialPedidoItemCreateNestedManyWithoutProdutoInput
   }
 
   export type ProdutoComercialUncheckedCreateWithoutEstoquesSemanaisPortalInput = {
@@ -71700,6 +74572,7 @@ export namespace Prisma {
     mixReferenciadoPor?: ProdutoComercialUncheckedCreateNestedManyWithoutMixProdutoReferenciaInput
     estoqueVivoMixesReferencia?: EstoqueVivoMixUncheckedCreateNestedManyWithoutProdutoReferenciaInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUncheckedCreateNestedManyWithoutProdutoInput
+    regraPedidoItens?: RegraComercialPedidoItemUncheckedCreateNestedManyWithoutProdutoInput
   }
 
   export type ProdutoComercialCreateOrConnectWithoutEstoquesSemanaisPortalInput = {
@@ -71800,6 +74673,7 @@ export namespace Prisma {
     mixReferenciadoPor?: ProdutoComercialUpdateManyWithoutMixProdutoReferenciaNestedInput
     estoqueVivoMixesReferencia?: EstoqueVivoMixUpdateManyWithoutProdutoReferenciaNestedInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUpdateManyWithoutProdutoNestedInput
+    regraPedidoItens?: RegraComercialPedidoItemUpdateManyWithoutProdutoNestedInput
   }
 
   export type ProdutoComercialUncheckedUpdateWithoutEstoquesSemanaisPortalInput = {
@@ -71839,6 +74713,7 @@ export namespace Prisma {
     mixReferenciadoPor?: ProdutoComercialUncheckedUpdateManyWithoutMixProdutoReferenciaNestedInput
     estoqueVivoMixesReferencia?: EstoqueVivoMixUncheckedUpdateManyWithoutProdutoReferenciaNestedInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUncheckedUpdateManyWithoutProdutoNestedInput
+    regraPedidoItens?: RegraComercialPedidoItemUncheckedUpdateManyWithoutProdutoNestedInput
   }
 
   export type UsuarioUpsertWithoutEstoquesSemanaisPortalAtualizadosInput = {
@@ -72854,6 +75729,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixCreateNestedManyWithoutProdutoReferenciaInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteCreateNestedManyWithoutProdutoInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalCreateNestedManyWithoutProdutoInput
+    regraPedidoItens?: RegraComercialPedidoItemCreateNestedManyWithoutProdutoInput
   }
 
   export type ProdutoComercialUncheckedCreateWithoutProgramacaoItensInput = {
@@ -72893,6 +75769,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixUncheckedCreateNestedManyWithoutProdutoReferenciaInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUncheckedCreateNestedManyWithoutProdutoInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUncheckedCreateNestedManyWithoutProdutoInput
+    regraPedidoItens?: RegraComercialPedidoItemUncheckedCreateNestedManyWithoutProdutoInput
   }
 
   export type ProdutoComercialCreateOrConnectWithoutProgramacaoItensInput = {
@@ -72971,6 +75848,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixUpdateManyWithoutProdutoReferenciaNestedInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUpdateManyWithoutProdutoNestedInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUpdateManyWithoutProdutoNestedInput
+    regraPedidoItens?: RegraComercialPedidoItemUpdateManyWithoutProdutoNestedInput
   }
 
   export type ProdutoComercialUncheckedUpdateWithoutProgramacaoItensInput = {
@@ -73010,6 +75888,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixUncheckedUpdateManyWithoutProdutoReferenciaNestedInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUncheckedUpdateManyWithoutProdutoNestedInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUncheckedUpdateManyWithoutProdutoNestedInput
+    regraPedidoItens?: RegraComercialPedidoItemUncheckedUpdateManyWithoutProdutoNestedInput
   }
 
   export type PortalProgramacaoCreateWithoutEntregasInput = {
@@ -73229,6 +76108,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixCreateNestedManyWithoutProdutoReferenciaInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteCreateNestedManyWithoutProdutoInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalCreateNestedManyWithoutProdutoInput
+    regraPedidoItens?: RegraComercialPedidoItemCreateNestedManyWithoutProdutoInput
   }
 
   export type ProdutoComercialUncheckedCreateWithoutPortalFotoInput = {
@@ -73268,6 +76148,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixUncheckedCreateNestedManyWithoutProdutoReferenciaInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUncheckedCreateNestedManyWithoutProdutoInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUncheckedCreateNestedManyWithoutProdutoInput
+    regraPedidoItens?: RegraComercialPedidoItemUncheckedCreateNestedManyWithoutProdutoInput
   }
 
   export type ProdutoComercialCreateOrConnectWithoutPortalFotoInput = {
@@ -73323,6 +76204,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixUpdateManyWithoutProdutoReferenciaNestedInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUpdateManyWithoutProdutoNestedInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUpdateManyWithoutProdutoNestedInput
+    regraPedidoItens?: RegraComercialPedidoItemUpdateManyWithoutProdutoNestedInput
   }
 
   export type ProdutoComercialUncheckedUpdateWithoutPortalFotoInput = {
@@ -73362,6 +76244,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixUncheckedUpdateManyWithoutProdutoReferenciaNestedInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUncheckedUpdateManyWithoutProdutoNestedInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUncheckedUpdateManyWithoutProdutoNestedInput
+    regraPedidoItens?: RegraComercialPedidoItemUncheckedUpdateManyWithoutProdutoNestedInput
   }
 
   export type ClienteCreateWithoutRegraComercialInput = {
@@ -73461,6 +76344,32 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
+  export type RegraComercialPedidoDiaCreateWithoutRegraInput = {
+    id?: string
+    diaSemana: number
+    criadoEm?: Date | string
+    atualizadoEm?: Date | string
+    itens?: RegraComercialPedidoItemCreateNestedManyWithoutDiaInput
+  }
+
+  export type RegraComercialPedidoDiaUncheckedCreateWithoutRegraInput = {
+    id?: string
+    diaSemana: number
+    criadoEm?: Date | string
+    atualizadoEm?: Date | string
+    itens?: RegraComercialPedidoItemUncheckedCreateNestedManyWithoutDiaInput
+  }
+
+  export type RegraComercialPedidoDiaCreateOrConnectWithoutRegraInput = {
+    where: RegraComercialPedidoDiaWhereUniqueInput
+    create: XOR<RegraComercialPedidoDiaCreateWithoutRegraInput, RegraComercialPedidoDiaUncheckedCreateWithoutRegraInput>
+  }
+
+  export type RegraComercialPedidoDiaCreateManyRegraInputEnvelope = {
+    data: RegraComercialPedidoDiaCreateManyRegraInput | RegraComercialPedidoDiaCreateManyRegraInput[]
+    skipDuplicates?: boolean
+  }
+
   export type ClienteUpsertWithoutRegraComercialInput = {
     update: XOR<ClienteUpdateWithoutRegraComercialInput, ClienteUncheckedUpdateWithoutRegraComercialInput>
     create: XOR<ClienteCreateWithoutRegraComercialInput, ClienteUncheckedCreateWithoutRegraComercialInput>
@@ -73552,6 +76461,393 @@ export namespace Prisma {
   export type PrecoEspecialClienteUpdateManyWithWhereWithoutRegraInput = {
     where: PrecoEspecialClienteScalarWhereInput
     data: XOR<PrecoEspecialClienteUpdateManyMutationInput, PrecoEspecialClienteUncheckedUpdateManyWithoutRegraInput>
+  }
+
+  export type RegraComercialPedidoDiaUpsertWithWhereUniqueWithoutRegraInput = {
+    where: RegraComercialPedidoDiaWhereUniqueInput
+    update: XOR<RegraComercialPedidoDiaUpdateWithoutRegraInput, RegraComercialPedidoDiaUncheckedUpdateWithoutRegraInput>
+    create: XOR<RegraComercialPedidoDiaCreateWithoutRegraInput, RegraComercialPedidoDiaUncheckedCreateWithoutRegraInput>
+  }
+
+  export type RegraComercialPedidoDiaUpdateWithWhereUniqueWithoutRegraInput = {
+    where: RegraComercialPedidoDiaWhereUniqueInput
+    data: XOR<RegraComercialPedidoDiaUpdateWithoutRegraInput, RegraComercialPedidoDiaUncheckedUpdateWithoutRegraInput>
+  }
+
+  export type RegraComercialPedidoDiaUpdateManyWithWhereWithoutRegraInput = {
+    where: RegraComercialPedidoDiaScalarWhereInput
+    data: XOR<RegraComercialPedidoDiaUpdateManyMutationInput, RegraComercialPedidoDiaUncheckedUpdateManyWithoutRegraInput>
+  }
+
+  export type RegraComercialPedidoDiaScalarWhereInput = {
+    AND?: RegraComercialPedidoDiaScalarWhereInput | RegraComercialPedidoDiaScalarWhereInput[]
+    OR?: RegraComercialPedidoDiaScalarWhereInput[]
+    NOT?: RegraComercialPedidoDiaScalarWhereInput | RegraComercialPedidoDiaScalarWhereInput[]
+    id?: StringFilter<"RegraComercialPedidoDia"> | string
+    regraId?: StringFilter<"RegraComercialPedidoDia"> | string
+    diaSemana?: IntFilter<"RegraComercialPedidoDia"> | number
+    criadoEm?: DateTimeFilter<"RegraComercialPedidoDia"> | Date | string
+    atualizadoEm?: DateTimeFilter<"RegraComercialPedidoDia"> | Date | string
+  }
+
+  export type RegraComercialClienteCreateWithoutPadraoDiasInput = {
+    id?: string
+    observacoesGerais?: string | null
+    tipoVendaPadrao?: $Enums.TipoVendaPedido | null
+    periodoEntrega?: $Enums.PeriodoEntregaCliente | null
+    diasEntrega?: NullableJsonNullValueInput | InputJsonValue
+    horarioMaximoEntrega?: string | null
+    cobraTaxaEntrega?: boolean
+    valorTaxaEntrega?: Decimal | DecimalJsLike | number | string | null
+    prazoBoletoDias?: number | null
+    descontoBoletoPercentual?: Decimal | DecimalJsLike | number | string | null
+    acumulaPedidos?: boolean
+    diasAcumulo?: number | null
+    prazoBoletoAcumuloDias?: number | null
+    criadoEm?: Date | string
+    atualizadoEm?: Date | string
+    cliente?: ClienteCreateNestedOneWithoutRegraComercialInput
+    precosEspeciais?: PrecoEspecialClienteCreateNestedManyWithoutRegraInput
+  }
+
+  export type RegraComercialClienteUncheckedCreateWithoutPadraoDiasInput = {
+    id?: string
+    contaAzulCustomerId: string
+    observacoesGerais?: string | null
+    tipoVendaPadrao?: $Enums.TipoVendaPedido | null
+    periodoEntrega?: $Enums.PeriodoEntregaCliente | null
+    diasEntrega?: NullableJsonNullValueInput | InputJsonValue
+    horarioMaximoEntrega?: string | null
+    cobraTaxaEntrega?: boolean
+    valorTaxaEntrega?: Decimal | DecimalJsLike | number | string | null
+    prazoBoletoDias?: number | null
+    descontoBoletoPercentual?: Decimal | DecimalJsLike | number | string | null
+    acumulaPedidos?: boolean
+    diasAcumulo?: number | null
+    prazoBoletoAcumuloDias?: number | null
+    criadoEm?: Date | string
+    atualizadoEm?: Date | string
+    precosEspeciais?: PrecoEspecialClienteUncheckedCreateNestedManyWithoutRegraInput
+  }
+
+  export type RegraComercialClienteCreateOrConnectWithoutPadraoDiasInput = {
+    where: RegraComercialClienteWhereUniqueInput
+    create: XOR<RegraComercialClienteCreateWithoutPadraoDiasInput, RegraComercialClienteUncheckedCreateWithoutPadraoDiasInput>
+  }
+
+  export type RegraComercialPedidoItemCreateWithoutDiaInput = {
+    id?: string
+    quantidade: Decimal | DecimalJsLike | number | string
+    observacoes?: string | null
+    produto: ProdutoComercialCreateNestedOneWithoutRegraPedidoItensInput
+  }
+
+  export type RegraComercialPedidoItemUncheckedCreateWithoutDiaInput = {
+    id?: string
+    produtoId: string
+    quantidade: Decimal | DecimalJsLike | number | string
+    observacoes?: string | null
+  }
+
+  export type RegraComercialPedidoItemCreateOrConnectWithoutDiaInput = {
+    where: RegraComercialPedidoItemWhereUniqueInput
+    create: XOR<RegraComercialPedidoItemCreateWithoutDiaInput, RegraComercialPedidoItemUncheckedCreateWithoutDiaInput>
+  }
+
+  export type RegraComercialPedidoItemCreateManyDiaInputEnvelope = {
+    data: RegraComercialPedidoItemCreateManyDiaInput | RegraComercialPedidoItemCreateManyDiaInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type RegraComercialClienteUpsertWithoutPadraoDiasInput = {
+    update: XOR<RegraComercialClienteUpdateWithoutPadraoDiasInput, RegraComercialClienteUncheckedUpdateWithoutPadraoDiasInput>
+    create: XOR<RegraComercialClienteCreateWithoutPadraoDiasInput, RegraComercialClienteUncheckedCreateWithoutPadraoDiasInput>
+    where?: RegraComercialClienteWhereInput
+  }
+
+  export type RegraComercialClienteUpdateToOneWithWhereWithoutPadraoDiasInput = {
+    where?: RegraComercialClienteWhereInput
+    data: XOR<RegraComercialClienteUpdateWithoutPadraoDiasInput, RegraComercialClienteUncheckedUpdateWithoutPadraoDiasInput>
+  }
+
+  export type RegraComercialClienteUpdateWithoutPadraoDiasInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    observacoesGerais?: NullableStringFieldUpdateOperationsInput | string | null
+    tipoVendaPadrao?: NullableEnumTipoVendaPedidoFieldUpdateOperationsInput | $Enums.TipoVendaPedido | null
+    periodoEntrega?: NullableEnumPeriodoEntregaClienteFieldUpdateOperationsInput | $Enums.PeriodoEntregaCliente | null
+    diasEntrega?: NullableJsonNullValueInput | InputJsonValue
+    horarioMaximoEntrega?: NullableStringFieldUpdateOperationsInput | string | null
+    cobraTaxaEntrega?: BoolFieldUpdateOperationsInput | boolean
+    valorTaxaEntrega?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    prazoBoletoDias?: NullableIntFieldUpdateOperationsInput | number | null
+    descontoBoletoPercentual?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    acumulaPedidos?: BoolFieldUpdateOperationsInput | boolean
+    diasAcumulo?: NullableIntFieldUpdateOperationsInput | number | null
+    prazoBoletoAcumuloDias?: NullableIntFieldUpdateOperationsInput | number | null
+    criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+    atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+    cliente?: ClienteUpdateOneWithoutRegraComercialNestedInput
+    precosEspeciais?: PrecoEspecialClienteUpdateManyWithoutRegraNestedInput
+  }
+
+  export type RegraComercialClienteUncheckedUpdateWithoutPadraoDiasInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    contaAzulCustomerId?: StringFieldUpdateOperationsInput | string
+    observacoesGerais?: NullableStringFieldUpdateOperationsInput | string | null
+    tipoVendaPadrao?: NullableEnumTipoVendaPedidoFieldUpdateOperationsInput | $Enums.TipoVendaPedido | null
+    periodoEntrega?: NullableEnumPeriodoEntregaClienteFieldUpdateOperationsInput | $Enums.PeriodoEntregaCliente | null
+    diasEntrega?: NullableJsonNullValueInput | InputJsonValue
+    horarioMaximoEntrega?: NullableStringFieldUpdateOperationsInput | string | null
+    cobraTaxaEntrega?: BoolFieldUpdateOperationsInput | boolean
+    valorTaxaEntrega?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    prazoBoletoDias?: NullableIntFieldUpdateOperationsInput | number | null
+    descontoBoletoPercentual?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    acumulaPedidos?: BoolFieldUpdateOperationsInput | boolean
+    diasAcumulo?: NullableIntFieldUpdateOperationsInput | number | null
+    prazoBoletoAcumuloDias?: NullableIntFieldUpdateOperationsInput | number | null
+    criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+    atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+    precosEspeciais?: PrecoEspecialClienteUncheckedUpdateManyWithoutRegraNestedInput
+  }
+
+  export type RegraComercialPedidoItemUpsertWithWhereUniqueWithoutDiaInput = {
+    where: RegraComercialPedidoItemWhereUniqueInput
+    update: XOR<RegraComercialPedidoItemUpdateWithoutDiaInput, RegraComercialPedidoItemUncheckedUpdateWithoutDiaInput>
+    create: XOR<RegraComercialPedidoItemCreateWithoutDiaInput, RegraComercialPedidoItemUncheckedCreateWithoutDiaInput>
+  }
+
+  export type RegraComercialPedidoItemUpdateWithWhereUniqueWithoutDiaInput = {
+    where: RegraComercialPedidoItemWhereUniqueInput
+    data: XOR<RegraComercialPedidoItemUpdateWithoutDiaInput, RegraComercialPedidoItemUncheckedUpdateWithoutDiaInput>
+  }
+
+  export type RegraComercialPedidoItemUpdateManyWithWhereWithoutDiaInput = {
+    where: RegraComercialPedidoItemScalarWhereInput
+    data: XOR<RegraComercialPedidoItemUpdateManyMutationInput, RegraComercialPedidoItemUncheckedUpdateManyWithoutDiaInput>
+  }
+
+  export type RegraComercialPedidoDiaCreateWithoutItensInput = {
+    id?: string
+    diaSemana: number
+    criadoEm?: Date | string
+    atualizadoEm?: Date | string
+    regra: RegraComercialClienteCreateNestedOneWithoutPadraoDiasInput
+  }
+
+  export type RegraComercialPedidoDiaUncheckedCreateWithoutItensInput = {
+    id?: string
+    regraId: string
+    diaSemana: number
+    criadoEm?: Date | string
+    atualizadoEm?: Date | string
+  }
+
+  export type RegraComercialPedidoDiaCreateOrConnectWithoutItensInput = {
+    where: RegraComercialPedidoDiaWhereUniqueInput
+    create: XOR<RegraComercialPedidoDiaCreateWithoutItensInput, RegraComercialPedidoDiaUncheckedCreateWithoutItensInput>
+  }
+
+  export type ProdutoComercialCreateWithoutRegraPedidoItensInput = {
+    id?: string
+    nome: string
+    contaAzulProdutoId?: string | null
+    sku?: string | null
+    statusContaAzul?: string | null
+    sincronizadoEm?: Date | string | null
+    importadoOperacao?: boolean
+    precoBase?: Decimal | DecimalJsLike | number | string | null
+    categoria?: string | null
+    ativo?: boolean
+    modoCompra?: $Enums.ModoCompraProduto
+    fatorCompraUnidade?: Decimal | DecimalJsLike | number | string | null
+    rendimentoPorKg?: Decimal | DecimalJsLike | number | string | null
+    ocultoListaCompra?: boolean
+    mixAtivo?: boolean
+    mixFolhaLeve?: boolean
+    mixVariedades?: NullableJsonNullValueInput | InputJsonValue
+    imagemUrl?: string | null
+    visivelPortal?: boolean
+    exclusivoPortal?: boolean
+    descricaoLoja?: string | null
+    aplicacaoLoja?: string | null
+    grupoLoja?: string | null
+    estoqueLoja?: Decimal | DecimalJsLike | number | string | null
+    margemSite?: Decimal | DecimalJsLike | number | string | null
+    criadoEm?: Date | string
+    atualizadoEm?: Date | string
+    portalFoto?: PortalFotoCreateNestedOneWithoutProdutoInput
+    programacaoItens?: PortalProgramacaoItemCreateNestedManyWithoutProdutoInput
+    precosEspeciais?: PrecoEspecialClienteCreateNestedManyWithoutProdutoInput
+    itensPedido?: PedidoOperacionalItemCreateNestedManyWithoutProdutoInput
+    avariasPedido?: PedidoOperacionalAvariaCreateNestedManyWithoutProdutoInput
+    mixProdutoReferencia?: ProdutoComercialCreateNestedOneWithoutMixReferenciadoPorInput
+    mixReferenciadoPor?: ProdutoComercialCreateNestedManyWithoutMixProdutoReferenciaInput
+    estoqueVivoMixesReferencia?: EstoqueVivoMixCreateNestedManyWithoutProdutoReferenciaInput
+    estoqueVivoMixComponentes?: EstoqueVivoMixComponenteCreateNestedManyWithoutProdutoInput
+    estoquesSemanaisPortal?: EstoqueSemanalPortalCreateNestedManyWithoutProdutoInput
+  }
+
+  export type ProdutoComercialUncheckedCreateWithoutRegraPedidoItensInput = {
+    id?: string
+    nome: string
+    contaAzulProdutoId?: string | null
+    sku?: string | null
+    statusContaAzul?: string | null
+    sincronizadoEm?: Date | string | null
+    importadoOperacao?: boolean
+    precoBase?: Decimal | DecimalJsLike | number | string | null
+    categoria?: string | null
+    ativo?: boolean
+    modoCompra?: $Enums.ModoCompraProduto
+    fatorCompraUnidade?: Decimal | DecimalJsLike | number | string | null
+    rendimentoPorKg?: Decimal | DecimalJsLike | number | string | null
+    ocultoListaCompra?: boolean
+    mixAtivo?: boolean
+    mixFolhaLeve?: boolean
+    mixProdutoReferenciaId?: string | null
+    mixVariedades?: NullableJsonNullValueInput | InputJsonValue
+    imagemUrl?: string | null
+    visivelPortal?: boolean
+    exclusivoPortal?: boolean
+    descricaoLoja?: string | null
+    aplicacaoLoja?: string | null
+    grupoLoja?: string | null
+    estoqueLoja?: Decimal | DecimalJsLike | number | string | null
+    margemSite?: Decimal | DecimalJsLike | number | string | null
+    criadoEm?: Date | string
+    atualizadoEm?: Date | string
+    portalFoto?: PortalFotoUncheckedCreateNestedOneWithoutProdutoInput
+    programacaoItens?: PortalProgramacaoItemUncheckedCreateNestedManyWithoutProdutoInput
+    precosEspeciais?: PrecoEspecialClienteUncheckedCreateNestedManyWithoutProdutoInput
+    itensPedido?: PedidoOperacionalItemUncheckedCreateNestedManyWithoutProdutoInput
+    avariasPedido?: PedidoOperacionalAvariaUncheckedCreateNestedManyWithoutProdutoInput
+    mixReferenciadoPor?: ProdutoComercialUncheckedCreateNestedManyWithoutMixProdutoReferenciaInput
+    estoqueVivoMixesReferencia?: EstoqueVivoMixUncheckedCreateNestedManyWithoutProdutoReferenciaInput
+    estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUncheckedCreateNestedManyWithoutProdutoInput
+    estoquesSemanaisPortal?: EstoqueSemanalPortalUncheckedCreateNestedManyWithoutProdutoInput
+  }
+
+  export type ProdutoComercialCreateOrConnectWithoutRegraPedidoItensInput = {
+    where: ProdutoComercialWhereUniqueInput
+    create: XOR<ProdutoComercialCreateWithoutRegraPedidoItensInput, ProdutoComercialUncheckedCreateWithoutRegraPedidoItensInput>
+  }
+
+  export type RegraComercialPedidoDiaUpsertWithoutItensInput = {
+    update: XOR<RegraComercialPedidoDiaUpdateWithoutItensInput, RegraComercialPedidoDiaUncheckedUpdateWithoutItensInput>
+    create: XOR<RegraComercialPedidoDiaCreateWithoutItensInput, RegraComercialPedidoDiaUncheckedCreateWithoutItensInput>
+    where?: RegraComercialPedidoDiaWhereInput
+  }
+
+  export type RegraComercialPedidoDiaUpdateToOneWithWhereWithoutItensInput = {
+    where?: RegraComercialPedidoDiaWhereInput
+    data: XOR<RegraComercialPedidoDiaUpdateWithoutItensInput, RegraComercialPedidoDiaUncheckedUpdateWithoutItensInput>
+  }
+
+  export type RegraComercialPedidoDiaUpdateWithoutItensInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    diaSemana?: IntFieldUpdateOperationsInput | number
+    criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+    atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+    regra?: RegraComercialClienteUpdateOneRequiredWithoutPadraoDiasNestedInput
+  }
+
+  export type RegraComercialPedidoDiaUncheckedUpdateWithoutItensInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    regraId?: StringFieldUpdateOperationsInput | string
+    diaSemana?: IntFieldUpdateOperationsInput | number
+    criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+    atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ProdutoComercialUpsertWithoutRegraPedidoItensInput = {
+    update: XOR<ProdutoComercialUpdateWithoutRegraPedidoItensInput, ProdutoComercialUncheckedUpdateWithoutRegraPedidoItensInput>
+    create: XOR<ProdutoComercialCreateWithoutRegraPedidoItensInput, ProdutoComercialUncheckedCreateWithoutRegraPedidoItensInput>
+    where?: ProdutoComercialWhereInput
+  }
+
+  export type ProdutoComercialUpdateToOneWithWhereWithoutRegraPedidoItensInput = {
+    where?: ProdutoComercialWhereInput
+    data: XOR<ProdutoComercialUpdateWithoutRegraPedidoItensInput, ProdutoComercialUncheckedUpdateWithoutRegraPedidoItensInput>
+  }
+
+  export type ProdutoComercialUpdateWithoutRegraPedidoItensInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    nome?: StringFieldUpdateOperationsInput | string
+    contaAzulProdutoId?: NullableStringFieldUpdateOperationsInput | string | null
+    sku?: NullableStringFieldUpdateOperationsInput | string | null
+    statusContaAzul?: NullableStringFieldUpdateOperationsInput | string | null
+    sincronizadoEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    importadoOperacao?: BoolFieldUpdateOperationsInput | boolean
+    precoBase?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    categoria?: NullableStringFieldUpdateOperationsInput | string | null
+    ativo?: BoolFieldUpdateOperationsInput | boolean
+    modoCompra?: EnumModoCompraProdutoFieldUpdateOperationsInput | $Enums.ModoCompraProduto
+    fatorCompraUnidade?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    rendimentoPorKg?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    ocultoListaCompra?: BoolFieldUpdateOperationsInput | boolean
+    mixAtivo?: BoolFieldUpdateOperationsInput | boolean
+    mixFolhaLeve?: BoolFieldUpdateOperationsInput | boolean
+    mixVariedades?: NullableJsonNullValueInput | InputJsonValue
+    imagemUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    visivelPortal?: BoolFieldUpdateOperationsInput | boolean
+    exclusivoPortal?: BoolFieldUpdateOperationsInput | boolean
+    descricaoLoja?: NullableStringFieldUpdateOperationsInput | string | null
+    aplicacaoLoja?: NullableStringFieldUpdateOperationsInput | string | null
+    grupoLoja?: NullableStringFieldUpdateOperationsInput | string | null
+    estoqueLoja?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    margemSite?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+    atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+    portalFoto?: PortalFotoUpdateOneWithoutProdutoNestedInput
+    programacaoItens?: PortalProgramacaoItemUpdateManyWithoutProdutoNestedInput
+    precosEspeciais?: PrecoEspecialClienteUpdateManyWithoutProdutoNestedInput
+    itensPedido?: PedidoOperacionalItemUpdateManyWithoutProdutoNestedInput
+    avariasPedido?: PedidoOperacionalAvariaUpdateManyWithoutProdutoNestedInput
+    mixProdutoReferencia?: ProdutoComercialUpdateOneWithoutMixReferenciadoPorNestedInput
+    mixReferenciadoPor?: ProdutoComercialUpdateManyWithoutMixProdutoReferenciaNestedInput
+    estoqueVivoMixesReferencia?: EstoqueVivoMixUpdateManyWithoutProdutoReferenciaNestedInput
+    estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUpdateManyWithoutProdutoNestedInput
+    estoquesSemanaisPortal?: EstoqueSemanalPortalUpdateManyWithoutProdutoNestedInput
+  }
+
+  export type ProdutoComercialUncheckedUpdateWithoutRegraPedidoItensInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    nome?: StringFieldUpdateOperationsInput | string
+    contaAzulProdutoId?: NullableStringFieldUpdateOperationsInput | string | null
+    sku?: NullableStringFieldUpdateOperationsInput | string | null
+    statusContaAzul?: NullableStringFieldUpdateOperationsInput | string | null
+    sincronizadoEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    importadoOperacao?: BoolFieldUpdateOperationsInput | boolean
+    precoBase?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    categoria?: NullableStringFieldUpdateOperationsInput | string | null
+    ativo?: BoolFieldUpdateOperationsInput | boolean
+    modoCompra?: EnumModoCompraProdutoFieldUpdateOperationsInput | $Enums.ModoCompraProduto
+    fatorCompraUnidade?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    rendimentoPorKg?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    ocultoListaCompra?: BoolFieldUpdateOperationsInput | boolean
+    mixAtivo?: BoolFieldUpdateOperationsInput | boolean
+    mixFolhaLeve?: BoolFieldUpdateOperationsInput | boolean
+    mixProdutoReferenciaId?: NullableStringFieldUpdateOperationsInput | string | null
+    mixVariedades?: NullableJsonNullValueInput | InputJsonValue
+    imagemUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    visivelPortal?: BoolFieldUpdateOperationsInput | boolean
+    exclusivoPortal?: BoolFieldUpdateOperationsInput | boolean
+    descricaoLoja?: NullableStringFieldUpdateOperationsInput | string | null
+    aplicacaoLoja?: NullableStringFieldUpdateOperationsInput | string | null
+    grupoLoja?: NullableStringFieldUpdateOperationsInput | string | null
+    estoqueLoja?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    margemSite?: NullableDecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string | null
+    criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+    atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+    portalFoto?: PortalFotoUncheckedUpdateOneWithoutProdutoNestedInput
+    programacaoItens?: PortalProgramacaoItemUncheckedUpdateManyWithoutProdutoNestedInput
+    precosEspeciais?: PrecoEspecialClienteUncheckedUpdateManyWithoutProdutoNestedInput
+    itensPedido?: PedidoOperacionalItemUncheckedUpdateManyWithoutProdutoNestedInput
+    avariasPedido?: PedidoOperacionalAvariaUncheckedUpdateManyWithoutProdutoNestedInput
+    mixReferenciadoPor?: ProdutoComercialUncheckedUpdateManyWithoutMixProdutoReferenciaNestedInput
+    estoqueVivoMixesReferencia?: EstoqueVivoMixUncheckedUpdateManyWithoutProdutoReferenciaNestedInput
+    estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUncheckedUpdateManyWithoutProdutoNestedInput
+    estoquesSemanaisPortal?: EstoqueSemanalPortalUncheckedUpdateManyWithoutProdutoNestedInput
   }
 
   export type ClienteCreateWithoutLinksLegadoContaAzulInput = {
@@ -73719,6 +77015,7 @@ export namespace Prisma {
     criadoEm?: Date | string
     atualizadoEm?: Date | string
     cliente?: ClienteCreateNestedOneWithoutRegraComercialInput
+    padraoDias?: RegraComercialPedidoDiaCreateNestedManyWithoutRegraInput
   }
 
   export type RegraComercialClienteUncheckedCreateWithoutPrecosEspeciaisInput = {
@@ -73738,6 +77035,7 @@ export namespace Prisma {
     prazoBoletoAcumuloDias?: number | null
     criadoEm?: Date | string
     atualizadoEm?: Date | string
+    padraoDias?: RegraComercialPedidoDiaUncheckedCreateNestedManyWithoutRegraInput
   }
 
   export type RegraComercialClienteCreateOrConnectWithoutPrecosEspeciaisInput = {
@@ -73782,6 +77080,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixCreateNestedManyWithoutProdutoReferenciaInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteCreateNestedManyWithoutProdutoInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalCreateNestedManyWithoutProdutoInput
+    regraPedidoItens?: RegraComercialPedidoItemCreateNestedManyWithoutProdutoInput
   }
 
   export type ProdutoComercialUncheckedCreateWithoutPrecosEspeciaisInput = {
@@ -73821,6 +77120,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixUncheckedCreateNestedManyWithoutProdutoReferenciaInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUncheckedCreateNestedManyWithoutProdutoInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUncheckedCreateNestedManyWithoutProdutoInput
+    regraPedidoItens?: RegraComercialPedidoItemUncheckedCreateNestedManyWithoutProdutoInput
   }
 
   export type ProdutoComercialCreateOrConnectWithoutPrecosEspeciaisInput = {
@@ -73856,6 +77156,7 @@ export namespace Prisma {
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     cliente?: ClienteUpdateOneWithoutRegraComercialNestedInput
+    padraoDias?: RegraComercialPedidoDiaUpdateManyWithoutRegraNestedInput
   }
 
   export type RegraComercialClienteUncheckedUpdateWithoutPrecosEspeciaisInput = {
@@ -73875,6 +77176,7 @@ export namespace Prisma {
     prazoBoletoAcumuloDias?: NullableIntFieldUpdateOperationsInput | number | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+    padraoDias?: RegraComercialPedidoDiaUncheckedUpdateManyWithoutRegraNestedInput
   }
 
   export type ProdutoComercialUpsertWithoutPrecosEspeciaisInput = {
@@ -73925,6 +77227,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixUpdateManyWithoutProdutoReferenciaNestedInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUpdateManyWithoutProdutoNestedInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUpdateManyWithoutProdutoNestedInput
+    regraPedidoItens?: RegraComercialPedidoItemUpdateManyWithoutProdutoNestedInput
   }
 
   export type ProdutoComercialUncheckedUpdateWithoutPrecosEspeciaisInput = {
@@ -73964,6 +77267,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixUncheckedUpdateManyWithoutProdutoReferenciaNestedInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUncheckedUpdateManyWithoutProdutoNestedInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUncheckedUpdateManyWithoutProdutoNestedInput
+    regraPedidoItens?: RegraComercialPedidoItemUncheckedUpdateManyWithoutProdutoNestedInput
   }
 
   export type ClienteCreateWithoutPedidosOperacionaisInput = {
@@ -75517,6 +78821,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixCreateNestedManyWithoutProdutoReferenciaInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteCreateNestedManyWithoutProdutoInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalCreateNestedManyWithoutProdutoInput
+    regraPedidoItens?: RegraComercialPedidoItemCreateNestedManyWithoutProdutoInput
   }
 
   export type ProdutoComercialUncheckedCreateWithoutItensPedidoInput = {
@@ -75556,6 +78861,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixUncheckedCreateNestedManyWithoutProdutoReferenciaInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUncheckedCreateNestedManyWithoutProdutoInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUncheckedCreateNestedManyWithoutProdutoInput
+    regraPedidoItens?: RegraComercialPedidoItemUncheckedCreateNestedManyWithoutProdutoInput
   }
 
   export type ProdutoComercialCreateOrConnectWithoutItensPedidoInput = {
@@ -75680,6 +78986,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixUpdateManyWithoutProdutoReferenciaNestedInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUpdateManyWithoutProdutoNestedInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUpdateManyWithoutProdutoNestedInput
+    regraPedidoItens?: RegraComercialPedidoItemUpdateManyWithoutProdutoNestedInput
   }
 
   export type ProdutoComercialUncheckedUpdateWithoutItensPedidoInput = {
@@ -75719,6 +79026,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixUncheckedUpdateManyWithoutProdutoReferenciaNestedInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUncheckedUpdateManyWithoutProdutoNestedInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUncheckedUpdateManyWithoutProdutoNestedInput
+    regraPedidoItens?: RegraComercialPedidoItemUncheckedUpdateManyWithoutProdutoNestedInput
   }
 
   export type PedidoOperacionalCreateWithoutAvariasInput = {
@@ -75892,6 +79200,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixCreateNestedManyWithoutProdutoReferenciaInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteCreateNestedManyWithoutProdutoInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalCreateNestedManyWithoutProdutoInput
+    regraPedidoItens?: RegraComercialPedidoItemCreateNestedManyWithoutProdutoInput
   }
 
   export type ProdutoComercialUncheckedCreateWithoutAvariasPedidoInput = {
@@ -75931,6 +79240,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixUncheckedCreateNestedManyWithoutProdutoReferenciaInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUncheckedCreateNestedManyWithoutProdutoInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUncheckedCreateNestedManyWithoutProdutoInput
+    regraPedidoItens?: RegraComercialPedidoItemUncheckedCreateNestedManyWithoutProdutoInput
   }
 
   export type ProdutoComercialCreateOrConnectWithoutAvariasPedidoInput = {
@@ -76177,6 +79487,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixUpdateManyWithoutProdutoReferenciaNestedInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUpdateManyWithoutProdutoNestedInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUpdateManyWithoutProdutoNestedInput
+    regraPedidoItens?: RegraComercialPedidoItemUpdateManyWithoutProdutoNestedInput
   }
 
   export type ProdutoComercialUncheckedUpdateWithoutAvariasPedidoInput = {
@@ -76216,6 +79527,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixUncheckedUpdateManyWithoutProdutoReferenciaNestedInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUncheckedUpdateManyWithoutProdutoNestedInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUncheckedUpdateManyWithoutProdutoNestedInput
+    regraPedidoItens?: RegraComercialPedidoItemUncheckedUpdateManyWithoutProdutoNestedInput
   }
 
   export type UsuarioUpsertWithoutAvariasCriadasInput = {
@@ -79456,6 +82768,13 @@ export namespace Prisma {
     criadoEm?: Date | string
   }
 
+  export type RegraComercialPedidoItemCreateManyProdutoInput = {
+    id?: string
+    diaId: string
+    quantidade: Decimal | DecimalJsLike | number | string
+    observacoes?: string | null
+  }
+
   export type PortalProgramacaoItemUpdateWithoutProdutoInput = {
     id?: StringFieldUpdateOperationsInput | string
     quantidade?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
@@ -79616,6 +82935,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixUpdateManyWithoutProdutoReferenciaNestedInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUpdateManyWithoutProdutoNestedInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUpdateManyWithoutProdutoNestedInput
+    regraPedidoItens?: RegraComercialPedidoItemUpdateManyWithoutProdutoNestedInput
   }
 
   export type ProdutoComercialUncheckedUpdateWithoutMixProdutoReferenciaInput = {
@@ -79655,6 +82975,7 @@ export namespace Prisma {
     estoqueVivoMixesReferencia?: EstoqueVivoMixUncheckedUpdateManyWithoutProdutoReferenciaNestedInput
     estoqueVivoMixComponentes?: EstoqueVivoMixComponenteUncheckedUpdateManyWithoutProdutoNestedInput
     estoquesSemanaisPortal?: EstoqueSemanalPortalUncheckedUpdateManyWithoutProdutoNestedInput
+    regraPedidoItens?: RegraComercialPedidoItemUncheckedUpdateManyWithoutProdutoNestedInput
   }
 
   export type ProdutoComercialUncheckedUpdateManyWithoutMixProdutoReferenciaInput = {
@@ -79759,6 +83080,27 @@ export namespace Prisma {
     atualizadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RegraComercialPedidoItemUpdateWithoutProdutoInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    quantidade?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    dia?: RegraComercialPedidoDiaUpdateOneRequiredWithoutItensNestedInput
+  }
+
+  export type RegraComercialPedidoItemUncheckedUpdateWithoutProdutoInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    diaId?: StringFieldUpdateOperationsInput | string
+    quantidade?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+  }
+
+  export type RegraComercialPedidoItemUncheckedUpdateManyWithoutProdutoInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    diaId?: StringFieldUpdateOperationsInput | string
+    quantidade?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    observacoes?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type PortalContratoAceiteCreateManyContratoInput = {
@@ -79899,6 +83241,13 @@ export namespace Prisma {
     atualizadoEm?: Date | string
   }
 
+  export type RegraComercialPedidoDiaCreateManyRegraInput = {
+    id?: string
+    diaSemana: number
+    criadoEm?: Date | string
+    atualizadoEm?: Date | string
+  }
+
   export type PrecoEspecialClienteUpdateWithoutRegraInput = {
     id?: StringFieldUpdateOperationsInput | string
     preco?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
@@ -79921,6 +83270,57 @@ export namespace Prisma {
     preco?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RegraComercialPedidoDiaUpdateWithoutRegraInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    diaSemana?: IntFieldUpdateOperationsInput | number
+    criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+    atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+    itens?: RegraComercialPedidoItemUpdateManyWithoutDiaNestedInput
+  }
+
+  export type RegraComercialPedidoDiaUncheckedUpdateWithoutRegraInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    diaSemana?: IntFieldUpdateOperationsInput | number
+    criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+    atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+    itens?: RegraComercialPedidoItemUncheckedUpdateManyWithoutDiaNestedInput
+  }
+
+  export type RegraComercialPedidoDiaUncheckedUpdateManyWithoutRegraInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    diaSemana?: IntFieldUpdateOperationsInput | number
+    criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+    atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type RegraComercialPedidoItemCreateManyDiaInput = {
+    id?: string
+    produtoId: string
+    quantidade: Decimal | DecimalJsLike | number | string
+    observacoes?: string | null
+  }
+
+  export type RegraComercialPedidoItemUpdateWithoutDiaInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    quantidade?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    produto?: ProdutoComercialUpdateOneRequiredWithoutRegraPedidoItensNestedInput
+  }
+
+  export type RegraComercialPedidoItemUncheckedUpdateWithoutDiaInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    produtoId?: StringFieldUpdateOperationsInput | string
+    quantidade?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+  }
+
+  export type RegraComercialPedidoItemUncheckedUpdateManyWithoutDiaInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    produtoId?: StringFieldUpdateOperationsInput | string
+    quantidade?: DecimalFieldUpdateOperationsInput | Decimal | DecimalJsLike | number | string
+    observacoes?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type PedidoOperacionalItemCreateManyPedidoInput = {

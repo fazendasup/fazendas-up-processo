@@ -4,6 +4,8 @@
  */
 export const COMERCIAL_PEDIDOS_ASSISTANT_PROCEDURES = [
   "salvarRegraCliente",
+  "salvarPadraoPedido",
+  "importarPadraoDaEmissao",
   "salvarPedido",
   "alterarDataPedido",
   "copiarPedidoParaDia",
@@ -51,6 +53,8 @@ export const COMERCIAL_PEDIDOS_PROCEDURE_LABEL: Record<
   string
 > = {
   salvarRegraCliente: "Salvar regra comercial do cliente",
+  salvarPadraoPedido: "Salvar padrão de pedido por dia (regra comercial)",
+  importarPadraoDaEmissao: "Importar padrão de pedido da emissão atual",
   salvarPedido: "Salvar / emitir pedido operacional",
   alterarDataPedido: "Alterar data do pedido",
   copiarPedidoParaDia: "Copiar pedido para outro dia",

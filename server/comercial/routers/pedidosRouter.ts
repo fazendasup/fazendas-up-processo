@@ -1072,8 +1072,23 @@ export const pedidosRouter = router({
         });
       const regra = await ctx.prisma!.regraComercialCliente.findUnique({
         where: { contaAzulCustomerId: input.contaAzulCustomerId },
-        include: { precosEspeciais: { include: { produto: true } } },
+        include: {
+          precosEspeciais: { include: { produto: true } },
+          padraoDias: {
+            include: { itens: { include: { produto: { select: { id: true, nome: true } } } } },
+            orderBy: { diaSemana: "asc" },
+          },
+        },
       });
+      const padraoPedido = (regra?.padraoDias ?? []).map(dia => ({
+        diaSemana: dia.diaSemana,
+        itens: dia.itens.map(it => ({
+          produtoId: it.produtoId,
+          produtoNome: it.produto.nome,
+          quantidade: Number(it.quantidade),
+          observacoes: it.observacoes,
+        })),
+      }));
       const regraEfetiva = regra
         ? {
             ...regra,
@@ -1090,6 +1105,7 @@ export const pedidosRouter = router({
               ...p,
               preco: Number(p.preco),
             })),
+            padraoPedido,
           }
         : regra;
       if (deveOcultarValores(ctx)) {
@@ -1546,6 +1562,176 @@ export const pedidosRouter = router({
           include: { precosEspeciais: { include: { produto: true } } },
         });
       });
+    }),
+
+  /**
+   * Salva o padrão de pedido (template) por dia da semana na regra comercial.
+   * Este é a "verdade" para a cópia semanal — alterações na emissão não o afetam.
+   */
+  salvarPadraoPedido: comercialProcedure
+    .use(podeConfigurarEstoqueVivo)
+    .input(
+      z.object({
+        contaAzulCustomerId: z.string().min(1),
+        padraoPedido: z.array(
+          z.object({
+            diaSemana: z.number().int().min(0).max(6),
+            itens: z.array(
+              z.object({
+                produtoId: z.string().min(1),
+                quantidade: z.number().positive(),
+                observacoes: z.string().nullish(),
+              })
+            ),
+          })
+        ),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const usuario = ctx.comercialUsuario;
+      if (!usuario)
+        throw new TRPCError({ code: "UNAUTHORIZED", message: "Usuário comercial não identificado" });
+
+      const regra = await ctx.prisma!.regraComercialCliente.findUnique({
+        where: { contaAzulCustomerId: input.contaAzulCustomerId },
+      });
+      if (!regra)
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Regra comercial do cliente não encontrada. Salve a regra antes de definir o padrão.",
+        });
+
+      // Validate all produtoIds exist and are active
+      const allProdutoIds = Array.from(
+        new Set(input.padraoPedido.flatMap(d => d.itens.map(i => i.produtoId))),
+      );
+      if (allProdutoIds.length > 0) {
+        const found = await ctx.prisma!.produtoComercial.count({
+          where: { id: { in: allProdutoIds }, ativo: true, importadoOperacao: true },
+        });
+        if (found !== allProdutoIds.length)
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Um ou mais produtos não existem ou não estão ativos na operação.",
+          });
+      }
+
+      // Auto-add days to diasEntrega if padrão has items for days not yet in the rule
+      const diasComItens = input.padraoPedido
+        .filter(d => d.itens.length > 0)
+        .map(d => d.diaSemana);
+      const diasEntregaAtual = normalizarDiasEntregaRegra(regra.diasEntrega);
+      const diasNovos = diasComItens.filter(d => !diasEntregaAtual.includes(d));
+      if (diasNovos.length > 0) {
+        const diasAtualizados = Array.from(new Set([...diasEntregaAtual, ...diasNovos])).sort((a, b) => a - b);
+        await ctx.prisma!.regraComercialCliente.update({
+          where: { id: regra.id },
+          data: { diasEntrega: diasAtualizados as Prisma.InputJsonValue },
+        });
+      }
+
+      await ctx.prisma!.$transaction(async tx => {
+        // Delete all existing days+items for this rule
+        await tx.regraComercialPedidoDia.deleteMany({ where: { regraId: regra.id } });
+
+        // Create days that have items
+        for (const dia of input.padraoPedido) {
+          if (dia.itens.length === 0) continue;
+          const diaRecord = await tx.regraComercialPedidoDia.create({
+            data: {
+              regraId: regra.id,
+              diaSemana: dia.diaSemana,
+            },
+          });
+          await tx.regraComercialPedidoItem.createMany({
+            data: dia.itens.map(item => ({
+              diaId: diaRecord.id,
+              produtoId: item.produtoId,
+              quantidade: new Prisma.Decimal(item.quantidade),
+              observacoes: item.observacoes?.trim() || null,
+            })),
+          });
+        }
+      });
+
+      return { ok: true };
+    }),
+
+  /**
+   * Importa o padrão de pedido a partir da emissão da semana atual (ou informada).
+   * Para cada dia que o cliente tem pedido não-cancelado, cria o template correspondente.
+   */
+  importarPadraoDaEmissao: comercialProcedure
+    .use(podeConfigurarEstoqueVivo)
+    .input(
+      z.object({
+        contaAzulCustomerId: z.string().min(1),
+        /** Qualquer dia da semana de referência; default = hoje. */
+        dia: z.coerce.date().optional(),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const usuario = ctx.comercialUsuario;
+      if (!usuario)
+        throw new TRPCError({ code: "UNAUTHORIZED", message: "Usuário comercial não identificado" });
+
+      const regra = await ctx.prisma!.regraComercialCliente.findUnique({
+        where: { contaAzulCustomerId: input.contaAzulCustomerId },
+      });
+      if (!regra)
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Regra comercial do cliente não encontrada.",
+        });
+
+      const refDate = input.dia ?? new Date();
+      const semInicio = inicioSemana(refDate);
+      const semFim = fimSemana(refDate);
+
+      const pedidos = await ctx.prisma!.pedidoOperacional.findMany({
+        where: {
+          contaAzulCustomerId: input.contaAzulCustomerId,
+          dataEntrega: { gte: semInicio, lte: semFim },
+          status: { not: "CANCELADO" },
+        },
+        include: { itens: true },
+        orderBy: { criadoEm: "asc" },
+      });
+
+      if (pedidos.length === 0)
+        throw new TRPCError({
+          code: "NOT_FOUND",
+          message: "Nenhum pedido não-cancelado encontrado na semana para este cliente.",
+        });
+
+      // Group by DOW, take first pedido per DOW
+      const porDow = new Map<number, typeof pedidos[0]>();
+      for (const p of pedidos) {
+        const dow = diaSemana(p.dataEntrega);
+        if (!porDow.has(dow)) porDow.set(dow, p);
+      }
+
+      await ctx.prisma!.$transaction(async tx => {
+        await tx.regraComercialPedidoDia.deleteMany({ where: { regraId: regra.id } });
+
+        for (const entry of Array.from(porDow.entries())) {
+          const [dow, pedido] = entry;
+          if (pedido.itens.length === 0) continue;
+          const diaRecord = await tx.regraComercialPedidoDia.create({
+            data: { regraId: regra.id, diaSemana: dow },
+          });
+          await tx.regraComercialPedidoItem.createMany({
+            data: pedido.itens.map((item: typeof pedido.itens[number]) => ({
+              diaId: diaRecord.id,
+              produtoId: item.produtoId,
+              quantidade: item.quantidade,
+              observacoes: item.observacoes,
+            })),
+          });
+        }
+      });
+
+      return { ok: true, diasImportados: Array.from(porDow.keys()).sort((a, b) => a - b) };
     }),
 
   agenda: comercialProcedure
@@ -2216,6 +2402,12 @@ export const pedidosRouter = router({
       }
     }),
 
+  /**
+   * Copia pedidos para a semana destino a partir do **padrão de pedido** (regra comercial).
+   * Regras COM padrão: cria pedido por DOW do template (a "verdade"), com preços recalculados.
+   * Regras SEM padrão: **pula com aviso** — NÃO copia da emissão anterior para evitar propagação de edição mid-week.
+   * Use "Importar padrão da emissão" para popular o template a partir da semana atual.
+   */
   copiarSemanaAnterior: comercialProcedure
     .input(z.object({ dia: z.coerce.date() }))
     .mutation(async ({ ctx, input }) => {
@@ -2228,175 +2420,129 @@ export const pedidosRouter = router({
 
       const semanaDestinoInicio = inicioSemana(input.dia);
       const semanaDestinoFim = fimSemana(input.dia);
-      const semanaOrigemInicio = inicioSemana(
-        adicionarDias(semanaDestinoInicio, -7)
-      );
-      const semanaOrigemFim = fimSemana(semanaOrigemInicio);
-
-      if (semanaOrigemFim.getTime() < CORTE_INICIO_PEDIDOS.getTime()) {
-        return {
-          criados: 0,
-          ignorados: 0,
-          origem: semanaOrigemInicio,
-          destino: semanaDestinoInicio,
-          mensagem:
-            "A semana anterior está antes do início operacional (01/06/2026).",
-        };
-      }
 
       // Gate de fechamento desativado — cópia liberada mesmo com semana anterior aberta.
       await assertSemanaAnteriorFechada(ctx.prisma!, semanaDestinoInicio);
 
-      const [pedidosOrigem, clientesDestino, regrasOrigem] = await Promise.all([
-        ctx.prisma!.pedidoOperacional.findMany({
-          where: {
-            dataEntrega: { gte: semanaOrigemInicio, lte: semanaOrigemFim },
-            status: { not: "CANCELADO" },
+      // Load all commercial rules WITH their templates and prices
+      const regras = await ctx.prisma!.regraComercialCliente.findMany({
+        include: {
+          precosEspeciais: true,
+          cliente: { select: { id: true, externalId: true, nome: true } },
+          padraoDias: {
+            include: {
+              itens: {
+                include: { produto: { select: { id: true, nome: true, precoBase: true, categoria: true, ativo: true, importadoOperacao: true, contaAzulProdutoId: true } } },
+              },
+            },
           },
-          include: { itens: true },
-          orderBy: [
-            { dataEntrega: "asc" },
-            { prioridadeEntrega: "asc" },
-            { criadoEm: "asc" },
-          ],
-        }),
-        ctx.prisma!.pedidoOperacional.findMany({
-          where: {
-            dataEntrega: { gte: semanaDestinoInicio, lte: semanaDestinoFim },
-          },
-          select: { contaAzulCustomerId: true, dataEntrega: true },
-        }),
-        ctx.prisma!.regraComercialCliente.findMany({
-          select: {
-            contaAzulCustomerId: true,
-            tipoVendaPadrao: true,
-            diasEntrega: true,
-          },
-        }),
-      ]);
-      const tipoVendaPadraoPorCliente = new Map(
-        regrasOrigem.map(regra => [regra.contaAzulCustomerId, regra.tipoVendaPadrao])
-      );
-      const diasEntregaPorCliente = new Map(
-        regrasOrigem.map(regra => [
-          regra.contaAzulCustomerId,
-          normalizarDiasEntregaRegra(regra.diasEntrega),
-        ]),
-      );
+        },
+      });
 
-      if (pedidosOrigem.length === 0) {
-        return {
-          criados: 0,
-          ignorados: 0,
-          origem: semanaOrigemInicio,
-          destino: semanaDestinoInicio,
-          mensagem:
-            "Nenhum pedido de plano ou recorrente encontrado na semana anterior.",
-        };
-      }
+      // Existing pedidos in the destination week
+      const clientesDestino = await ctx.prisma!.pedidoOperacional.findMany({
+        where: {
+          dataEntrega: { gte: semanaDestinoInicio, lte: semanaDestinoFim },
+        },
+        select: { contaAzulCustomerId: true, dataEntrega: true },
+      });
 
       const destinoKey = (contaAzulCustomerId: string, data: Date) =>
         `${contaAzulCustomerId}:${inicioDia(data).toISOString().slice(0, 10)}`;
-      const destinosJaExistentes = clientesDestino.map(p =>
-        destinoKey(p.contaAzulCustomerId, p.dataEntrega)
+      const clientesJaNoDestino = new Set(
+        clientesDestino.map(p => destinoKey(p.contaAzulCustomerId, p.dataEntrega))
       );
 
-      // Um pedido por transação: evita undo log gigante. Limpeza pesada fica no endpoint /liberar.
-      const clientesJaNoDestino = new Set(destinosJaExistentes);
-      /** Índice do pedido elegível por cliente — mapeia 1º/2º pedido → 1º/2º dia da regra. */
-      const indicePedidoPorCliente = new Map<string, number>();
       let criados = 0;
       let ignorados = 0;
+      let semPadrao = 0;
       let falhasEspaco = 0;
 
-      for (const pedidoOrigem of pedidosOrigem) {
-        const tipoVendaDestino =
-          tipoVendaPadraoPorCliente.get(pedidoOrigem.contaAzulCustomerId) ??
-          pedidoOrigem.tipoVenda;
-        if (tipoVendaDestino === "AVULSO") {
-          ignorados++;
-          continue;
-        }
-        if (pedidoOrigem.itens.length === 0) {
-          ignorados++;
-          continue;
-        }
+      for (const regra of regras) {
+        // Skip AVULSO clients
+        if (regra.tipoVendaPadrao === "AVULSO") { ignorados++; continue; }
+        // Client must exist
+        if (!regra.cliente) { ignorados++; continue; }
 
-        // Dia destino: regra comercial (diasEntrega). Exceção da semana anterior não conta.
-        // Sem regra de dias → fallback +7 (mesmo dia da semana do pedido origem).
-        const diasRegra =
-          diasEntregaPorCliente.get(pedidoOrigem.contaAzulCustomerId) ?? [];
-        let dataDestino: Date;
-        if (diasRegra.length > 0) {
-          const idx =
-            indicePedidoPorCliente.get(pedidoOrigem.contaAzulCustomerId) ?? 0;
-          indicePedidoPorCliente.set(
-            pedidoOrigem.contaAzulCustomerId,
-            idx + 1,
-          );
-          const dow = diasRegra[Math.min(idx, diasRegra.length - 1)]!;
-          dataDestino = dataNaSemanaPorDow(semanaDestinoInicio, dow);
-        } else {
-          dataDestino = inicioDia(adicionarDias(pedidoOrigem.dataEntrega, 7));
-        }
+        const precoEspecial = new Map(
+          regra.precosEspeciais.map(p => [p.produtoId, p.preco])
+        );
+        const diasComPadrao = regra.padraoDias.filter(d => d.itens.length > 0);
 
-        const keyDestino = destinoKey(pedidoOrigem.contaAzulCustomerId, dataDestino);
-        if (clientesJaNoDestino.has(keyDestino)) {
-          ignorados++;
+        if (diasComPadrao.length === 0) {
+          // Fallback: skip with warning — no template defined yet
+          semPadrao++;
           continue;
         }
 
-        try {
-          await ctx.prisma!.$transaction(async tx => {
-            const novoPedido = await tx.pedidoOperacional.create({
-              data: {
-                clienteId: pedidoOrigem.clienteId,
-                contaAzulCustomerId: pedidoOrigem.contaAzulCustomerId,
-                dataEntrega: dataDestino,
-                diaSemana: diaSemana(dataDestino),
-                tipoVenda: tipoVendaDestino,
-                status: "PENDENTE",
-                statusConciliacao: "PLANEJADO",
-                observacoes: pedidoOrigem.observacoes,
-                freteCortesia: pedidoOrigem.freteCortesia,
-                prioridadeEntrega: pedidoOrigem.prioridadeEntrega,
-                criadoPorId: usuario.id,
-                editadoPorId: usuario.id,
-              },
-            });
-
-            await tx.pedidoOperacionalItem.createMany({
-              data: pedidoOrigem.itens.map(item => ({
-                pedidoId: novoPedido.id,
-                produtoId: item.produtoId,
-                produtoNome: item.produtoNome,
-                categoria: item.categoria,
-                quantidade: item.quantidade,
-                precoUnit: item.precoUnit,
-                precoEspecial: item.precoEspecial,
-                observacoes: item.observacoes,
-              })),
-            });
-          });
-          clientesJaNoDestino.add(keyDestino);
-          criados++;
-        } catch (err) {
-          if (
-            err instanceof Error &&
-            (err.message.includes("1114") ||
-              /table ['`].+['`] is full/i.test(err.message) ||
-              err.message.includes("sem espaço em disco") ||
-              err.message.includes("3019") ||
-              /undo log/i.test(err.message))
-          ) {
-            falhasEspaco++;
-            // Limpeza rápida (sem shrink) — shrink bloqueava a request por minutos.
-            await liberarEspacoComercial(ctx.prisma!, { emergencia: true, shrink: false }).catch(
-              () => null,
-            );
+        for (const diaPadrao of diasComPadrao) {
+          const dataDestino = dataNaSemanaPorDow(semanaDestinoInicio, diaPadrao.diaSemana);
+          const keyDestino = destinoKey(regra.contaAzulCustomerId, dataDestino);
+          if (clientesJaNoDestino.has(keyDestino)) {
+            ignorados++;
             continue;
           }
-          throw err;
+
+          // Filter only active, importado products
+          const itensValidos = diaPadrao.itens.filter(
+            it => it.produto.ativo && it.produto.importadoOperacao && it.produto.contaAzulProdutoId
+          );
+          if (itensValidos.length === 0) { ignorados++; continue; }
+
+          const tipoVenda = regra.tipoVendaPadrao ?? "RECORRENTE_SEMANAL";
+
+          try {
+            await ctx.prisma!.$transaction(async tx => {
+              const novoPedido = await tx.pedidoOperacional.create({
+                data: {
+                  clienteId: regra.cliente!.id,
+                  contaAzulCustomerId: regra.contaAzulCustomerId,
+                  dataEntrega: dataDestino,
+                  diaSemana: diaSemana(dataDestino),
+                  tipoVenda,
+                  status: "PENDENTE",
+                  statusConciliacao: "PLANEJADO",
+                  criadoPorId: usuario.id,
+                  editadoPorId: usuario.id,
+                },
+              });
+
+              await tx.pedidoOperacionalItem.createMany({
+                data: itensValidos.map(item => {
+                  const especial = precoEspecial.get(item.produtoId);
+                  const preco = especial ?? item.produto.precoBase;
+                  return {
+                    pedidoId: novoPedido.id,
+                    produtoId: item.produtoId,
+                    produtoNome: item.produto.nome,
+                    categoria: item.produto.categoria,
+                    quantidade: item.quantidade,
+                    precoUnit: preco ?? null,
+                    precoEspecial: Boolean(especial),
+                    observacoes: item.observacoes,
+                  };
+                }),
+              });
+            });
+            clientesJaNoDestino.add(keyDestino);
+            criados++;
+          } catch (err) {
+            if (
+              err instanceof Error &&
+              (err.message.includes("1114") ||
+                /table ['`].+['`] is full/i.test(err.message) ||
+                err.message.includes("sem espaço em disco") ||
+                err.message.includes("3019") ||
+                /undo log/i.test(err.message))
+            ) {
+              falhasEspaco++;
+              await liberarEspacoComercial(ctx.prisma!, { emergencia: true, shrink: false }).catch(
+                () => null,
+              );
+              continue;
+            }
+            throw err;
+          }
         }
       }
 
@@ -2408,16 +2554,21 @@ export const pedidosRouter = router({
         });
       }
 
+      const partes: string[] = [];
+      if (semPadrao > 0)
+        partes.push(`${semPadrao} cliente(s) sem padrão definido (pulados — defina o padrão na aba Regras Comerciais)`);
+      if (falhasEspaco > 0)
+        partes.push(`${falhasEspaco} falharam por falta de espaço (rode /api/diagnostico/espaco/liberar e copie de novo)`);
+
       return {
         criados,
         ignorados,
+        semPadrao,
         falhasEspaco,
-        origem: semanaOrigemInicio,
         destino: semanaDestinoInicio,
-        mensagem:
-          falhasEspaco > 0
-            ? `Copiados ${criados}; ${falhasEspaco} falharam por falta de espaço (rode /api/diagnostico/espaco/liberar e copie de novo).`
-            : undefined,
+        mensagem: partes.length > 0
+          ? `Copiados ${criados}. ${partes.join(". ")}.`
+          : undefined,
       };
     }),
 

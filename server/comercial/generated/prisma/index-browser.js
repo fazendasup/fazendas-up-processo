@@ -387,6 +387,22 @@ exports.Prisma.RegraComercialClienteScalarFieldEnum = {
   atualizadoEm: 'atualizadoEm'
 };
 
+exports.Prisma.RegraComercialPedidoDiaScalarFieldEnum = {
+  id: 'id',
+  regraId: 'regraId',
+  diaSemana: 'diaSemana',
+  criadoEm: 'criadoEm',
+  atualizadoEm: 'atualizadoEm'
+};
+
+exports.Prisma.RegraComercialPedidoItemScalarFieldEnum = {
+  id: 'id',
+  diaId: 'diaId',
+  produtoId: 'produtoId',
+  quantidade: 'quantidade',
+  observacoes: 'observacoes'
+};
+
 exports.Prisma.ClienteLegadoContaAzulLinkScalarFieldEnum = {
   id: 'id',
   legacyClientId: 'legacyClientId',
@@ -904,6 +920,18 @@ exports.Prisma.RegraComercialClienteOrderByRelevanceFieldEnum = {
   horarioMaximoEntrega: 'horarioMaximoEntrega'
 };
 
+exports.Prisma.RegraComercialPedidoDiaOrderByRelevanceFieldEnum = {
+  id: 'id',
+  regraId: 'regraId'
+};
+
+exports.Prisma.RegraComercialPedidoItemOrderByRelevanceFieldEnum = {
+  id: 'id',
+  diaId: 'diaId',
+  produtoId: 'produtoId',
+  observacoes: 'observacoes'
+};
+
 exports.Prisma.ClienteLegadoContaAzulLinkOrderByRelevanceFieldEnum = {
   id: 'id',
   legacyClientId: 'legacyClientId',
@@ -1277,6 +1305,8 @@ exports.Prisma.ModelName = {
   PortalCadastro: 'PortalCadastro',
   PortalFoto: 'PortalFoto',
   RegraComercialCliente: 'RegraComercialCliente',
+  RegraComercialPedidoDia: 'RegraComercialPedidoDia',
+  RegraComercialPedidoItem: 'RegraComercialPedidoItem',
   ClienteLegadoContaAzulLink: 'ClienteLegadoContaAzulLink',
   PrecoEspecialCliente: 'PrecoEspecialCliente',
   PedidoOperacional: 'PedidoOperacional',

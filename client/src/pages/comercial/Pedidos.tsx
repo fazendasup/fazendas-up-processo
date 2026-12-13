@@ -665,20 +665,16 @@ export function Pedidos({
   const copiarSemanaAnterior =
     trpc.comercial.pedidos.copiarSemanaAnterior.useMutation({
       onSuccess: async result => {
+        const descParts: string[] = [];
+        if (result.ignorados) descParts.push(`${result.ignorados} ignorado(s) (já existem)`);
+        if (result.semPadrao) descParts.push(`${result.semPadrao} sem padrão definido (defina na aba Regras)`);
+        const description = descParts.length ? descParts.join(". ") : undefined;
         if (result.criados === 0) {
-          toast.message(result.mensagem ?? "Nenhum pedido novo foi copiado.", {
-            description: result.ignorados
-              ? `${result.ignorados} pedido(s) já existiam na semana atual.`
-              : undefined,
-          });
+          toast.message(result.mensagem ?? "Nenhum pedido novo foi copiado.", { description });
         } else {
           toast.success(
-            `${result.criados} pedido(s) copiado(s) da semana anterior.`,
-            {
-              description: result.ignorados
-                ? `${result.ignorados} pedido(s) ignorado(s) para evitar duplicidade.`
-                : undefined,
-            }
+            `${result.criados} pedido(s) criado(s) a partir do padrão da regra comercial.`,
+            { description: result.mensagem || description },
           );
         }
         await invalidarVisaoOperacionalDia();
@@ -3040,6 +3036,7 @@ export function Pedidos({
             produtos={produtos.data ?? []}
             onSalvar={(payload: any) => salvarRegra.mutate(payload)}
             disabled={!canEditarComercial || salvarRegra.isPending}
+            canEdit={canEditarComercial}
           />
         </TabsContent>
 
@@ -4641,6 +4638,7 @@ function RegrasClienteArea({
   produtos,
   onSalvar,
   disabled,
+  canEdit,
 }: any) {
   const regra = contexto?.regra;
   const [form, setForm] = useState<any>({});
@@ -4667,6 +4665,64 @@ function RegrasClienteArea({
     });
   }
 
+  // --- Padrão de pedido state ---
+  type PadraoItem = { produtoId: string; quantidade: string; observacoes: string };
+  type PadraoDia = { diaSemana: number; itens: PadraoItem[] };
+  const [padraoForm, setPadraoForm] = useState<PadraoDia[] | null>(null);
+  const [padraoTab, setPadraoTab] = useState<number | null>(null);
+
+  // Seed padraoForm from server data when regra changes
+  const padraoServer: PadraoDia[] = useMemo(() => {
+    return (regra?.padraoPedido ?? []).map((d: any) => ({
+      diaSemana: d.diaSemana,
+      itens: d.itens.map((i: any) => ({
+        produtoId: i.produtoId,
+        quantidade: String(i.quantidade),
+        observacoes: i.observacoes ?? "",
+      })),
+    }));
+  }, [regra?.padraoPedido]);
+
+  const padrao = padraoForm ?? padraoServer;
+
+  function getPadraoDia(dow: number): PadraoDia {
+    return padrao.find(d => d.diaSemana === dow) ?? { diaSemana: dow, itens: [] };
+  }
+  function setPadraoDia(dow: number, dia: PadraoDia) {
+    setPadraoForm(prev => {
+      const base = prev ?? padraoServer;
+      const idx = base.findIndex(d => d.diaSemana === dow);
+      if (idx >= 0) return base.map((d, i) => (i === idx ? dia : d));
+      return [...base, dia].sort((a, b) => a.diaSemana - b.diaSemana);
+    });
+  }
+
+  const utils = trpc.useUtils();
+  const salvarPadrao = trpc.comercial.pedidos.salvarPadraoPedido.useMutation({
+    onSuccess: () => {
+      toast.success("Padrão de pedido salvo.");
+      setPadraoForm(null);
+      void utils.comercial.pedidos.contextoCliente.invalidate();
+    },
+    onError: (err: any) => toast.error(err.message),
+  });
+  const importarPadrao = trpc.comercial.pedidos.importarPadraoDaEmissao.useMutation({
+    onSuccess: (result: any) => {
+      const dias = (result.diasImportados ?? [])
+        .map((d: number) => DIAS_ENTREGA_OPCOES[d]?.label ?? d)
+        .join(", ");
+      toast.success(`Padrão importado da emissão: ${dias}`);
+      setPadraoForm(null);
+      void utils.comercial.pedidos.contextoCliente.invalidate();
+    },
+    onError: (err: any) => toast.error(err.message),
+  });
+
+  const produtosAtivos = useMemo(
+    () => (produtos ?? []).filter((p: any) => p.ativo),
+    [produtos]
+  );
+
   return (
     <Card>
       <CardHeader>
@@ -4684,6 +4740,8 @@ function RegrasClienteArea({
             setClienteId(v);
             setForm({});
             setPrecosForm({});
+            setPadraoForm(null);
+            setPadraoTab(null);
           }}
         />
         {contexto?.semRegras && (
@@ -4950,6 +5008,192 @@ function RegrasClienteArea({
             >
               Salvar regras
             </Button>
+
+            {/* ───── Padrão de pedido por dia ───── */}
+            {regra && (
+              <div className="mt-6 rounded-lg border border-blue-200 bg-blue-50/40 p-4 dark:border-blue-900 dark:bg-blue-950/20">
+                <p className="mb-1 text-sm font-semibold text-blue-900 dark:text-blue-100">
+                  Padrão do pedido (verdade para próximas semanas)
+                </p>
+                <p className="mb-3 text-[11px] text-blue-700 dark:text-blue-300">
+                  Alterações na emissão de pedidos não mudam este padrão. Use "Trazer planos/recorrentes" para gerar pedidos a partir daqui.
+                </p>
+
+                {/* Day tabs */}
+                <div className="mb-3 flex flex-wrap gap-1.5">
+                  {DIAS_ENTREGA_OPCOES.map(({ value, label }) => {
+                    const diaData = getPadraoDia(value);
+                    const temItens = diaData.itens.length > 0;
+                    const selecionado = padraoTab === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setPadraoTab(selecionado ? null : value)}
+                        className={`relative min-w-[2.75rem] rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                          selecionado
+                            ? "border-blue-600 bg-blue-600 text-white"
+                            : temItens
+                              ? "border-blue-400 bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200"
+                              : "border-border bg-background text-muted-foreground hover:bg-muted"
+                        }`}
+                      >
+                        {label}
+                        {temItens && (
+                          <span className="ml-1 inline-flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-blue-700 px-1 text-[9px] text-white">
+                            {diaData.itens.length}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {padraoTab != null && (
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-xs font-semibold">
+                        {DIAS_ENTREGA_OPCOES[padraoTab]?.label ?? padraoTab} — Produtos do padrão
+                      </p>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 text-[10px]"
+                        onClick={() => {
+                          const dia = getPadraoDia(padraoTab);
+                          setPadraoDia(padraoTab, {
+                            ...dia,
+                            itens: [
+                              ...dia.itens,
+                              { produtoId: "", quantidade: "1", observacoes: "" },
+                            ],
+                          });
+                        }}
+                      >
+                        <Plus className="mr-1 h-3 w-3" /> Produto
+                      </Button>
+                    </div>
+                    {getPadraoDia(padraoTab).itens.length === 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        Nenhum produto no padrão deste dia. Adicione acima.
+                      </p>
+                    )}
+                    {getPadraoDia(padraoTab).itens.map((item, idx) => {
+                      const dia = getPadraoDia(padraoTab);
+                      return (
+                        <div
+                          key={idx}
+                          className="flex flex-wrap items-end gap-2 rounded border bg-background p-2"
+                        >
+                          <div className="min-w-[180px] flex-1">
+                            <Label className="text-[10px]">Produto</Label>
+                            <select
+                              className="h-8 w-full rounded-md border bg-background px-2 text-xs"
+                              value={item.produtoId}
+                              onChange={e => {
+                                const updated = [...dia.itens];
+                                updated[idx] = { ...updated[idx], produtoId: e.target.value };
+                                setPadraoDia(padraoTab, { ...dia, itens: updated });
+                              }}
+                            >
+                              <option value="">Selecione...</option>
+                              {produtosAtivos.map((p: any) => (
+                                <option key={p.id} value={p.id}>
+                                  {rotuloProdutoCadastro(p, produtos)}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="w-24">
+                            <Label className="text-[10px]">Qtd</Label>
+                            <Input
+                              type="number"
+                              step="0.001"
+                              min="0"
+                              className="h-8 text-xs"
+                              value={item.quantidade}
+                              onChange={e => {
+                                const updated = [...dia.itens];
+                                updated[idx] = { ...updated[idx], quantidade: e.target.value };
+                                setPadraoDia(padraoTab, { ...dia, itens: updated });
+                              }}
+                            />
+                          </div>
+                          <div className="min-w-[120px] flex-1">
+                            <Label className="text-[10px]">Obs</Label>
+                            <Input
+                              className="h-8 text-xs"
+                              value={item.observacoes}
+                              onChange={e => {
+                                const updated = [...dia.itens];
+                                updated[idx] = { ...updated[idx], observacoes: e.target.value };
+                                setPadraoDia(padraoTab, { ...dia, itens: updated });
+                              }}
+                              placeholder="Opcional"
+                            />
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 px-2 text-destructive"
+                            onClick={() => {
+                              const updated = dia.itens.filter((_, i) => i !== idx);
+                              setPadraoDia(padraoTab, { ...dia, itens: updated });
+                            }}
+                          >
+                            ✕
+                          </Button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    disabled={!canEdit || salvarPadrao.isPending}
+                    onClick={() => {
+                      salvarPadrao.mutate({
+                        contaAzulCustomerId: clienteId,
+                        padraoPedido: padrao
+                          .filter(d => d.itens.some(i => i.produtoId && Number(i.quantidade) > 0))
+                          .map(d => ({
+                            diaSemana: d.diaSemana,
+                            itens: d.itens
+                              .filter(i => i.produtoId && Number(i.quantidade) > 0)
+                              .map(i => ({
+                                produtoId: i.produtoId,
+                                quantidade: Number(i.quantidade),
+                                observacoes: i.observacoes || null,
+                              })),
+                          })),
+                      });
+                    }}
+                  >
+                    {salvarPadrao.isPending ? "Salvando padrão…" : "Salvar padrão do pedido"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={!canEdit || importarPadrao.isPending}
+                    onClick={() => {
+                      if (
+                        !window.confirm(
+                          "Importar da emissão desta semana? Isso substitui o padrão atual deste cliente."
+                        )
+                      )
+                        return;
+                      importarPadrao.mutate({ contaAzulCustomerId: clienteId });
+                    }}
+                  >
+                    {importarPadrao.isPending
+                      ? "Importando…"
+                      : "Importar da emissão desta semana"}
+                  </Button>
+                </div>
+              </div>
+            )}
           </>
         )}
       </CardContent>
