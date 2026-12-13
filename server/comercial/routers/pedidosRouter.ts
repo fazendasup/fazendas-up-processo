@@ -3181,15 +3181,23 @@ export const pedidosRouter = router({
       let unidades = 0;
       let valorEstimado = 0;
 
+      let pedidosAtivos = 0;
       for (const pedido of pedidos) {
         statusResumo[pedido.status] = (statusResumo[pedido.status] ?? 0) + 1;
+        // Cancelados entram só no gráfico de status — não inflacionam
+        // unidades/produtos (ex.: “vieram 117” vs histórico somando cancelados).
+        if (pedido.status === "CANCELADO") continue;
+        pedidosAtivos += 1;
         clientes.add(pedido.contaAzulCustomerId);
         for (const item of pedido.itens) {
           const quantidade = Number(item.quantidade);
+          if (!Number.isFinite(quantidade) || quantidade === 0) continue;
           unidades += quantidade;
           const valorItem = quantidade * (money(item.precoUnit) ?? 0);
           valorEstimado += valorItem;
           const catalogado = comNomeCatalogoProduto(item);
+          // Agrupa pelo SKU (produtoId). Nome exibido = catálogo atual,
+          // mas não mistura SKUs diferentes só porque o nome se parece.
           const key = item.produtoId || catalogado.produtoNome;
           const atual = produtos.get(key) ?? {
             nome: catalogado.produtoNome,
@@ -3202,6 +3210,8 @@ export const pedidosRouter = router({
           if (!atual.categoria && catalogado.categoria) {
             atual.categoria = catalogado.categoria;
           }
+          // Mantém o nome de catálogo mais recente se já havia snapshot antigo.
+          if (catalogado.produtoNome) atual.nome = catalogado.produtoNome;
           produtos.set(key, atual);
         }
       }
@@ -3242,7 +3252,9 @@ export const pedidosRouter = router({
 
       return {
         resumo: {
-          pedidos: pedidos.length,
+          /** Pedidos ativos (sem cancelados). Total por status fica em `status`. */
+          pedidos: pedidosAtivos,
+          pedidosTotal: pedidos.length,
           clientes: clientes.size,
           unidades,
           produtos: produtos.size,
