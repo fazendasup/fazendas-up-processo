@@ -353,6 +353,51 @@ export function PedidosHistorico() {
         </div>
       ) : null}
 
+      <div className="grid gap-4 xl:grid-cols-[0.85fr_1.15fr]">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Status no período</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {STATUS.map((s) => {
+              const total = Number(resumo?.status?.[s] ?? 0);
+              const pct = Math.round((total / statusTotal) * 100);
+              return (
+                <div key={s} className="space-y-1">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className={`rounded-full border px-2 py-1 text-xs font-semibold ${statusClass(s)}`}>{labelStatus(s)}</span>
+                    <strong>{total}</strong>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-muted">
+                    <div className={`h-full rounded-full ${statusBarClass(s)}`} style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Produtos no período</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-2 md:grid-cols-2">
+            {(relatorio.data?.produtos ?? []).slice(0, 12).map((p: any) => (
+              <div key={p.nome} className="rounded-lg border bg-muted/20 p-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <NomeProdutoComPeso nome={p.nome} className="text-sm" />
+                    <p className="text-xs text-muted-foreground">{p.categoria || "Sem categoria"} · {p.pedidos} linha(s)</p>
+                  </div>
+                  <span className="rounded-full bg-background px-2 py-1 text-xs font-bold">{fmtQtd(p.quantidade)}</span>
+                </div>
+              </div>
+            ))}
+            {!relatorio.data?.produtos.length ? <p className="text-sm text-muted-foreground">Sem produtos no período.</p> : null}
+          </CardContent>
+        </Card>
+      </div>
+
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <HistoricoKpi icon={<CalendarDays className="h-4 w-4 text-cyan-700" />} label="Pedidos" value={resumo?.pedidos ?? 0} />
         <HistoricoKpi icon={<PackageCheck className="h-4 w-4 text-emerald-700" />} label="Unidades" value={fmtQtd(resumo?.unidades ?? 0)} />
@@ -496,51 +541,6 @@ export function PedidosHistorico() {
         </CardContent>
       </Card>
       ) : null}
-
-      <div className="grid gap-4 xl:grid-cols-[0.85fr_1.15fr]">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Status no período</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {STATUS.map((s) => {
-              const total = Number(resumo?.status?.[s] ?? 0);
-              const pct = Math.round((total / statusTotal) * 100);
-              return (
-                <div key={s} className="space-y-1">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className={`rounded-full border px-2 py-1 text-xs font-semibold ${statusClass(s)}`}>{labelStatus(s)}</span>
-                    <strong>{total}</strong>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-muted">
-                    <div className={`h-full rounded-full ${statusBarClass(s)}`} style={{ width: `${pct}%` }} />
-                  </div>
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Produtos no período</CardTitle>
-          </CardHeader>
-          <CardContent className="grid gap-2 md:grid-cols-2">
-            {(relatorio.data?.produtos ?? []).slice(0, 12).map((p: any) => (
-              <div key={p.nome} className="rounded-lg border bg-muted/20 p-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <NomeProdutoComPeso nome={p.nome} className="text-sm" />
-                    <p className="text-xs text-muted-foreground">{p.categoria || "Sem categoria"} · {p.pedidos} linha(s)</p>
-                  </div>
-                  <span className="rounded-full bg-background px-2 py-1 text-xs font-bold">{fmtQtd(p.quantidade)}</span>
-                </div>
-              </div>
-            ))}
-            {!relatorio.data?.produtos.length ? <p className="text-sm text-muted-foreground">Sem produtos no período.</p> : null}
-          </CardContent>
-        </Card>
-      </div>
 
       <Card>
         <CardHeader>
