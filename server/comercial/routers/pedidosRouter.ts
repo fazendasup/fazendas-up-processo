@@ -3067,56 +3067,73 @@ export const pedidosRouter = router({
           contaAzul: { vendas: [], conciliacao: [] },
         };
       }
-      const pedidos = await ctx.prisma!.pedidoOperacional.findMany({
-        where: {
-          dataEntrega: { gte: intervalo.inicio, lte: intervalo.fim },
-          ...(input.contaAzulCustomerId
-            ? { contaAzulCustomerId: input.contaAzulCustomerId }
-            : {}),
-          ...(input.status ? { status: input.status } : {}),
-          ...filtroCanal,
-          ...(busca
-            ? {
-                OR: [
-                  { observacoes: { contains: busca } },
-                  { cliente: { nome: { contains: busca } } },
-                  { itens: { some: { produtoNome: { contains: busca } } } },
-                  { itens: { some: { categoria: { contains: busca } } } },
-                ],
-              }
-            : {}),
-        },
-        include: {
-          cliente: true,
-          itens: { include: { produto: true } },
-          avarias: {
-            include: {
-              produto: true,
-              criadoPor: { select: { nome: true, email: true } },
+      const whereBaseHistorico = {
+        dataEntrega: { gte: intervalo.inicio, lte: intervalo.fim },
+        ...(input.contaAzulCustomerId
+          ? { contaAzulCustomerId: input.contaAzulCustomerId }
+          : {}),
+        ...filtroCanal,
+        ...(busca
+          ? {
+              OR: [
+                { observacoes: { contains: busca } },
+                { cliente: { nome: { contains: busca } } },
+                { itens: { some: { produtoNome: { contains: busca } } } },
+                { itens: { some: { categoria: { contains: busca } } } },
+              ],
+            }
+          : {}),
+      } as const;
+
+      // Cancelados não entram em totais/lista, salvo se o filtro de status for
+      // explicitamente CANCELADO (para auditoria).
+      const wherePedidos =
+        input.status === "CANCELADO"
+          ? { ...whereBaseHistorico, status: "CANCELADO" as const }
+          : input.status
+            ? { ...whereBaseHistorico, status: input.status }
+            : { ...whereBaseHistorico, status: { not: "CANCELADO" as const } };
+
+      const [pedidos, canceladosNoPeriodo] = await Promise.all([
+        ctx.prisma!.pedidoOperacional.findMany({
+          where: wherePedidos,
+          include: {
+            cliente: true,
+            itens: { include: { produto: true } },
+            avarias: {
+              include: {
+                produto: true,
+                criadoPor: { select: { nome: true, email: true } },
+              },
+            },
+            criadoPor: { select: { nome: true, email: true } },
+            editadoPor: { select: { nome: true, email: true } },
+            auditoria: { orderBy: { criadoEm: "desc" }, take: 5 },
+            pedidoContaAzul: {
+              select: {
+                id: true,
+                externalId: true,
+                numeroVenda: true,
+                dataPedido: true,
+                statusPedido: true,
+                valorLiquido: true,
+                valorTotal: true,
+              },
             },
           },
-          criadoPor: { select: { nome: true, email: true } },
-          editadoPor: { select: { nome: true, email: true } },
-          auditoria: { orderBy: { criadoEm: "desc" }, take: 5 },
-          pedidoContaAzul: {
-            select: {
-              id: true,
-              externalId: true,
-              numeroVenda: true,
-              dataPedido: true,
-              statusPedido: true,
-              valorLiquido: true,
-              valorTotal: true,
-            },
-          },
-        },
-        orderBy: [
-          { dataEntrega: "desc" },
-          { cliente: { nome: "asc" } },
-          { criadoEm: "desc" },
-        ],
-        take: 5000,
-      });
+          orderBy: [
+            { dataEntrega: "desc" },
+            { cliente: { nome: "asc" } },
+            { criadoEm: "desc" },
+          ],
+          take: 5000,
+        }),
+        !input.status
+          ? ctx.prisma!.pedidoOperacional.count({
+              where: { ...whereBaseHistorico, status: "CANCELADO" },
+            })
+          : Promise.resolve(0),
+      ]);
       const tiposCanal = input.canalCliente
         ? tiposClienteDoCanal(input.canalCliente)
         : null;
@@ -3181,13 +3198,9 @@ export const pedidosRouter = router({
       let unidades = 0;
       let valorEstimado = 0;
 
-      let pedidosAtivos = 0;
       for (const pedido of pedidos) {
         statusResumo[pedido.status] = (statusResumo[pedido.status] ?? 0) + 1;
-        // Cancelados entram só no gráfico de status — não inflacionam
-        // unidades/produtos (ex.: “vieram 117” vs histórico somando cancelados).
         if (pedido.status === "CANCELADO") continue;
-        pedidosAtivos += 1;
         clientes.add(pedido.contaAzulCustomerId);
         for (const item of pedido.itens) {
           const quantidade = Number(item.quantidade);
@@ -3196,8 +3209,6 @@ export const pedidosRouter = router({
           const valorItem = quantidade * (money(item.precoUnit) ?? 0);
           valorEstimado += valorItem;
           const catalogado = comNomeCatalogoProduto(item);
-          // Agrupa pelo SKU (produtoId). Nome exibido = catálogo atual,
-          // mas não mistura SKUs diferentes só porque o nome se parece.
           const key = item.produtoId || catalogado.produtoNome;
           const atual = produtos.get(key) ?? {
             nome: catalogado.produtoNome,
@@ -3210,11 +3221,14 @@ export const pedidosRouter = router({
           if (!atual.categoria && catalogado.categoria) {
             atual.categoria = catalogado.categoria;
           }
-          // Mantém o nome de catálogo mais recente se já havia snapshot antigo.
           if (catalogado.produtoNome) atual.nome = catalogado.produtoNome;
           produtos.set(key, atual);
         }
       }
+      if (!input.status) {
+        statusResumo.CANCELADO = canceladosNoPeriodo;
+      }
+      const pedidosAtivos = pedidos.filter(p => p.status !== "CANCELADO").length;
 
       const conciliacao = await calcularConciliacaoSemanal(
         ctx.prisma!,

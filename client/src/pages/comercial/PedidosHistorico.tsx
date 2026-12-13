@@ -388,8 +388,8 @@ export function PedidosHistorico() {
               ) : null}
             </CardTitle>
             <p className="text-xs text-muted-foreground">
-              Soma das quantidades pedidas no filtro (sem cancelados). Confira início/fim e o status —
-              o padrão do período é do dia 1º ao hoje.
+              Soma das quantidades pedidas no filtro. Pedidos cancelados não entram nos totais nem
+              na lista (só no gráfico de status, como referência).
             </p>
           </CardHeader>
           <CardContent className="grid max-h-[28rem] gap-2 overflow-y-auto md:grid-cols-2">
