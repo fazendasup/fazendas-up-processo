@@ -46,6 +46,13 @@ import {
 import { configFromProcessoModelo, derivarProcessoModelo, type ProcessoModeloRecord } from "@shared/custosLinhaProcessoIndustrial";
 import { formatDecimalForInput, parseOptDecimal } from "@/lib/decimalInput";
 import {
+  CATEGORIA_OPERACAO_OUTROS,
+  CATEGORIAS_OPERACAO,
+  categoriaOperacaoDoProduto,
+  ordemCategoriaOperacao,
+  type CategoriaOperacaoOuOutros,
+} from "@shared/produtoCategoriaOperacao";
+import {
   LABEL_REGIME_MO_ETAPA,
   REGIMES_MO_ETAPA,
   type RegimeMoEtapa,
@@ -2302,6 +2309,8 @@ export function CustosProdutosTab({ modo }: { modo: "lista" | "simulador" }) {
   const [compraDraft, setCompraDraft] = useState<Record<number, string>>({});
   const [orcamentosDraft, setOrcamentosDraft] = useState<Record<number, string[]>>({});
   const [margemTabelaCliente, setMargemTabelaCliente] = useState<string>("20");
+  const [filtroAtivo, setFiltroAtivo] = useState<"todos" | "ativos" | "inativos">("todos");
+  const [filtroClasse, setFiltroClasse] = useState<"todas" | CategoriaOperacaoOuOutros>("todas");
 
   const sincronizarPrecoVenda = trpc.custosProducao.produtos.sincronizarPrecoVendaReferencia.useMutation({
     onSuccess: async (r) => {
@@ -2471,6 +2480,66 @@ export function CustosProdutosTab({ modo }: { modo: "lista" | "simulador" }) {
     }
     return { ativas, total: resumoProdutos.length };
   }, [resumoProdutos]);
+  const classePorFichaId = useMemo(() => {
+    const catalogo = new Map<string, string | null>(
+      (produtosComercialQuery.data ?? []).map((p: { id: string; categoria?: string | null }) => [
+        p.id,
+        p.categoria ?? null,
+      ]),
+    );
+    const out = new Map<number, CategoriaOperacaoOuOutros>();
+    for (const row of resumoProdutos) {
+      const catComercial = row.ficha.produtoComercialId
+        ? catalogo.get(row.ficha.produtoComercialId)
+        : null;
+      out.set(row.ficha.id, categoriaOperacaoDoProduto(row.ficha.nome, catComercial));
+    }
+    return out;
+  }, [resumoProdutos, produtosComercialQuery.data]);
+
+  const contagemPorClasse = useMemo(() => {
+    const m = new Map<CategoriaOperacaoOuOutros, number>();
+    for (const row of resumoProdutos) {
+      if (filtroAtivo === "ativos" && !fichaAtiva(row)) continue;
+      if (filtroAtivo === "inativos" && fichaAtiva(row)) continue;
+      const c = classePorFichaId.get(row.ficha.id) ?? CATEGORIA_OPERACAO_OUTROS;
+      m.set(c, (m.get(c) ?? 0) + 1);
+    }
+    return m;
+  }, [resumoProdutos, classePorFichaId, filtroAtivo]);
+
+  const linhasLista = useMemo(() => {
+    const filtradas = resumoProdutos.filter((row) => {
+      const ativa = fichaAtiva(row);
+      if (filtroAtivo === "ativos" && !ativa) return false;
+      if (filtroAtivo === "inativos" && ativa) return false;
+      const c = classePorFichaId.get(row.ficha.id) ?? CATEGORIA_OPERACAO_OUTROS;
+      return filtroClasse === "todas" || c === filtroClasse;
+    });
+    const grupos = new Map<CategoriaOperacaoOuOutros, typeof filtradas>();
+    for (const row of filtradas) {
+      const c = classePorFichaId.get(row.ficha.id) ?? CATEGORIA_OPERACAO_OUTROS;
+      const arr = grupos.get(c) ?? [];
+      arr.push(row);
+      grupos.set(c, arr);
+    }
+    const itens: Array<
+      | { tipo: "grupo"; classe: CategoriaOperacaoOuOutros; total: number }
+      | { tipo: "ficha"; row: (typeof filtradas)[number] }
+    > = [];
+    const ordenadas = Array.from(grupos.entries()).sort(
+      (a, b) => ordemCategoriaOperacao(a[0]) - ordemCategoriaOperacao(b[0]),
+    );
+    for (const [classe, rows] of ordenadas) {
+      itens.push({ tipo: "grupo", classe, total: rows.length });
+      rows
+        .slice()
+        .sort((a, b) => a.ficha.nome.localeCompare(b.ficha.nome, "pt-BR"))
+        .forEach((row) => itens.push({ tipo: "ficha", row }));
+    }
+    return { itens, total: filtradas.length };
+  }, [resumoProdutos, classePorFichaId, filtroAtivo, filtroClasse]);
+
   const tabelaClienteRows = useMemo(() => {
     const margem = Number(margemTabelaCliente);
     return resumoProdutos
@@ -2707,6 +2776,57 @@ export function CustosProdutosTab({ modo }: { modo: "lista" | "simulador" }) {
           </Card>
         )}
 
+        {editingId == null && form.nome === "" && resumoProdutos.length > 0 && (
+          <div className="space-y-2 rounded-md border bg-muted/20 p-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-xs font-medium text-muted-foreground">Situação:</span>
+              {(
+                [
+                  ["todos", `Todos (${contagemAtivoFichas.total})`],
+                  ["ativos", `Ativos (${contagemAtivoFichas.ativas})`],
+                  ["inativos", `Inativos (${contagemAtivoFichas.total - contagemAtivoFichas.ativas})`],
+                ] as const
+              ).map(([id, label]) => (
+                <Button
+                  key={id}
+                  size="sm"
+                  variant={filtroAtivo === id ? "default" : "outline"}
+                  className="h-7 text-xs"
+                  onClick={() => setFiltroAtivo(id)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="mr-1 text-xs font-medium text-muted-foreground">Classe:</span>
+              <Button
+                size="sm"
+                variant={filtroClasse === "todas" ? "default" : "outline"}
+                className="h-7 text-xs"
+                onClick={() => setFiltroClasse("todas")}
+              >
+                Todas
+              </Button>
+              {([...CATEGORIAS_OPERACAO, CATEGORIA_OPERACAO_OUTROS] as CategoriaOperacaoOuOutros[]).map((c) => {
+                const n = contagemPorClasse.get(c) ?? 0;
+                if (n === 0 && filtroClasse !== c) return null;
+                return (
+                  <Button
+                    key={c}
+                    size="sm"
+                    variant={filtroClasse === c ? "default" : "outline"}
+                    className="h-7 text-xs"
+                    onClick={() => setFiltroClasse(c)}
+                  >
+                    {c} ({n})
+                  </Button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {editingId == null && form.nome === "" && (
           <div className="rounded-md border [&_[data-slot=table-container]]:overflow-x-hidden">
             <Table className="w-full table-fixed">
@@ -2726,8 +2846,27 @@ export function CustosProdutosTab({ modo }: { modo: "lista" | "simulador" }) {
                       Nenhuma ficha cadastrada. Crie uma para alface, microverde, flores, revenda ou mix.
                     </TableCell>
                   </TableRow>
+                ) : linhasLista.total === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-muted-foreground text-center py-8">
+                      Nenhuma ficha corresponde aos filtros selecionados.
+                    </TableCell>
+                  </TableRow>
                 ) : (
-                  resumoProdutos.map((row) => {
+                  linhasLista.itens.map((item) => {
+                    if (item.tipo === "grupo") {
+                      return (
+                        <TableRow key={`grupo-${item.classe}`} className="bg-muted/50 hover:bg-muted/50">
+                          <TableCell colSpan={5} className="py-2 text-sm font-semibold">
+                            {item.classe}{" "}
+                            <span className="text-xs font-normal text-muted-foreground">
+                              ({item.total})
+                            </span>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    }
+                    const row = item.row;
                     const modoCompra = (row.ficha.modoCompraMp ?? "kg") as ModoCompraMp;
                     const precoCompraAtual =
                       modoCompra === "unidade"
