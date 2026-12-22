@@ -261,6 +261,36 @@ export const custosInsumosSubRouter = router({
       return { success: true };
     }),
 
+  salvarReceitaMix: commercialEditorCustosProducaoProjectProcedure
+    .input(
+      z.object({
+        id: z.string().optional().nullable(),
+        nome: z.string().trim().min(1).max(200),
+        produtoReferenciaId: z.string().min(1).max(64),
+        perdaPercentual: z.number().min(0).max(99.99).default(0),
+        ativo: z.boolean().optional().default(true),
+        componentes: z
+          .array(
+            z.object({
+              produtoId: z.string().min(1).max(64),
+              quantidade: z.number().positive(),
+            }),
+          )
+          .min(2),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const { salvarReceitaMixUnificada } = await import("../custosCatalogoUnificado");
+      return salvarReceitaMixUnificada(input);
+    }),
+
+  excluirReceitaMix: commercialEditorCustosProducaoProjectProcedure
+    .input(z.object({ id: z.string().min(1) }))
+    .mutation(async ({ input }) => {
+      const { excluirReceitaMixUnificada } = await import("../custosCatalogoUnificado");
+      return excluirReceitaMixUnificada(input.id);
+    }),
+
   sugestoes: custosProducaoModuleProcedure.query(async ({ ctx }) => {
     const pid = projetoIdFromCtx(ctx);
     const [fichas, insumos] = await Promise.all([

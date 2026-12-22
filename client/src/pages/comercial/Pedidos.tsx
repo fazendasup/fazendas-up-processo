@@ -42,6 +42,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ConciliacaoContaAzulPanel } from "@/components/comercial/ConciliacaoContaAzulPanel";
+import { CatalogoContaAzulSharedPanel } from "@/components/comercial/CatalogoContaAzulSharedPanel";
 import { PedidosSiteAprovacaoPanel } from "@/components/comercial/PedidosSiteAprovacaoPanel";
 import { EstoqueSemanalPortalPanel } from "@/components/comercial/EstoqueSemanalPortalPanel";
 import { ImportarPedidoPdfDialog } from "@/components/comercial/ImportarPedidoPdfDialog";
@@ -3041,14 +3042,7 @@ export function Pedidos({
         </TabsContent>
 
         <TabsContent value="produtos">
-          <ProdutosArea
-            produtosOperacao={produtos.data ?? []}
-            edit={produtoEdit}
-            setEdit={setProdutoEdit}
-            onSalvar={(payload: any) => salvarProduto.mutate(payload)}
-            onExcluir={(id: string) => excluirProduto.mutate({ id })}
-            canEdit={canEditarComercial}
-          />
+          <CatalogoContaAzulSharedPanel canEdit={canEditarComercial} />
         </TabsContent>
       </Tabs>
 

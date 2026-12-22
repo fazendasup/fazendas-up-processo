@@ -3938,6 +3938,8 @@ export const pedidosRouter = router({
             include: mixEstoqueInclude,
           });
         });
+        const { invalidarCacheReceitasMix } = await import("../../custosMixReceitaDb");
+        invalidarCacheReceitasMix();
         return mapMixEstoqueDbParaCfg(out);
       }
 
@@ -3953,6 +3955,8 @@ export const pedidosRouter = router({
         },
         include: mixEstoqueInclude,
       });
+      const { invalidarCacheReceitasMix } = await import("../../custosMixReceitaDb");
+      invalidarCacheReceitasMix();
       return mapMixEstoqueDbParaCfg(out);
     }),
 
@@ -3962,6 +3966,8 @@ export const pedidosRouter = router({
     .mutation(async ({ ctx, input }) => {
       try {
         await ctx.prisma!.estoqueVivoMix.delete({ where: { id: input.id } });
+        const { invalidarCacheReceitasMix } = await import("../../custosMixReceitaDb");
+        invalidarCacheReceitasMix();
         return { ok: true as const };
       } catch (err) {
         if (

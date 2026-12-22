@@ -253,6 +253,14 @@ export function ReceitasMixLista({
   fichas: FichaLinha[];
   carregando: boolean;
 }) {
+  const produtosComercialQuery = trpc.custosProducao.produtos.listarProdutosComercial.useQuery(undefined, {
+    staleTime: 60_000,
+  });
+  const produtosCatalogo = useMemo(
+    () => (produtosComercialQuery.data ?? []).map((p) => ({ id: p.id, nome: p.nome })),
+    [produtosComercialQuery.data],
+  );
+  const [criandoParaProdutoId, setCriandoParaProdutoId] = useState<string | null>(null);
   const produtosComReceita = useMemo(() => new Set(receitas.map((r) => r.produtoReferenciaId)), [receitas]);
   const mixesSemReceita = useMemo(
     () =>
@@ -269,9 +277,8 @@ export function ReceitasMixLista({
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        Mixes com receita (2 ou mais itens) em Pedidos › Estoque vivo. O custo da matéria-prima é a soma de cada
-        item: gramas × R$/kg do insumo, com as perdas. Escolha o insumo de cada item uma vez — vale para todos os
-        mixes.
+        Receitas de mixes compartilhadas com <strong>Pedidos › Kg a processar</strong>. Edite os ingredientes,
+        gramas e o insumo de cada item aqui mesmo — vale automaticamente nos dois lugares.
       </p>
       {receitas.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma receita com 2+ itens.</p>}
       {receitas.map((r) => (
@@ -291,22 +298,60 @@ export function ReceitasMixLista({
             )}
           </summary>
           <div className="mt-3">
-            <ReceitaMixInsumos receita={r} insumos={insumos} />
+            <ReceitaMixInsumos
+              receita={r}
+              insumos={insumos}
+              produtoReferenciaId={r.produtoReferenciaId}
+              produtoNomePadrao={r.nome}
+              produtosCatalogo={produtosCatalogo}
+            />
           </div>
         </details>
       ))}
       {mixesSemReceita.length > 0 && (
-        <div className="rounded-md border border-dashed p-3 text-sm">
-          <p className="font-medium">Mixes sem receita ({mixesSemReceita.length})</p>
-          <p className="text-xs text-muted-foreground">
-            Crie a receita em Pedidos › Estoque vivo apontando para o produto. Até lá, o custo usa o preço da
-            própria ficha.
-          </p>
-          <ul className="mt-2 list-disc pl-5 text-xs">
-            {mixesSemReceita.map((r) => (
-              <li key={r.ficha.id}>{r.ficha.nome}</li>
-            ))}
-          </ul>
+        <div className="rounded-md border border-dashed p-3 text-sm space-y-2">
+          <div>
+            <p className="font-medium">Mixes ainda sem receita ({mixesSemReceita.length})</p>
+            <p className="text-xs text-muted-foreground">
+              Cadastre os ingredientes e gramas aqui mesmo — já fica salvo tanto para Custos quanto para Kg a processar.
+            </p>
+          </div>
+          <div className="space-y-2">
+            {mixesSemReceita.map((r) => {
+              const aberto = r.ficha.produtoComercialId != null && criandoParaProdutoId === r.ficha.produtoComercialId;
+              return (
+                <div key={r.ficha.id} className="rounded-md border bg-background p-2.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-medium">{r.ficha.nome}</span>
+                    {r.ficha.produtoComercialId ? (
+                      <Button
+                        size="sm"
+                        variant={aberto ? "ghost" : "outline"}
+                        className="h-7 text-xs"
+                        onClick={() =>
+                          setCriandoParaProdutoId(aberto ? null : r.ficha.produtoComercialId!)
+                        }
+                      >
+                        {aberto ? "Fechar" : "Criar receita agora"}
+                      </Button>
+                    ) : (
+                      <span className="text-[11px] text-muted-foreground">Vincule ao SKU Conta Azul primeiro</span>
+                    )}
+                  </div>
+                  {aberto && r.ficha.produtoComercialId && (
+                    <ReceitaMixInsumos
+                      receita={null}
+                      insumos={insumos}
+                      produtoReferenciaId={r.ficha.produtoComercialId}
+                      produtoNomePadrao={r.ficha.nome}
+                      produtosCatalogo={produtosCatalogo}
+                      onReceitaSalva={() => setCriandoParaProdutoId(null)}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>

@@ -460,12 +460,20 @@ export const custosProdutoSubRouter = router({
 
   listarFichas: custosProducaoModuleProcedure.query(async ({ ctx }) => {
     const pid = projetoIdFromCtx(ctx);
+    const { mapaProdutosComerciaisPorIds, sincronizarCatalogoComFichasCusto } = await import(
+      "../custosCatalogoUnificado"
+    );
+    await sincronizarCatalogoComFichasCusto(pid);
     await repararMapeamentoComercialProdutos(pid);
     const fichas = await custosProdutoDb.listCustosProdutoFichas(pid);
     const ids = fichas.map((f) => f.id);
-    const [componentes, etapas] = await Promise.all([
+    const prodIds = fichas
+      .map((f) => f.produtoComercialId)
+      .filter((id): id is string => Boolean(id));
+    const [componentes, etapas, produtosMap] = await Promise.all([
       custosProdutoDb.listComponentesByFichaIds(ids),
       custosProdutoDb.listEtapasByFichaIds(ids),
+      mapaProdutosComerciaisPorIds(prodIds),
     ]);
     const compByFicha = new Map<number, typeof componentes>();
     const etapByFicha = new Map<number, typeof etapas>();
@@ -484,6 +492,7 @@ export const custosProdutoSubRouter = router({
         const resultado = await calcularFichaCompleta(pid, f);
         return {
           ficha: f,
+          produtoComercial: f.produtoComercialId ? (produtosMap.get(f.produtoComercialId) ?? null) : null,
           componentes: compByFicha.get(f.id) ?? [],
           etapas: etapByFicha.get(f.id) ?? [],
           resultado,
@@ -492,6 +501,23 @@ export const custosProdutoSubRouter = router({
     );
     return itens;
   }),
+
+  atualizarComercialProduto: commercialEditorCustosProducaoProjectProcedure
+    .input(
+      z.object({
+        produtoComercialId: z.string().min(1).max(64),
+        categoria: z.string().max(80).nullable().optional(),
+        precoBase: z.number().nonnegative().nullable().optional(),
+        ativo: z.boolean().optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const pid = projetoIdFromCtx(ctx);
+      const { atualizarDadosComerciaisUnificado } = await import("../custosCatalogoUnificado");
+      const prod = await atualizarDadosComerciaisUnificado(input);
+      await repararMapeamentoComercialProdutos(pid);
+      return prod;
+    }),
 
   sincronizarPrecoVendaReferencia: custosProducaoModuleProcedure
     .input(

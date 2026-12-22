@@ -66,11 +66,13 @@ import {
   Wallet,
 } from "lucide-react";
 import { CustosProdutosPainelResumo, CustosProdutosTab } from "@/components/custos/CustosProdutosPanel";
+import { CustosProdutoProcessoSection } from "@/components/custos/CustosProdutoProcessoSection";
 import { CustosInsumosTab } from "@/components/custos/CustosInsumosPanel";
 import { CustosMoEquipesPanel } from "@/components/custos/CustosMoEquipesPanel";
 import { CustosRentabilidadePanel } from "@/components/custos/CustosRentabilidadePanel";
 import { useProjeto } from "@/contexts/ProjetoContext";
 import { useEffect, useMemo, useState } from "react";
+import { useSearch } from "wouter";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -188,7 +190,19 @@ export default function CustosProducaoPage() {
   const utils = trpc.useUtils();
   const { modulosAtivos } = useProjeto();
   const moduloAtivo = modulosAtivos?.custos_producao === true;
-  const [tab, setTab] = useState("painel");
+  const search = useSearch();
+  const urlParams = useMemo(() => new URLSearchParams(search), [search]);
+  const produtoUrlParam = urlParams.get("produto");
+  const tabUrlParam = urlParams.get("tab");
+  const [tab, setTab] = useState(
+    tabUrlParam && ["produtos", "insumos", "processos", "estufa", "rentabilidade"].includes(tabUrlParam)
+      ? tabUrlParam
+      : "produtos",
+  );
+  const [estufaSub, setEstufaSub] = useState<"painel" | "variedade" | "comuns">("painel");
+  useEffect(() => {
+    if (produtoUrlParam) setTab("produtos");
+  }, [produtoUrlParam]);
   const resumoQuery = trpc.custosProducao.resumo.useQuery(undefined, { enabled: moduloAtivo });
   const insightsQuery = trpc.custosProducao.insightsCfo.useQuery(undefined, { enabled: moduloAtivo });
   const basesQuery = trpc.custosProducao.basesRateio.useQuery(undefined, { enabled: moduloAtivo });
@@ -361,49 +375,79 @@ export default function CustosProducaoPage() {
               Custos de produção
             </h1>
             <p className="text-sm text-muted-foreground mt-1 max-w-3xl">
-              Custos <strong>por cultura</strong> (R$/planta), rubricas <strong>compartilhadas</strong> do projeto e
-              fichas por <strong>produto vendido</strong> (produção própria, revenda processada e mix). O painel sugere
-              onde agir como num olhar de CFO.
+              Catálogo único integrado com <strong>Pedidos (Conta Azul)</strong>, preços de <strong>Insumos</strong>,
+              receitas de <strong>Mixes</strong>, processos de fábrica e custo por planta na estufa.
             </p>
           </div>
 
           <Tabs value={tab} onValueChange={setTab} className="w-full">
             <TabsList className="flex flex-wrap h-auto gap-1">
-              <TabsTrigger value="painel" className="gap-1.5">
-                <LineChart className="h-3.5 w-3.5" />
-                Painel &amp; insights
-              </TabsTrigger>
-              <TabsTrigger value="variedade" className="gap-1.5">
-                <Sprout className="h-3.5 w-3.5" />
-                Por cultura
-              </TabsTrigger>
               <TabsTrigger value="produtos" className="gap-1.5">
                 <Package className="h-3.5 w-3.5" />
-                Produtos vendidos
+                Produtos &amp; Mixes
               </TabsTrigger>
               <TabsTrigger value="insumos" className="gap-1.5">
                 <ShoppingBasket className="h-3.5 w-3.5" />
                 Insumos
               </TabsTrigger>
-              <TabsTrigger value="comuns" className="gap-1.5">
-                <Layers className="h-3.5 w-3.5" />
-                Compartilhados
-              </TabsTrigger>
-              <TabsTrigger value="mo-equipes" className="gap-1.5">
+              <TabsTrigger value="processos" className="gap-1.5">
                 <Users className="h-3.5 w-3.5" />
-                Equipes MO
+                Processos &amp; Equipes
+              </TabsTrigger>
+              <TabsTrigger value="estufa" className="gap-1.5">
+                <Sprout className="h-3.5 w-3.5" />
+                Estufa (R$/planta)
               </TabsTrigger>
               <TabsTrigger value="rentabilidade" className="gap-1.5">
                 <Wallet className="h-3.5 w-3.5" />
                 Rentabilidade
               </TabsTrigger>
-              <TabsTrigger value="simulador" className="gap-1.5">
-                <Calculator className="h-3.5 w-3.5" />
-                Simulador
-              </TabsTrigger>
             </TabsList>
 
-            <TabsContent value="painel" className="space-y-6 mt-4">
+            <TabsContent value="produtos">
+              <CustosProdutosTab
+                modo="lista"
+                produtoInicialId={produtoUrlParam}
+                onIrProcessos={() => setTab("processos")}
+              />
+            </TabsContent>
+
+            <TabsContent value="insumos">
+              <CustosInsumosTab />
+            </TabsContent>
+
+            <TabsContent value="processos" className="space-y-6 mt-4">
+              <CustosProdutoProcessoSection />
+              <CustosMoEquipesPanel />
+            </TabsContent>
+
+            <TabsContent value="rentabilidade">
+              <CustosRentabilidadePanel />
+            </TabsContent>
+
+            <TabsContent value="estufa" className="space-y-4 mt-4">
+              <div className="inline-flex rounded-md border p-0.5">
+                {(
+                  [
+                    ["painel", "Visão geral & alertas"],
+                    ["variedade", "Por cultura"],
+                    ["comuns", "Compartilhados / rateio"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <Button
+                    key={id}
+                    size="sm"
+                    variant={estufaSub === id ? "default" : "ghost"}
+                    className="h-8 text-xs"
+                    onClick={() => setEstufaSub(id)}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
+
+              {estufaSub === "painel" && (
+              <div className="space-y-6">
               <div className="grid gap-4 md:grid-cols-3">
                 <Card className="border-primary/20">
                   <CardHeader className="pb-2">
@@ -542,29 +586,11 @@ export default function CustosProducaoPage() {
               </Card>
 
               <CustosProdutosPainelResumo />
-            </TabsContent>
+              </div>
+              )}
 
-            <TabsContent value="produtos">
-              <CustosProdutosTab modo="lista" />
-            </TabsContent>
-
-            <TabsContent value="insumos">
-              <CustosInsumosTab />
-            </TabsContent>
-
-            <TabsContent value="mo-equipes">
-              <CustosMoEquipesPanel />
-            </TabsContent>
-
-            <TabsContent value="rentabilidade">
-              <CustosRentabilidadePanel />
-            </TabsContent>
-
-            <TabsContent value="simulador">
-              <CustosProdutosTab modo="simulador" />
-            </TabsContent>
-
-            <TabsContent value="comuns" className="space-y-4 mt-4">
+              {estufaSub === "comuns" && (
+              <div className="space-y-4">
               <Alert>
                 <AlertCircle className="h-4 w-4" />
                 <AlertTitle>Rubricas do projeto</AlertTitle>
@@ -696,9 +722,11 @@ export default function CustosProducaoPage() {
                   </TableBody>
                 </Table>
               </div>
-            </TabsContent>
+              </div>
+              )}
 
-            <TabsContent value="variedade" className="space-y-4 mt-4">
+              {estufaSub === "variedade" && (
+              <div className="space-y-4">
               <Card>
                 <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between space-y-0">
                   <div>
@@ -848,6 +876,8 @@ export default function CustosProducaoPage() {
                   </div>
                 </CardContent>
               </Card>
+              </div>
+              )}
             </TabsContent>
           </Tabs>
 

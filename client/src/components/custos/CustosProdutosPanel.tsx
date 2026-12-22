@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
+import { CatalogoContaAzulSharedPanel } from "@/components/comercial/CatalogoContaAzulSharedPanel";
 import { ReceitaMixInsumos } from "./ReceitaMixInsumos";
 import {
   CATEGORIAS_PRODUTO_CUSTO,
@@ -1225,6 +1226,7 @@ function FichaEditor({
   salvando: boolean;
   editingId: number | null;
 }) {
+  const utils = trpc.useUtils();
   const modelosQuery = trpc.custosProducao.produtos.listarProcessoModelos.useQuery();
   const produtosComercialQuery = trpc.custosProducao.produtos.listarProdutosComercial.useQuery();
   const insumosQuery = trpc.custosProducao.insumos.listar.useQuery();
@@ -1233,6 +1235,39 @@ function FichaEditor({
   const receitaMix = form.produtoComercialId
     ? (receitasMixQuery.data ?? []).find((r) => r.produtoReferenciaId === form.produtoComercialId) ?? null
     : null;
+  const [modoReceitaMixManual, setModoReceitaMixManual] = useState(false);
+  useEffect(() => {
+    setModoReceitaMixManual(false);
+  }, [editingId, form.produtoComercialId]);
+  const usarModoMix = Boolean(receitaMix || (modoReceitaMixManual && form.produtoComercialId));
+
+  const prodComercialAtual = useMemo(
+    () =>
+      form.produtoComercialId
+        ? (produtosComercialQuery.data ?? []).find((p) => p.id === form.produtoComercialId) ?? null
+        : null,
+    [form.produtoComercialId, produtosComercialQuery.data],
+  );
+  const [catComercialEdit, setCatComercialEdit] = useState("");
+  const [precoBaseComercialEdit, setPrecoBaseComercialEdit] = useState("");
+  useEffect(() => {
+    setCatComercialEdit(prodComercialAtual?.categoria ?? "");
+    setPrecoBaseComercialEdit(
+      prodComercialAtual?.precoBase != null ? String(prodComercialAtual.precoBase) : "",
+    );
+  }, [prodComercialAtual?.id, prodComercialAtual?.categoria, prodComercialAtual?.precoBase]);
+
+  const atualizarComercial = trpc.custosProducao.produtos.atualizarComercialProduto.useMutation({
+    onSuccess: async () => {
+      toast.success("Dados comerciais atualizados (vale em Pedidos e em Custos).");
+      await Promise.all([
+        utils.custosProducao.produtos.listarProdutosComercial.invalidate(),
+        utils.custosProducao.produtos.listarFichas.invalidate(),
+        utils.comercial.pedidos.produtos.invalidate(),
+      ]);
+    },
+    onError: (e) => toast.error(e.message),
+  });
   const insumoSelecionado = form.insumoId
     ? insumos.find((i) => String(i.id) === form.insumoId) ?? null
     : null;
@@ -1519,27 +1554,131 @@ function FichaEditor({
             }}
           />
         </div>
+        {prodComercialAtual && (
+          <div className="rounded-lg border bg-muted/20 p-3 md:col-span-2 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold">
+                  Cadastro comercial (base única com Pedidos)
+                  {prodComercialAtual.sku ? (
+                    <Badge variant="outline" className="ml-2 text-[10px] font-normal">
+                      SKU {prodComercialAtual.sku}
+                    </Badge>
+                  ) : null}
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  Alterar a classe ou o preço base aqui reflete imediatamente na tela de Pedidos.
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                className="h-8 text-xs"
+                disabled={atualizarComercial.isPending}
+                onClick={() => {
+                  const pb =
+                    precoBaseComercialEdit.trim() === ""
+                      ? null
+                      : parseOptDecimal(precoBaseComercialEdit);
+                  atualizarComercial.mutate({
+                    produtoComercialId: prodComercialAtual.id,
+                    categoria: catComercialEdit || null,
+                    precoBase: pb,
+                  });
+                }}
+              >
+                <Save className="mr-1 h-3.5 w-3.5" /> Salvar comercial
+              </Button>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label className="text-xs">Classe operacional (Pedidos + Custos)</Label>
+                <select
+                  className="h-9 w-full rounded-md border bg-background px-2 text-sm"
+                  value={catComercialEdit}
+                  onChange={(e) => setCatComercialEdit(e.target.value)}
+                >
+                  <option value="">Automática pelo nome</option>
+                  {CATEGORIAS_OPERACAO.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Preço base Conta Azul (R$)</Label>
+                <Input
+                  className="h-9 text-sm tabular-nums"
+                  inputMode="decimal"
+                  placeholder="Ex.: 12,50"
+                  value={precoBaseComercialEdit}
+                  onChange={(e) => setPrecoBaseComercialEdit(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
-      {receitaMix && (
+      {usarModoMix && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Matéria-prima — receita do mix ({receitaMix.componentes.length} itens)</CardTitle>
-            <CardDescription>
-              O custo da matéria-prima deste produto é a soma dos itens da receita. Escolha o insumo de cada item;
-              depois clique em Simular para atualizar o resultado.
-            </CardDescription>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle className="text-sm">
+                  Matéria-prima — receita do mix
+                  {receitaMix ? ` (${receitaMix.componentes.length} itens)` : " (nova receita)"}
+                </CardTitle>
+                <CardDescription>
+                  Edite os ingredientes, gramas e o insumo de cada item aqui mesmo — grava na mesma receita usada em
+                  Pedidos › Kg a processar.
+                </CardDescription>
+              </div>
+              {!receitaMix && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 text-xs"
+                  onClick={() => setModoReceitaMixManual(false)}
+                >
+                  Voltar para 1 insumo
+                </Button>
+              )}
+            </div>
           </CardHeader>
           <CardContent>
-            <ReceitaMixInsumos receita={receitaMix} insumos={insumos} />
+            <ReceitaMixInsumos
+              receita={receitaMix}
+              insumos={insumos}
+              produtoReferenciaId={form.produtoComercialId}
+              produtoNomePadrao={form.nome}
+              produtosCatalogo={catalogos?.produtosComerciais ?? []}
+              onReceitaSalva={onSimular}
+            />
           </CardContent>
         </Card>
       )}
 
-      {(form.tipo === "revenda_processada" || form.tipo === "manual") && !receitaMix && (
+      {(form.tipo === "revenda_processada" || form.tipo === "manual") && !usarModoMix && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Matéria-prima — específico desta variedade/SKU</CardTitle>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <CardTitle className="text-sm">Matéria-prima — específico desta variedade/SKU</CardTitle>
+              {form.produtoComercialId && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  onClick={() => setModoReceitaMixManual(true)}
+                >
+                  <Plus className="mr-1 h-3 w-3" /> É um mix? Cadastrar receita (2+ itens)
+                </Button>
+              )}
+            </div>
             <CardDescription>
               {isFloresCategoria && form.modoCompraMp === "kg"
                 ? "Compra por kg e vende por pote/unidade — informe o preço R$/kg e quantos potes você monta com 1 kg. O sistema calcula o kg por pote e o custo de MP."
@@ -2348,7 +2487,15 @@ function FichaEditor({
   );
 }
 
-export function CustosProdutosTab({ modo }: { modo: "lista" | "simulador" }) {
+export function CustosProdutosTab({
+  modo,
+  produtoInicialId,
+  onIrProcessos,
+}: {
+  modo: "lista" | "simulador";
+  produtoInicialId?: string | null;
+  onIrProcessos?: () => void;
+}) {
   const utils = trpc.useUtils();
   const catalogos = trpc.custosProducao.produtos.catalogos.useQuery();
   const produtosComercialQuery = trpc.custosProducao.produtos.listarProdutosComercial.useQuery();
@@ -2386,6 +2533,10 @@ export function CustosProdutosTab({ modo }: { modo: "lista" | "simulador" }) {
   const [margemTabelaCliente, setMargemTabelaCliente] = useState<string>("20");
   const [filtroAtivo, setFiltroAtivo] = useState<"todos" | "ativos" | "inativos">("todos");
   const [filtroClasse, setFiltroClasse] = useState<"todas" | CategoriaOperacaoOuOutros>("todas");
+  const [mostrarCatalogoCa, setMostrarCatalogoCa] = useState(false);
+  const [modoSimuladorRapido, setModoSimuladorRapido] = useState(false);
+  const editorTopRef = useRef<HTMLDivElement | null>(null);
+  const ultimoProdutoAbertoRef = useRef<string | null>(null);
 
   const sincronizarPrecoVenda = trpc.custosProducao.produtos.sincronizarPrecoVendaReferencia.useMutation({
     onSuccess: async (r) => {
@@ -2564,9 +2715,10 @@ export function CustosProdutosTab({ modo }: { modo: "lista" | "simulador" }) {
     );
     const out = new Map<number, CategoriaOperacaoOuOutros>();
     for (const row of resumoProdutos) {
-      const catComercial = row.ficha.produtoComercialId
-        ? catalogo.get(row.ficha.produtoComercialId)
-        : null;
+      const catDireta = (row as any).produtoComercial?.categoria ?? null;
+      const catComercial =
+        catDireta ??
+        (row.ficha.produtoComercialId ? catalogo.get(row.ficha.produtoComercialId) : null);
       out.set(row.ficha.id, categoriaOperacaoDoProduto(row.ficha.nome, catComercial));
     }
     return out;
@@ -2636,17 +2788,108 @@ export function CustosProdutosTab({ modo }: { modo: "lista" | "simulador" }) {
     return linhas.join("\n");
   }, [margemTabelaCliente, tabelaClienteRows]);
 
+  const abrirLinhaParaEdicao = (row: (typeof resumoProdutos)[number]) => {
+    setModoSimuladorRapido(false);
+    setMostrarCatalogoCa(false);
+    setEditingId(row.ficha.id);
+    setForm(
+      rowToFichaForm(
+        row,
+        {
+          etapasModoManual: inferirEtapasModoManualRow(
+            row,
+            modelosQuery.data?.modelos ?? [],
+            modelosQuery.data?.mapaHora ?? null,
+            produtosComercialQuery.data,
+          ),
+        },
+        produtosComercialQuery.data,
+      ),
+    );
+    setSimResult(row.resultado);
+    window.setTimeout(() => {
+      editorTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
+  };
+
+  const abrirFichaPorProdutoComercialId = (produtoComercialId: string) => {
+    const row = resumoProdutos.find((r) => r.ficha.produtoComercialId === produtoComercialId);
+    if (row) {
+      abrirLinhaParaEdicao(row);
+      return;
+    }
+    const prod = produtosComercialQuery.data?.find((p) => p.id === produtoComercialId);
+    const categoria = (prod?.categoriaSugerida ??
+      prod?.mapeamento?.categoriaCusto ??
+      "revenda") as CategoriaProdutoCusto;
+    setModoSimuladorRapido(false);
+    setMostrarCatalogoCa(false);
+    setEditingId(null);
+    setSimResult(null);
+    setForm({
+      ...emptyFicha("revenda_processada"),
+      nome: prod?.nome ?? "",
+      produtoComercialId,
+      categoria,
+      perfilProcesso: prod?.perfilSugerido ?? perfilDefaultParaCategoria(categoria),
+    });
+    window.setTimeout(() => {
+      editorTopRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
+  };
+
+  useEffect(() => {
+    if (!produtoInicialId || !fichas.data) return;
+    if (ultimoProdutoAbertoRef.current === produtoInicialId) return;
+    ultimoProdutoAbertoRef.current = produtoInicialId;
+    abrirFichaPorProdutoComercialId(produtoInicialId);
+  }, [produtoInicialId, fichas.data]);
+
   if (modo === "lista") {
+    const editorAberto = editingId != null || form.nome !== "" || modoSimuladorRapido;
     return (
       <div className="space-y-4 mt-4">
-        <CustosProdutoProcessoSection />
-
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm text-muted-foreground max-w-2xl">
-            Fichas por produto vendido: produção própria, revenda processada (lavagem, corte, embalagem) e mix.
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3">
+          <div className="text-xs text-muted-foreground max-w-2xl">
+            <strong className="text-foreground">Base única Conta Azul:</strong> produtos ativos em{" "}
+            <strong>Pedidos</strong> já aparecem aqui com custo, insumo e receita do mix sincronizados.
+          </div>
           <div className="flex flex-wrap items-center gap-2">
-            {resumoProdutos.length > 0 && editingId == null && form.nome === "" ? (
+            <Button
+              size="sm"
+              variant={mostrarCatalogoCa ? "default" : "outline"}
+              onClick={() => setMostrarCatalogoCa((v) => !v)}
+            >
+              <Package className="h-3.5 w-3.5 mr-1.5" />
+              {mostrarCatalogoCa ? "Fechar catálogo CA" : "Catálogo Conta Azul"}
+            </Button>
+            {onIrProcessos && (
+              <Button size="sm" variant="outline" onClick={onIrProcessos}>
+                Processos &amp; equipes
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant={modoSimuladorRapido ? "default" : "outline"}
+              onClick={() => {
+                if (modoSimuladorRapido) {
+                  setModoSimuladorRapido(false);
+                  setEditingId(null);
+                  setForm(emptyFicha());
+                  setSimResult(null);
+                } else {
+                  setMostrarCatalogoCa(false);
+                  setEditingId(null);
+                  setForm(emptyFicha());
+                  setSimResult(null);
+                  setModoSimuladorRapido(true);
+                }
+              }}
+            >
+              <Calculator className="h-3.5 w-3.5 mr-1.5" />
+              {modoSimuladorRapido ? "Fechar simulador" : "Simular produto"}
+            </Button>
+            {resumoProdutos.length > 0 && !editorAberto ? (
               <>
                 <Button
                   size="sm"
@@ -2671,17 +2914,90 @@ export function CustosProdutosTab({ modo }: { modo: "lista" | "simulador" }) {
                 </Button>
               </>
             ) : null}
-            <Button
-              onClick={() => {
-                setEditingId(null);
-                setForm(emptyFicha());
-                setSimResult(null);
-              }}
-            >
-              <Plus className="h-4 w-4 mr-1" /> Nova ficha
-            </Button>
           </div>
         </div>
+
+        {mostrarCatalogoCa && (
+          <CatalogoContaAzulSharedPanel onAbrirCustoProduto={abrirFichaPorProdutoComercialId} />
+        )}
+
+        <div ref={editorTopRef} />
+
+        {editorAberto && (
+          <div className="space-y-3 rounded-lg border-2 border-primary/30 bg-card/50 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-semibold">
+                {editingId != null
+                  ? `Editando produto: ${form.nome}`
+                  : "Simular / cadastrar ficha"}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {editingId != null && (
+                  <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setEditingId(null);
+                        setForm(duplicarFichaForm(form));
+                        toast.success("Ficha copiada — ajuste o que precisar e salve como nova.");
+                      }}
+                    >
+                      <Copy className="h-4 w-4 mr-1" />
+                      Copiar como nova
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      size="sm"
+                      onClick={() => excluir.mutate({ id: editingId })}
+                    >
+                      Excluir ficha
+                    </Button>
+                  </>
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setModoSimuladorRapido(false);
+                    setEditingId(null);
+                    setForm(emptyFicha());
+                    setSimResult(null);
+                  }}
+                >
+                  Fechar editor
+                </Button>
+              </div>
+            </div>
+            <FichaEditor
+              form={form}
+              setForm={setForm}
+              catalogos={catalogos.data}
+              editingId={editingId}
+              simulando={simular.isPending}
+              salvando={salvar.isPending}
+              onSimular={() => {
+                const p = buildPayload(form, undefined, produtosParaNome);
+                if (!p.nome) {
+                  toast.error("Informe o nome do produto ou vincule um SKU do Conta Azul.");
+                  return;
+                }
+                simular.mutate(p as any);
+              }}
+              onSalvar={() => {
+                const p = buildPayload(form, editingId ?? undefined, produtosParaNome);
+                if (!p.nome) return toast.error("Informe o nome do produto ou vincule um SKU do Conta Azul.");
+                const msg = mensagemErroAtivacaoFicha(
+                  form,
+                  !!form.produtoComercialId && receitaPorProduto.has(form.produtoComercialId),
+                );
+                if (msg) return toast.error(msg);
+                salvar.mutate(p as any);
+              }}
+            />
+            <ResultadoCustoCard resultado={simResult} />
+          </div>
+        )}
 
         {(vendasSemFicha.data?.length ?? 0) > 0 && editingId == null && form.nome === "" && (
           <Card className="border-amber-200 bg-amber-50/40 dark:border-amber-900 dark:bg-amber-950/20">
@@ -3255,24 +3571,7 @@ export function CustosProdutosTab({ modo }: { modo: "lista" | "simulador" }) {
                               variant="outline"
                               className="h-8 w-8"
                               title="Editar ficha"
-                              onClick={() => {
-                                setEditingId(row.ficha.id);
-                                setForm(
-                                  rowToFichaForm(
-                                    row,
-                                    {
-                                      etapasModoManual: inferirEtapasModoManualRow(
-                                        row,
-                                        modelosQuery.data?.modelos ?? [],
-                                        modelosQuery.data?.mapaHora ?? null,
-                                        produtosComercialQuery.data,
-                                      ),
-                                    },
-                                    produtosComercialQuery.data,
-                                  ),
-                                );
-                                setSimResult(row.resultado);
-                              }}
+                              onClick={() => abrirLinhaParaEdicao(row)}
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </Button>
@@ -3285,60 +3584,6 @@ export function CustosProdutosTab({ modo }: { modo: "lista" | "simulador" }) {
               </TableBody>
             </Table>
           </div>
-        )}
-
-        {(editingId != null || form.nome !== "") && (
-          <>
-            {editingId != null && (
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setEditingId(null);
-                    setForm(duplicarFichaForm(form));
-                    toast.success("Ficha copiada — ajuste o que precisar e salve como nova.");
-                  }}
-                >
-                  <Copy className="h-4 w-4 mr-1" />
-                  Copiar como nova
-                </Button>
-                <Button variant="destructive" size="sm" onClick={() => excluir.mutate({ id: editingId })}>
-                  Excluir ficha
-                </Button>
-                <Button variant="ghost" size="sm" onClick={() => { setEditingId(null); setForm(emptyFicha()); setSimResult(null); }}>
-                  Cancelar
-                </Button>
-              </div>
-            )}
-            <FichaEditor
-              form={form}
-              setForm={setForm}
-              catalogos={catalogos.data}
-              editingId={editingId}
-              simulando={simular.isPending}
-              salvando={salvar.isPending}
-              onSimular={() => {
-                const p = buildPayload(form, undefined, produtosParaNome);
-                if (!p.nome) {
-                  toast.error("Informe o nome do produto ou vincule um SKU do Conta Azul.");
-                  return;
-                }
-                simular.mutate(p as any);
-              }}
-              onSalvar={() => {
-                const p = buildPayload(form, editingId ?? undefined, produtosParaNome);
-                if (!p.nome) return toast.error("Informe o nome do produto ou vincule um SKU do Conta Azul.");
-                const msg = mensagemErroAtivacaoFicha(
-                  form,
-                  !!form.produtoComercialId && receitaPorProduto.has(form.produtoComercialId),
-                );
-                if (msg) return toast.error(msg);
-                salvar.mutate(p as any);
-              }}
-            />
-            <ResultadoCustoCard resultado={simResult} />
-          </>
         )}
       </div>
     );
