@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
+import { ReceitaMixInsumos } from "./ReceitaMixInsumos";
 import {
   CATEGORIAS_PRODUTO_CUSTO,
   LABEL_CATEGORIA_PRODUTO_CUSTO,
@@ -692,7 +693,7 @@ function resolveNomeFicha(
 }
 
 /** Espelha validação do servidor ao salvar ficha ativa. */
-function mensagemErroAtivacaoFicha(form: FichaForm): string | null {
+function mensagemErroAtivacaoFicha(form: FichaForm, usaReceitaMix = false): string | null {
   if (!form.ativo) return null;
   if (form.tipo === "mix") {
     const qtd = form.componentes.filter((c) => parseOpt(c.quantidadePorUnidade)).length;
@@ -700,7 +701,7 @@ function mensagemErroAtivacaoFicha(form: FichaForm): string | null {
   }
   const precisaMp =
     form.tipo === "revenda_processada" || (form.tipo === "manual" && !!form.produtoComercialId);
-  if (precisaMp && !form.insumoId) {
+  if (precisaMp && !form.insumoId && !usaReceitaMix) {
     const modo = form.modoCompraMp ?? "kg";
     if (modo === "unidade") {
       const v = parseOpt(form.custoCompraUn);
@@ -1227,7 +1228,11 @@ function FichaEditor({
   const modelosQuery = trpc.custosProducao.produtos.listarProcessoModelos.useQuery();
   const produtosComercialQuery = trpc.custosProducao.produtos.listarProdutosComercial.useQuery();
   const insumosQuery = trpc.custosProducao.insumos.listar.useQuery();
+  const receitasMixQuery = trpc.custosProducao.insumos.receitasMix.useQuery(undefined, { staleTime: 30_000 });
   const insumos = insumosQuery.data ?? [];
+  const receitaMix = form.produtoComercialId
+    ? (receitasMixQuery.data ?? []).find((r) => r.produtoReferenciaId === form.produtoComercialId) ?? null
+    : null;
   const insumoSelecionado = form.insumoId
     ? insumos.find((i) => String(i.id) === form.insumoId) ?? null
     : null;
@@ -1507,7 +1512,7 @@ function FichaEditor({
             checked={form.ativo}
             onCheckedChange={(ativo) => {
               if (ativo) {
-                const msg = mensagemErroAtivacaoFicha({ ...form, ativo: true });
+                const msg = mensagemErroAtivacaoFicha({ ...form, ativo: true }, !!receitaMix);
                 if (msg) return toast.error(msg);
               }
               setForm((f) => ({ ...f, ativo }));
@@ -1516,7 +1521,22 @@ function FichaEditor({
         </div>
       </div>
 
-      {(form.tipo === "revenda_processada" || form.tipo === "manual") && (
+      {receitaMix && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">Matéria-prima — receita do mix ({receitaMix.componentes.length} itens)</CardTitle>
+            <CardDescription>
+              O custo da matéria-prima deste produto é a soma dos itens da receita. Escolha o insumo de cada item;
+              depois clique em Simular para atualizar o resultado.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ReceitaMixInsumos receita={receitaMix} insumos={insumos} />
+          </CardContent>
+        </Card>
+      )}
+
+      {(form.tipo === "revenda_processada" || form.tipo === "manual") && !receitaMix && (
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">Matéria-prima — específico desta variedade/SKU</CardTitle>
@@ -2352,6 +2372,11 @@ export function CustosProdutosTab({ modo }: { modo: "lista" | "simulador" }) {
     () => new Map((insumosListaQuery.data ?? []).map((i) => [i.id, i])),
     [insumosListaQuery.data],
   );
+  const receitasMixQuery = trpc.custosProducao.insumos.receitasMix.useQuery(undefined, { staleTime: 30_000 });
+  const receitaPorProduto = useMemo(
+    () => new Map((receitasMixQuery.data ?? []).map((r) => [r.produtoReferenciaId, r])),
+    [receitasMixQuery.data],
+  );
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<FichaForm>(emptyFicha());
   const [simResult, setSimResult] = useState<any>(null);
@@ -2930,6 +2955,9 @@ export function CustosProdutosTab({ modo }: { modo: "lista" | "simulador" }) {
                     const precosMargem = row.resultado.precosVendaPorMargem ?? [];
                     const ativo = fichaAtiva(row);
                     const incompleta = (row.resultado.alertas?.length ?? 0) > 0;
+                    const receitaRow = row.ficha.produtoComercialId
+                      ? receitaPorProduto.get(row.ficha.produtoComercialId)
+                      : undefined;
                     const categoriaLabel =
                       LABEL_CATEGORIA_PRODUTO_CUSTO[row.ficha.categoria as keyof typeof LABEL_CATEGORIA_PRODUTO_CUSTO] ??
                       row.ficha.categoria;
@@ -2967,7 +2995,7 @@ export function CustosProdutosTab({ modo }: { modo: "lista" | "simulador" }) {
                                     produtosParaNome,
                                   );
                                   if (nextAtivo) {
-                                    const msg = mensagemErroAtivacaoFicha(formAtual);
+                                    const msg = mensagemErroAtivacaoFicha(formAtual, !!receitaRow);
                                     if (msg) return toast.error(msg);
                                   }
                                   salvarFichaRapida.mutate(
@@ -2985,7 +3013,26 @@ export function CustosProdutosTab({ modo }: { modo: "lista" | "simulador" }) {
                           </div>
                         </TableCell>
                         <TableCell className="align-top whitespace-normal">
-                          {row.ficha.insumoId != null && insumoPorId.has(row.ficha.insumoId) ? (
+                          {receitaRow ? (
+                            <div className="space-y-1 text-xs">
+                              <Badge variant="secondary" className="text-[10px] font-normal">
+                                Receita · {receitaRow.componentes.length} itens
+                              </Badge>
+                              <p className="leading-snug break-words text-muted-foreground">
+                                {receitaRow.componentes
+                                  .map((c) => `${c.insumoNome ?? c.produtoNome} ${Math.round(c.gramas)}g`)
+                                  .join(" + ")}
+                              </p>
+                              <p className="tabular-nums font-medium">
+                                MP {receitaRow.custoMateriaPrima != null ? fmtMoney(receitaRow.custoMateriaPrima) : "incompleta"}
+                              </p>
+                              {receitaRow.pendencias > 0 && (
+                                <p className="text-[10px] text-destructive">
+                                  {receitaRow.pendencias} item(ns) sem insumo/preço — Editar ou aba Insumos
+                                </p>
+                              )}
+                            </div>
+                          ) : row.ficha.insumoId != null && insumoPorId.has(row.ficha.insumoId) ? (
                             (() => {
                               const ins = insumoPorId.get(row.ficha.insumoId)!;
                               return (
@@ -3282,7 +3329,10 @@ export function CustosProdutosTab({ modo }: { modo: "lista" | "simulador" }) {
               onSalvar={() => {
                 const p = buildPayload(form, editingId ?? undefined, produtosParaNome);
                 if (!p.nome) return toast.error("Informe o nome do produto ou vincule um SKU do Conta Azul.");
-                const msg = mensagemErroAtivacaoFicha(form);
+                const msg = mensagemErroAtivacaoFicha(
+                  form,
+                  !!form.produtoComercialId && receitaPorProduto.has(form.produtoComercialId),
+                );
                 if (msg) return toast.error(msg);
                 salvar.mutate(p as any);
               }}
@@ -3321,7 +3371,10 @@ export function CustosProdutosTab({ modo }: { modo: "lista" | "simulador" }) {
         onSalvar={() => {
           const p = buildPayload(form, editingId ?? undefined, produtosParaNome);
           if (!p.nome) return toast.error("Informe o nome do produto ou vincule um SKU do Conta Azul.");
-          const msg = mensagemErroAtivacaoFicha(form);
+          const msg = mensagemErroAtivacaoFicha(
+                  form,
+                  !!form.produtoComercialId && receitaPorProduto.has(form.produtoComercialId),
+                );
           if (msg) return toast.error(msg);
           salvar.mutate(p as any);
         }}

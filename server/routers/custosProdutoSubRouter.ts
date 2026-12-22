@@ -1,4 +1,6 @@
+import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import { receitaResolvidaDoProduto } from "../custosMixReceitaDb";
 import {
   CATEGORIAS_PRODUTO_CUSTO,
   TIPOS_COMPONENTE_CUSTO,
@@ -295,31 +297,6 @@ const fichaInput = z
     if (val.tipo === "mix" && val.componentes.length < 2) {
       ctx.addIssue({ code: "custom", message: "Mix exige ao menos 2 componentes." });
     }
-    const precisaMp =
-      val.tipo === "revenda_processada" ||
-      (val.tipo === "manual" && val.produtoComercialId);
-    if (precisaMp && val.insumoId == null) {
-      const modo = val.modoCompraMp ?? "kg";
-      if (modo === "unidade") {
-        if (val.custoCompraUn == null || val.custoCompraUn <= 0) {
-          ctx.addIssue({
-            code: "custom",
-            message: "Revenda (compra/un): informe o preço por unidade de matéria-prima.",
-          });
-        }
-      } else {
-        const precoEfetivo = precoCompraKgEfetivo({
-          orcamentosCompraKg: val.orcamentosCompraKg,
-          precoCompraKg: val.precoCompraKg,
-        });
-        if (precoEfetivo == null || precoEfetivo <= 0 || val.kgBrutoPorUnidade == null) {
-          ctx.addIssue({
-            code: "custom",
-            message: "Revenda (compra/kg): informe ao menos 1 orçamento R$/kg (> 0) e kg final vendido por unidade.",
-          });
-        }
-      }
-    }
     if (val.tipo === "producao_propria") {
       if (val.variedadeId == null || val.kgColhidoPorPlanta == null || val.kgProducaoPorUnidade == null) {
         ctx.addIssue({
@@ -329,6 +306,26 @@ const fichaInput = z
       }
     }
   });
+
+/** Revenda ativa sem insumo precisa de preço próprio — exceto quando o custo vem da receita do mix. */
+function erroMateriaPrimaFicha(val: z.infer<typeof fichaInput>): string | null {
+  if (val.ativo === false || val.insumoId != null) return null;
+  const precisaMp =
+    val.tipo === "revenda_processada" || (val.tipo === "manual" && val.produtoComercialId);
+  if (!precisaMp) return null;
+  if ((val.modoCompraMp ?? "kg") === "unidade") {
+    return val.custoCompraUn == null || val.custoCompraUn <= 0
+      ? "Revenda (compra/un): informe o preço por unidade de matéria-prima."
+      : null;
+  }
+  const precoEfetivo = precoCompraKgEfetivo({
+    orcamentosCompraKg: val.orcamentosCompraKg,
+    precoCompraKg: val.precoCompraKg,
+  });
+  return precoEfetivo == null || precoEfetivo <= 0 || val.kgBrutoPorUnidade == null
+    ? "Revenda (compra/kg): informe ao menos 1 orçamento R$/kg (> 0) e kg final vendido por unidade."
+    : null;
+}
 
 function fichaPayload(pid: number, input: z.infer<typeof fichaInput>): InsertCustoProdutoFicha {
   const orcamentos = parseOrcamentosCompraKg(input.orcamentosCompraKg);
@@ -526,6 +523,10 @@ export const custosProdutoSubRouter = router({
     .input(fichaInput)
     .mutation(async ({ ctx, input }) => {
       const pid = projetoIdFromCtx(ctx);
+      const erroMp = erroMateriaPrimaFicha(input);
+      if (erroMp && !(await receitaResolvidaDoProduto(pid, input.produtoComercialId))) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: erroMp });
+      }
       const payload = fichaPayload(pid, input);
       const calcOpts = calcularFichaOptsFromInput(input);
       let fichaId = input.id;

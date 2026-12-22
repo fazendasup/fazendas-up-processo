@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import {
   custosInsumos,
+  custosInsumosComponentes,
   custosInsumosPrecos,
   custosProdutosFichas,
   type CustoInsumoPrecoRow,
@@ -156,6 +157,9 @@ export async function deleteInsumo(projetoId: number, id: number): Promise<void>
     .set({ insumoId: null })
     .where(and(eq(custosProdutosFichas.projetoId, projetoId), eq(custosProdutosFichas.insumoId, id)));
   await db.delete(custosInsumosPrecos).where(eq(custosInsumosPrecos.insumoId, id));
+  await db
+    .delete(custosInsumosComponentes)
+    .where(and(eq(custosInsumosComponentes.projetoId, projetoId), eq(custosInsumosComponentes.insumoId, id)));
   await db
     .delete(custosInsumos)
     .where(and(eq(custosInsumos.projetoId, projetoId), eq(custosInsumos.id, id)));

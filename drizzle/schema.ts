@@ -1260,6 +1260,21 @@ export const custosInsumosPrecos = mysqlTable("custos_insumos_precos", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 
+/** Produto usado em receita de mix → insumo que dá o preço (insumoId null = nenhum, sem sugestão automática). */
+export const custosInsumosComponentes = mysqlTable(
+  "custos_insumos_componentes",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    projetoId: int("projetoId").notNull(),
+    produtoComercialId: varchar("produtoComercialId", { length: 64 }).notNull(),
+    insumoId: int("insumoId"),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  (t) => ({
+    uqProjetoProduto: uniqueIndex("uq_custos_insumos_componentes").on(t.projetoId, t.produtoComercialId),
+  }),
+);
+
 export type CustoInsumoPrecoRow = typeof custosInsumosPrecos.$inferSelect;
 export type InsertCustoInsumoPreco = typeof custosInsumosPrecos.$inferInsert;
 

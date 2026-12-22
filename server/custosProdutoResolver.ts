@@ -218,6 +218,28 @@ export async function fichaParaCalculoInput(
     etapas: etapasCalculo,
   };
 
+  const { receitaResolvidaDoProduto } = await import("./custosMixReceitaDb");
+  const mix = await receitaResolvidaDoProduto(projetoId, ficha.produtoComercialId);
+  if (mix) {
+    const fmtG = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+    const gramasTotais = mix.componentes.reduce((s, c) => s + c.gramas, 0);
+    return {
+      ...base,
+      tipo: "mix",
+      kgBrutoPorUnidade: base.kgBrutoPorUnidade ?? gramasTotais / 1000,
+      componentes: mix.componentes.map((c) => {
+        const nome = `${c.insumoNome ?? c.produtoNome} · ${fmtG.format(c.gramas)} g`;
+        return {
+          tipo: "produto_comercial",
+          nome: c.alerta ? `${nome} — ${c.alerta}` : nome,
+          quantidadePorUnidadeFinal: c.kgBruto,
+          unidadeComponente: "kg",
+          custoUnitario: c.custoKg,
+        };
+      }),
+    };
+  }
+
   if (ficha.insumoId != null) {
     const insumosDb = await import("./custosInsumosDb");
     const insumo = await insumosDb.getInsumoById(projetoId, ficha.insumoId);

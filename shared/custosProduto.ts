@@ -593,6 +593,10 @@ export function calcularCustoProduto(input: FichaCalculoInput): ResultadoCustoPr
     if (input.tipo === "mix" && input.componentes.length < 2) {
       alertas.push("Mix deve ter ao menos 2 componentes.");
     }
+    if (input.tipo === "mix" && kgLiquidoPorUnidade == null) {
+      const kg = toNum(input.kgBrutoPorUnidade);
+      if (kg != null && kg > 0) kgLiquidoPorUnidade = kg;
+    }
   }
 
   const proc = custoEtapasProcesso(input.etapas, kgLiquidoPorUnidade, custoMaterial, input.custoHoraMo);

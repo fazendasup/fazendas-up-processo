@@ -12,7 +12,13 @@ import {
   projetoIdFromCtx,
   router,
 } from "../_core/trpc";
+import {
+  gramasTotaisReceita,
+  receitaEntraNoCusto,
+  resolverComponentesReceita,
+} from "@shared/custosMixReceita";
 import * as insumosDb from "../custosInsumosDb";
+import * as mixDb from "../custosMixReceitaDb";
 import * as custosProdutoDb from "../custosProdutoDb";
 import type { CustoInsumoRow } from "../../drizzle/schema";
 
@@ -204,6 +210,54 @@ export const custosInsumosSubRouter = router({
         if (!insumo) throw new TRPCError({ code: "NOT_FOUND", message: "Insumo não encontrado." });
       }
       await insumosDb.vincularFichasAoInsumo(pid, input.fichaIds, input.insumoId);
+      return { success: true };
+    }),
+
+  /** Receitas de mix (2+ itens) com o insumo e o custo de cada componente. */
+  receitasMix: custosProducaoModuleProcedure.query(async ({ ctx }) => {
+    const pid = projetoIdFromCtx(ctx);
+    const [receitas, insumos, mapa, fichas] = await Promise.all([
+      mixDb.receitasMixPorProduto(),
+      mixDb.insumosParaReceita(pid),
+      mixDb.mapaInsumoComponentes(pid),
+      custosProdutoDb.listCustosProdutoFichas(pid),
+    ]);
+    return Array.from(receitas.values())
+      .filter((r) => receitaEntraNoCusto(r))
+      .map((r) => {
+        const componentes = resolverComponentesReceita(r, insumos, mapa);
+        const completo = componentes.every((c) => c.custo != null);
+        return {
+          mixId: r.mixId,
+          nome: r.nome,
+          produtoReferenciaId: r.produtoReferenciaId,
+          perdaPct: r.perdaPct,
+          gramasTotais: gramasTotaisReceita(r),
+          custoMateriaPrima: completo ? componentes.reduce((s, c) => s + (c.custo ?? 0), 0) : null,
+          pendencias: componentes.filter((c) => c.alerta).length,
+          componentes,
+          fichas: fichas
+            .filter((f) => f.produtoComercialId === r.produtoReferenciaId)
+            .map((f) => ({ id: f.id, nome: f.nome, ativo: f.ativo !== false && (f.ativo as unknown) !== 0 })),
+        };
+      })
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  }),
+
+  definirInsumoComponente: commercialEditorCustosProducaoProjectProcedure
+    .input(
+      z.object({
+        produtoComercialId: z.string().min(1).max(64),
+        insumoId: z.union([z.number().int().positive(), z.null(), z.literal("auto")]),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const pid = projetoIdFromCtx(ctx);
+      if (typeof input.insumoId === "number") {
+        const insumo = await insumosDb.getInsumoById(pid, input.insumoId);
+        if (!insumo) throw new TRPCError({ code: "NOT_FOUND", message: "Insumo não encontrado." });
+      }
+      await mixDb.definirInsumoComponente(pid, input.produtoComercialId, input.insumoId);
       return { success: true };
     }),
 

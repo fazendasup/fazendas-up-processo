@@ -107,6 +107,15 @@ export async function ensureCustosProdutosTables(): Promise<void> {
   CONSTRAINT \`custos_insumos_precos_id\` PRIMARY KEY(\`id\`),
   KEY \`idx_custos_insumos_precos_insumo\` (\`insumoId\`, \`createdAt\`)
 )`,
+    `CREATE TABLE IF NOT EXISTS \`custos_insumos_componentes\` (
+  \`id\` int AUTO_INCREMENT NOT NULL,
+  \`projetoId\` int NOT NULL,
+  \`produtoComercialId\` varchar(64) NOT NULL,
+  \`insumoId\` int NULL,
+  \`updatedAt\` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT \`custos_insumos_componentes_id\` PRIMARY KEY(\`id\`),
+  UNIQUE KEY \`uq_custos_insumos_componentes\` (\`projetoId\`, \`produtoComercialId\`)
+)`,
   ];
   for (const stmt of stmts) {
     try {

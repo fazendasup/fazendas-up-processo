@@ -11,6 +11,7 @@ import {
 } from "@shared/produtoCategoriaOperacao";
 import { diasDesde, ehMixReceita, INSUMO_DIAS_PRECO_DESATUALIZADO } from "@shared/custosInsumo";
 import { LABEL_MODO_COMPRA_MP, MODOS_COMPRA_MP, type ModoCompraMp } from "@shared/custosProduto";
+import { ConferenciaProdutos, ReceitasMixLista } from "./CustosInsumosConferencia";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -84,12 +85,18 @@ export function CustosInsumosTab() {
   const [situacao, setSituacao] = useState<Situacao>("todos");
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [form, setForm] = useState<InsumoForm | null>(null);
+  const [visao, setVisao] = useState<"insumos" | "produtos" | "mixes">("insumos");
+  const receitasQuery = trpc.custosProducao.insumos.receitasMix.useQuery(undefined, { staleTime: 30_000 });
 
   const insumos = insumosQuery.data ?? [];
+  const receitas = receitasQuery.data ?? [];
+  const produtosComReceita = useMemo(() => new Set(receitas.map((r) => r.produtoReferenciaId)), [receitas]);
+  const pendenciasMix = receitas.reduce((s, r) => s + r.pendencias, 0);
 
   const invalidar = async () => {
     await Promise.all([
       utils.custosProducao.insumos.listar.invalidate(),
+      utils.custosProducao.insumos.receitasMix.invalidate(),
       utils.custosProducao.produtos.listarFichas.invalidate(),
     ]);
   };
@@ -286,6 +293,50 @@ export function CustosInsumosTab() {
         </Button>
       </div>
 
+      <div className="inline-flex rounded-md border p-0.5">
+        {(
+          [
+            ["insumos", `Por insumo (${insumos.length})`],
+            ["produtos", "Conferir produtos"],
+            ["mixes", `Mixes (${receitas.length})`],
+          ] as const
+        ).map(([id, label]) => (
+          <Button
+            key={id}
+            size="sm"
+            variant={visao === id ? "default" : "ghost"}
+            className="h-8 text-xs"
+            onClick={() => setVisao(id)}
+          >
+            {label}
+            {id === "mixes" && pendenciasMix > 0 && (
+              <Badge variant="destructive" className="ml-1.5 h-4 px-1 text-[10px]">
+                {pendenciasMix}
+              </Badge>
+            )}
+          </Button>
+        ))}
+      </div>
+
+      {visao === "produtos" && (
+        <ConferenciaProdutos
+          fichas={fichasQuery.data ?? []}
+          insumos={insumos}
+          produtosComReceita={produtosComReceita}
+        />
+      )}
+
+      {visao === "mixes" && (
+        <ReceitasMixLista
+          receitas={receitas}
+          insumos={insumos}
+          fichas={fichasQuery.data ?? []}
+          carregando={receitasQuery.isLoading}
+        />
+      )}
+
+      {visao === "insumos" && (
+      <>
       <div className="flex flex-wrap items-center gap-2">
         <Input
           className="h-8 w-56"
@@ -477,70 +528,7 @@ export function CustosInsumosTab() {
           </TableBody>
         </Table>
       </div>
-
-      {fichasSemInsumo.length > 0 && insumos.length > 0 && (
-        <details className="rounded-md border p-3">
-          <summary className="cursor-pointer text-sm font-medium">
-            Produtos ainda sem insumo ({fichasSemInsumo.length}) — usam o preço da própria ficha
-          </summary>
-          <div className="mt-3 overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Produto</TableHead>
-                  <TableHead>Compra atual na ficha</TableHead>
-                  <TableHead className="w-[18rem]">Ligar a um insumo</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {fichasSemInsumo.map((r) => {
-                  const unidade = r.ficha.modoCompraMp === "unidade";
-                  const precoFicha = unidade ? r.ficha.custoCompraUn : r.ficha.precoCompraKg;
-                  const ativa = r.ficha.ativo !== false && (r.ficha.ativo as unknown) !== 0;
-                  return (
-                    <TableRow key={r.ficha.id} className={!ativa ? "opacity-60" : undefined}>
-                      <TableCell className="whitespace-normal">
-                        <span className="font-medium">{r.ficha.nome}</span>
-                        {!ativa && (
-                          <Badge variant="outline" className="ml-2 text-[10px]">
-                            Inativo
-                          </Badge>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-xs tabular-nums">
-                        {precoFicha != null && Number(precoFicha) > 0
-                          ? `${fmtMoney(Number(precoFicha))}/${unidade ? "un" : "kg"}`
-                          : "sem preço"}
-                      </TableCell>
-                      <TableCell>
-                        <Select
-                          value=""
-                          onValueChange={(v) =>
-                            vincular.mutate(
-                              { insumoId: Number(v), fichaIds: [r.ficha.id] },
-                              { onSuccess: () => toast.success(`«${r.ficha.nome}» ligado.`) },
-                            )
-                          }
-                        >
-                          <SelectTrigger className="h-8">
-                            <SelectValue placeholder="Escolher insumo…" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {insumos.map((i) => (
-                              <SelectItem key={i.id} value={String(i.id)}>
-                                {i.nome}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
-        </details>
+      </>
       )}
 
       <Dialog open={form != null} onOpenChange={(o) => !o && setForm(null)}>
