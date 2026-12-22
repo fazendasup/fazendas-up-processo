@@ -59,12 +59,14 @@ import {
   Package,
   Pencil,
   Plus,
+  ShoppingBasket,
   Sprout,
   Trash2,
   Users,
   Wallet,
 } from "lucide-react";
 import { CustosProdutosPainelResumo, CustosProdutosTab } from "@/components/custos/CustosProdutosPanel";
+import { CustosInsumosTab } from "@/components/custos/CustosInsumosPanel";
 import { CustosMoEquipesPanel } from "@/components/custos/CustosMoEquipesPanel";
 import { CustosRentabilidadePanel } from "@/components/custos/CustosRentabilidadePanel";
 import { useProjeto } from "@/contexts/ProjetoContext";
@@ -379,6 +381,10 @@ export default function CustosProducaoPage() {
                 <Package className="h-3.5 w-3.5" />
                 Produtos vendidos
               </TabsTrigger>
+              <TabsTrigger value="insumos" className="gap-1.5">
+                <ShoppingBasket className="h-3.5 w-3.5" />
+                Insumos
+              </TabsTrigger>
               <TabsTrigger value="comuns" className="gap-1.5">
                 <Layers className="h-3.5 w-3.5" />
                 Compartilhados
@@ -540,6 +546,10 @@ export default function CustosProducaoPage() {
 
             <TabsContent value="produtos">
               <CustosProdutosTab modo="lista" />
+            </TabsContent>
+
+            <TabsContent value="insumos">
+              <CustosInsumosTab />
             </TabsContent>
 
             <TabsContent value="mo-equipes">

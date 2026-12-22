@@ -341,6 +341,8 @@ type FichaForm = {
   kgPorUnidadeCompra: string;
   unidadesMpPorUnidade: string;
   modoCompraMp: ModoCompraMp;
+  /** Insumo dono do preço de compra (vazio = usa os campos da ficha). */
+  insumoId: string;
   kgBrutoPorUnidade: string;
   perdaLavagemPct: string;
   perdaDescasquePct: string;
@@ -551,6 +553,7 @@ function emptyFicha(tipo: TipoFichaCustoProduto = "revenda_processada"): FichaFo
     kgPorUnidadeCompra: "",
     unidadesMpPorUnidade: "",
     modoCompraMp: "kg",
+    insumoId: "",
     kgBrutoPorUnidade: "",
     perdaLavagemPct: "0",
     perdaDescasquePct: "0",
@@ -697,7 +700,7 @@ function mensagemErroAtivacaoFicha(form: FichaForm): string | null {
   }
   const precisaMp =
     form.tipo === "revenda_processada" || (form.tipo === "manual" && !!form.produtoComercialId);
-  if (precisaMp) {
+  if (precisaMp && !form.insumoId) {
     const modo = form.modoCompraMp ?? "kg";
     if (modo === "unidade") {
       const v = parseOpt(form.custoCompraUn);
@@ -771,6 +774,7 @@ function buildPayload(
     kgPorUnidadeCompra: parseOpt(form.kgPorUnidadeCompra),
     unidadesMpPorUnidade: parseOpt(form.unidadesMpPorUnidade),
     modoCompraMp: form.modoCompraMp,
+    insumoId: form.insumoId ? Number(form.insumoId) : null,
     kgBrutoPorUnidade: parseOpt(form.kgBrutoPorUnidade),
     perdaLavagemPct: parseOpt(form.perdaLavagemPct),
     perdaDescasquePct: parseOpt(form.perdaDescasquePct),
@@ -833,6 +837,7 @@ function rowToFichaForm(
     kgPorUnidadeCompra: fmtDecimalInput(row.ficha.kgPorUnidadeCompra, 4),
     unidadesMpPorUnidade: fmtDecimalInput(row.ficha.unidadesMpPorUnidade, 2),
     modoCompraMp: (row.ficha.modoCompraMp ?? "kg") as ModoCompraMp,
+    insumoId: row.ficha.insumoId != null ? String(row.ficha.insumoId) : "",
     kgBrutoPorUnidade: fmtDecimalInput(row.ficha.kgBrutoPorUnidade, 4),
     perdaLavagemPct: fmtDecimalInput(row.ficha.perdaLavagemPct, 2),
     perdaDescasquePct: fmtDecimalInput(row.ficha.perdaDescasquePct, 2),
@@ -1221,6 +1226,11 @@ function FichaEditor({
 }) {
   const modelosQuery = trpc.custosProducao.produtos.listarProcessoModelos.useQuery();
   const produtosComercialQuery = trpc.custosProducao.produtos.listarProdutosComercial.useQuery();
+  const insumosQuery = trpc.custosProducao.insumos.listar.useQuery();
+  const insumos = insumosQuery.data ?? [];
+  const insumoSelecionado = form.insumoId
+    ? insumos.find((i) => String(i.id) === form.insumoId) ?? null
+    : null;
   const modelos = modelosQuery.data?.modelos ?? [];
   const mapaHora = modelosQuery.data?.mapaHora ?? null;
 
@@ -1528,6 +1538,41 @@ function FichaEditor({
                 </AlertDescription>
               </Alert>
             ) : null}
+            <div className="space-y-2 md:col-span-3">
+              <Label>Insumo (preço de compra gerenciado na aba Insumos)</Label>
+              <Select
+                value={form.insumoId || "__nenhum__"}
+                onValueChange={(v) =>
+                  setForm((f) => ({ ...f, insumoId: v === "__nenhum__" ? "" : v }))
+                }
+              >
+                <SelectTrigger className="max-w-md">
+                  <SelectValue placeholder="Sem insumo — usa preço desta ficha" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__nenhum__">Sem insumo — usa preço desta ficha</SelectItem>
+                  {insumos.map((i) => (
+                    <SelectItem key={i.id} value={String(i.id)}>
+                      {i.nome}
+                      {i.preco != null
+                        ? ` — ${fmtMoney(i.preco)}/${i.modoCompra === "unidade" ? "un" : "kg"}`
+                        : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {insumoSelecionado ? (
+                <p className="text-[10px] text-muted-foreground">
+                  Preço, modo de compra e perdas padrão vêm do insumo «{insumoSelecionado.nome}». Perda
+                  preenchida (&gt; 0) nesta ficha tem prioridade; com 0 vale a do insumo. Os campos de
+                  orçamento abaixo ficam apenas como reserva.
+                </p>
+              ) : (
+                <p className="text-[10px] text-muted-foreground">
+                  Ligue a um insumo para atualizar o preço uma vez só e refletir em todos os produtos.
+                </p>
+              )}
+            </div>
             {!isFloresCategoria ? (
               <div className="space-y-2 md:col-span-3">
                 <Label>Como você compra esta matéria-prima?</Label>
@@ -2302,6 +2347,11 @@ export function CustosProdutosTab({ modo }: { modo: "lista" | "simulador" }) {
     { staleTime: 60_000 },
   );
   const modelosQuery = trpc.custosProducao.produtos.listarProcessoModelos.useQuery();
+  const insumosListaQuery = trpc.custosProducao.insumos.listar.useQuery();
+  const insumoPorId = useMemo(
+    () => new Map((insumosListaQuery.data ?? []).map((i) => [i.id, i])),
+    [insumosListaQuery.data],
+  );
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<FichaForm>(emptyFicha());
   const [simResult, setSimResult] = useState<any>(null);
@@ -2935,7 +2985,27 @@ export function CustosProdutosTab({ modo }: { modo: "lista" | "simulador" }) {
                           </div>
                         </TableCell>
                         <TableCell className="align-top whitespace-normal">
-                          {podeEditarCompra ? (
+                          {row.ficha.insumoId != null && insumoPorId.has(row.ficha.insumoId) ? (
+                            (() => {
+                              const ins = insumoPorId.get(row.ficha.insumoId)!;
+                              return (
+                                <div className="space-y-1 text-xs">
+                                  <Badge variant="secondary" className="text-[10px] font-normal">
+                                    Insumo
+                                  </Badge>
+                                  <p className="font-medium leading-snug break-words">{ins.nome}</p>
+                                  <p className="tabular-nums">
+                                    {ins.preco != null
+                                      ? `${fmtMoney(ins.preco)}/${ins.modoCompra === "unidade" ? "un" : "kg"}`
+                                      : "preço pendente"}
+                                  </p>
+                                  <p className="text-[10px] text-muted-foreground">
+                                    Atualize na aba Insumos
+                                  </p>
+                                </div>
+                              );
+                            })()
+                          ) : podeEditarCompra ? (
                             <div className="space-y-1">
                               <Select
                                 value={modoCompra}

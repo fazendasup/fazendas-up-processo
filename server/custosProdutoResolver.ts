@@ -8,6 +8,7 @@ import {
   temEtapaLogistica,
 } from "@shared/custosProduto";
 import { LOGISTICA_PERCENTUAL_PADRAO } from "@shared/custosProdutoProcessoPadrao";
+import { aplicarInsumoNaFicha } from "@shared/custosInsumo";
 import { mapaCustoHoraProcessamento, type MoEquipeInput } from "@shared/custosMoEquipe";
 import type {
   CustoProdutoComponenteRow,
@@ -194,7 +195,7 @@ export async function fichaParaCalculoInput(
   const custoVp =
     variedadeId != null ? (custoVariedade.get(variedadeId) ?? null) : null;
 
-  return {
+  const base: FichaCalculoInput = {
     tipo: ficha.tipo as FichaCalculoInput["tipo"],
     unidadeVenda: ficha.unidadeVenda as FichaCalculoInput["unidadeVenda"],
     precoVendaReferencia: num(ficha.precoVendaReferencia),
@@ -216,6 +217,13 @@ export async function fichaParaCalculoInput(
     componentes: componentesCalculo,
     etapas: etapasCalculo,
   };
+
+  if (ficha.insumoId != null) {
+    const insumosDb = await import("./custosInsumosDb");
+    const insumo = await insumosDb.getInsumoById(projetoId, ficha.insumoId);
+    if (insumo) return aplicarInsumoNaFicha(base, insumosDb.insumoRowToCalculoInput(insumo));
+  }
+  return base;
 }
 
 export type ProcessoCalculoOverride = {

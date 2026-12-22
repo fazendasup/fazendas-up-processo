@@ -1217,12 +1217,51 @@ export const custosProdutosFichas = mysqlTable("custos_produtos_fichas", {
   variedadeId: int("variedadeId"),
   kgColhidoPorPlanta: decimal("kgColhidoPorPlanta", { precision: 20, scale: 10 }),
   kgProducaoPorUnidade: decimal("kgProducaoPorUnidade", { precision: 20, scale: 10 }),
+  /** Insumo dono do preço de compra (e perdas padrão). Null = usa campos da própria ficha. */
+  insumoId: int("insumoId"),
   observacoes: text("observacoes"),
   ordem: int("ordem").notNull().default(0),
   ativo: boolean("ativo").notNull().default(true),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
+
+/** Insumo comprado (vegetal, folha…): dono único do preço de compra e perdas padrão. */
+export const custosInsumos = mysqlTable("custos_insumos", {
+  id: int("id").autoincrement().primaryKey(),
+  projetoId: int("projetoId").notNull(),
+  nome: varchar("nome", { length: 200 }).notNull(),
+  modoCompra: mysqlEnum("modoCompra", ["kg", "unidade"]).notNull().default("kg"),
+  /** R$/kg (modo kg) ou R$/unidade de compra (modo unidade). */
+  preco: decimal("preco", { precision: 18, scale: 8 }),
+  kgPorUnidadeCompra: decimal("kgPorUnidadeCompra", { precision: 20, scale: 10 }),
+  perdaLavagemPct: decimal("perdaLavagemPct", { precision: 8, scale: 4 }),
+  perdaDescasquePct: decimal("perdaDescasquePct", { precision: 8, scale: 4 }),
+  perdaSelecaoPct: decimal("perdaSelecaoPct", { precision: 8, scale: 4 }),
+  fornecedor: varchar("fornecedor", { length: 160 }),
+  precoAtualizadoEm: timestamp("precoAtualizadoEm"),
+  observacoes: text("observacoes"),
+  ativo: boolean("ativo").notNull().default(true),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
+export type CustoInsumoRow = typeof custosInsumos.$inferSelect;
+export type InsertCustoInsumo = typeof custosInsumos.$inferInsert;
+
+/** Histórico de cotações/preços de cada insumo. */
+export const custosInsumosPrecos = mysqlTable("custos_insumos_precos", {
+  id: int("id").autoincrement().primaryKey(),
+  insumoId: int("insumoId").notNull(),
+  preco: decimal("preco", { precision: 18, scale: 8 }).notNull(),
+  fornecedor: varchar("fornecedor", { length: 160 }),
+  origem: varchar("origem", { length: 32 }).notNull().default("manual"),
+  criadoPorNome: varchar("criadoPorNome", { length: 128 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type CustoInsumoPrecoRow = typeof custosInsumosPrecos.$inferSelect;
+export type InsertCustoInsumoPreco = typeof custosInsumosPrecos.$inferInsert;
 
 export type CustoProdutoFichaRow = typeof custosProdutosFichas.$inferSelect;
 export type InsertCustoProdutoFicha = typeof custosProdutosFichas.$inferInsert;

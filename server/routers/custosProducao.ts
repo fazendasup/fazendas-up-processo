@@ -24,6 +24,7 @@ import {
 } from "../_core/trpc";
 import type { InsertCustoProducaoItem } from "../../drizzle/schema";
 import { custosProdutoSubRouter } from "./custosProdutoSubRouter";
+import { custosInsumosSubRouter } from "./custosInsumosSubRouter";
 import { custosRentabilidadeSubRouter } from "./custosRentabilidadeSubRouter";
 import { custosMoEquipeSubRouter } from "./custosMoEquipeSubRouter";
 
@@ -489,6 +490,7 @@ export const custosProducaoRouter = router({
     }),
 
   produtos: custosProdutoSubRouter,
+  insumos: custosInsumosSubRouter,
   moEquipes: custosMoEquipeSubRouter,
   rentabilidade: custosRentabilidadeSubRouter,
 });

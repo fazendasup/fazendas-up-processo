@@ -280,6 +280,7 @@ const fichaInput = z
     variedadeId: z.number().int().positive().optional().nullable(),
     kgColhidoPorPlanta: z.number().nonnegative().optional().nullable(),
     kgProducaoPorUnidade: z.number().nonnegative().optional().nullable(),
+    insumoId: z.number().int().positive().optional().nullable(),
     observacoes: z.string().max(4000).optional().nullable(),
     ordem: z.number().int().optional(),
     ativo: z.boolean().optional(),
@@ -297,7 +298,7 @@ const fichaInput = z
     const precisaMp =
       val.tipo === "revenda_processada" ||
       (val.tipo === "manual" && val.produtoComercialId);
-    if (precisaMp) {
+    if (precisaMp && val.insumoId == null) {
       const modo = val.modoCompraMp ?? "kg";
       if (modo === "unidade") {
         if (val.custoCompraUn == null || val.custoCompraUn <= 0) {
@@ -361,6 +362,7 @@ function fichaPayload(pid: number, input: z.infer<typeof fichaInput>): InsertCus
     kgColhidoPorPlanta: input.kgColhidoPorPlanta != null ? String(input.kgColhidoPorPlanta) : null,
     kgProducaoPorUnidade:
       input.kgProducaoPorUnidade != null ? String(input.kgProducaoPorUnidade) : null,
+    insumoId: input.insumoId ?? null,
     observacoes: input.observacoes ?? null,
     ordem: input.ordem ?? 0,
     ativo: input.ativo ?? true,
@@ -445,6 +447,7 @@ function fichaFakeFromInput(
     variedadeId: payload.variedadeId ?? null,
     kgColhidoPorPlanta: payload.kgColhidoPorPlanta ?? null,
     kgProducaoPorUnidade: payload.kgProducaoPorUnidade ?? null,
+    insumoId: payload.insumoId ?? null,
     observacoes: payload.observacoes ?? null,
     ordem: payload.ordem ?? 0,
     ativo: payload.ativo ?? true,
