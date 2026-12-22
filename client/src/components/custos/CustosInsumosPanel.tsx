@@ -1,6 +1,6 @@
 import { Fragment, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, Pencil, Plus, Save, Sparkles, Trash2, X } from "lucide-react";
+import { Pencil, Plus, Save, Trash2, X } from "lucide-react";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../../server/routers";
 import { trpc } from "@/lib/trpc";
@@ -9,12 +9,10 @@ import {
   ordemCategoriaOperacao,
   type CategoriaOperacaoOuOutros,
 } from "@shared/produtoCategoriaOperacao";
-import { diasDesde, INSUMO_DIAS_PRECO_DESATUALIZADO } from "@shared/custosInsumo";
+import { diasDesde, ehMixReceita, INSUMO_DIAS_PRECO_DESATUALIZADO } from "@shared/custosInsumo";
 import { LABEL_MODO_COMPRA_MP, MODOS_COMPRA_MP, type ModoCompraMp } from "@shared/custosProduto";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -78,7 +76,6 @@ type InsumoLinha = inferRouterOutputs<AppRouter>["custosProducao"]["insumos"]["l
 export function CustosInsumosTab() {
   const utils = trpc.useUtils();
   const insumosQuery = trpc.custosProducao.insumos.listar.useQuery();
-  const sugestoesQuery = trpc.custosProducao.insumos.sugestoes.useQuery();
   const fichasQuery = trpc.custosProducao.produtos.listarFichas.useQuery(undefined, {
     staleTime: 60_000,
   });
@@ -86,17 +83,13 @@ export function CustosInsumosTab() {
   const [busca, setBusca] = useState("");
   const [situacao, setSituacao] = useState<Situacao>("todos");
   const [drafts, setDrafts] = useState<Record<number, string>>({});
-  const [sugestoesExcluidas, setSugestoesExcluidas] = useState<Record<string, boolean>>({});
-  const [nomesSugestao, setNomesSugestao] = useState<Record<string, string>>({});
   const [form, setForm] = useState<InsumoForm | null>(null);
 
   const insumos = insumosQuery.data ?? [];
-  const sugestoes = sugestoesQuery.data ?? [];
 
   const invalidar = async () => {
     await Promise.all([
       utils.custosProducao.insumos.listar.invalidate(),
-      utils.custosProducao.insumos.sugestoes.invalidate(),
       utils.custosProducao.produtos.listarFichas.invalidate(),
     ]);
   };
@@ -136,14 +129,6 @@ export function CustosInsumosTab() {
     onError: (e) => toast.error(e.message),
   });
 
-  const criarSugeridos = trpc.custosProducao.insumos.criarSugeridos.useMutation({
-    onSuccess: async (r) => {
-      await invalidar();
-      toast.success(`${r.criados} insumo(s) criado(s) · ${r.fichasLigadas} ficha(s) ligada(s).`);
-    },
-    onError: (e) => toast.error(e.message),
-  });
-
   /** Margens das fichas ativas ligadas a cada insumo (vem do cálculo ao vivo). */
   const margemPorInsumo = useMemo(() => {
     const m = new Map<number, { pior: number | null; ativas: number }>();
@@ -164,7 +149,10 @@ export function CustosInsumosTab() {
   const fichasSemInsumo = useMemo(
     () =>
       (fichasQuery.data ?? []).filter(
-        (r) => r.ficha.insumoId == null && (r.ficha.tipo === "revenda_processada" || r.ficha.tipo === "manual"),
+        (r) =>
+          r.ficha.insumoId == null &&
+          (r.ficha.tipo === "revenda_processada" || r.ficha.tipo === "manual") &&
+          !ehMixReceita(r.ficha),
       ),
     [fichasQuery.data],
   );
@@ -244,8 +232,6 @@ export function CustosInsumosTab() {
     );
   };
 
-  const sugestoesSelecionadas = sugestoes.filter((s) => !sugestoesExcluidas[s.chave]);
-
   const abrirEdicao = (i: InsumoLinha) =>
     setForm({
       id: i.id,
@@ -299,99 +285,6 @@ export function CustosInsumosTab() {
           <Plus className="h-4 w-4 mr-1" /> Novo insumo
         </Button>
       </div>
-
-      {sugestoes.length > 0 && (
-        <Card className="border-amber-200 bg-amber-50/40 dark:border-amber-900 dark:bg-amber-950/20">
-          <CardHeader className="pb-2">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-amber-600" />
-                  Insumos sugeridos a partir das fichas ({sugestoes.length})
-                </CardTitle>
-                <CardDescription>
-                  Agrupei as fichas por nome-base (ex.: «Batata Portuguesa», «… descascada», «… 500g») e modo de
-                  compra (kg ou unidade). Mixes ficam de fora — o custo deles vem da receita. Ajuste o nome se
-                  quiser; o preço usado é o da ficha editada mais recentemente.
-                </CardDescription>
-              </div>
-              <Button
-                size="sm"
-                disabled={criarSugeridos.isPending || sugestoesSelecionadas.length === 0}
-                onClick={() =>
-                  criarSugeridos.mutate({
-                    itens: sugestoesSelecionadas.map((s) => ({
-                      nome: (nomesSugestao[s.chave] ?? s.nome).trim() || s.nome,
-                      modoCompra: s.modoCompra,
-                      preco: s.preco,
-                      kgPorUnidadeCompra: s.kgPorUnidadeCompra,
-                      fichaIds: s.fichaIds,
-                    })),
-                  })
-                }
-              >
-                Criar {sugestoesSelecionadas.length} insumo(s) e ligar fichas
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-10" />
-                  <TableHead>Insumo</TableHead>
-                  <TableHead className="text-right">Preço</TableHead>
-                  <TableHead>Fichas que vão usar</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sugestoes.map((s) => (
-                  <TableRow key={s.chave}>
-                    <TableCell>
-                      <Checkbox
-                        checked={!sugestoesExcluidas[s.chave]}
-                        onCheckedChange={(v) =>
-                          setSugestoesExcluidas((e) => ({ ...e, [s.chave]: v === false }))
-                        }
-                      />
-                    </TableCell>
-                    <TableCell className="font-medium">
-                      <Input
-                        className="h-8 min-w-[12rem]"
-                        value={nomesSugestao[s.chave] ?? s.nome}
-                        onChange={(e) => setNomesSugestao((n) => ({ ...n, [s.chave]: e.target.value }))}
-                      />
-                      {s.existente && (
-                        <Badge variant="outline" className="mt-1 text-[10px]">
-                          Liga ao insumo existente
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right tabular-nums whitespace-nowrap">
-                      {s.preco == null ? (
-                        <Badge variant="destructive" className="text-[10px]">
-                          Sem preço
-                        </Badge>
-                      ) : (
-                        `${fmtMoney(s.preco)}/${s.modoCompra === "unidade" ? "un" : "kg"}`
-                      )}
-                      {s.divergente && s.precoMin != null && s.precoMax != null && (
-                        <Badge variant="outline" className="ml-2 text-[10px]">
-                          <AlertTriangle className="h-3 w-3 mr-1 text-amber-600" />
-                          {fmtMoney(s.precoMin)} – {fmtMoney(s.precoMax)}
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground whitespace-normal">
-                      {s.fichaNomes.join(" · ")}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      )}
 
       <div className="flex flex-wrap items-center gap-2">
         <Input
@@ -454,7 +347,7 @@ export function CustosInsumosTab() {
             ) : insumos.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
-                  Nenhum insumo cadastrado. Use as sugestões acima ou «Novo insumo».
+                  Nenhum insumo cadastrado. Use «Novo insumo».
                 </TableCell>
               </TableRow>
             ) : grupos.length === 0 ? (

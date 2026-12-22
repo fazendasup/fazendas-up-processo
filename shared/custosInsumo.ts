@@ -153,10 +153,11 @@ export type SugestaoInsumo = {
   fichaNomes: string[];
 };
 
-function ehMixReceita(f: FichaParaSugestaoInsumo): boolean {
+/** Mix com mais de um insumo: custo vem da receita, não de um insumo único. */
+export function ehMixReceita(f: { nome: string; categoria?: string | null }): boolean {
   const n = normalizar(f.nome);
   if (/flor/.test(n)) return false;
-  return f.categoria === "mix" || /^mix\b/.test(n) || /\bmix\b/.test(n);
+  return f.categoria === "mix" || /\bmix\b/.test(n);
 }
 
 function precoDaFicha(f: FichaParaSugestaoInsumo, modo: ModoCompraMp): number | null {
