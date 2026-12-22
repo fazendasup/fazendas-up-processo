@@ -100,11 +100,38 @@ describe("sugerirInsumosDeFichas", () => {
       { id: 4, nome: "Alface 120g", tipo: "manual", modoCompraMp: "unidade", precoKg: null, insumoId: null, updatedAt: null },
       { id: 5, nome: "Cenoura", tipo: "revenda_processada", modoCompraMp: "kg", precoKg: 4, insumoId: 9, updatedAt: null },
     ]);
-    expect(sug.map((s) => s.nome)).toEqual(["Alho", "Batata Portuguesa"]);
+    expect(sug.map((s) => s.nome)).toEqual(["Alface", "Alho", "Batata Portuguesa"]);
     const batata = sug.find((s) => s.nome === "Batata Portuguesa")!;
     expect(batata.preco).toBe(6.8);
     expect(batata.divergente).toBe(true);
     expect(batata.fichaIds).toEqual([1, 2]);
+    const alface = sug.find((s) => s.nome === "Alface")!;
+    expect(alface.modoCompra).toBe("unidade");
+    expect(alface.preco).toBeNull();
+  });
+
+  it("separa microverdes, ignora mixes e marca insumo existente", () => {
+    const sug = sugerirInsumosDeFichas(
+      [
+        { id: 1, nome: "Rúcula / Restaurante", tipo: "manual", modoCompraMp: "unidade", precoKg: null, custoCompraUn: 4.5, insumoId: null, updatedAt: null },
+        { id: 2, nome: "Rúcula / Microverdes", tipo: "manual", modoCompraMp: "unidade", precoKg: null, custoCompraUn: 4.5, insumoId: null, updatedAt: null },
+        { id: 3, nome: "Mix Folhas com Rúcula 90g", tipo: "manual", categoria: "mix", modoCompraMp: "unidade", precoKg: null, custoCompraUn: 3.25, insumoId: null, updatedAt: null },
+        { id: 4, nome: "Batata Bolinha Kg", tipo: "revenda_processada", modoCompraMp: "kg", precoKg: null, insumoId: null, updatedAt: null },
+        { id: 5, nome: "Alface Crespa Verde- 120G", tipo: "manual", modoCompraMp: "unidade", precoKg: null, custoCompraUn: 3.85, kgPorUnidadeCompra: 0.196, insumoId: null, updatedAt: null },
+      ],
+      [
+        { nome: "Rúcula", modoCompra: "kg" },
+        { nome: "Batata bolinha", modoCompra: "kg" },
+      ],
+    );
+    const nomes = sug.map((s) => s.nome);
+    expect(nomes).toContain("Rúcula (microverde)");
+    expect(nomes).not.toContain("Mix Folhas com Rúcula");
+    expect(sug.find((s) => s.nome === "Rúcula (microverde)")!.fichaIds).toEqual([1, 2]);
+    expect(sug.find((s) => s.nome === "Batata Bolinha")!.existente).toBe(true);
+    const crespa = sug.find((s) => s.nome === "Alface Crespa Verde")!;
+    expect(crespa.preco).toBe(3.85);
+    expect(crespa.kgPorUnidadeCompra).toBe(0.196);
   });
 });
 

@@ -209,19 +209,29 @@ export const custosInsumosSubRouter = router({
 
   sugestoes: custosProducaoModuleProcedure.query(async ({ ctx }) => {
     const pid = projetoIdFromCtx(ctx);
-    const fichas = await custosProdutoDb.listCustosProdutoFichas(pid);
+    const [fichas, insumos] = await Promise.all([
+      custosProdutoDb.listCustosProdutoFichas(pid),
+      insumosDb.listInsumos(pid),
+    ]);
     return sugerirInsumosDeFichas(
       fichas.map((f) => ({
         id: f.id,
         nome: f.nome,
         tipo: f.tipo,
+        categoria: f.categoria,
         modoCompraMp: f.modoCompraMp ?? "kg",
         precoKg: precoCompraKgEfetivo({
           orcamentosCompraKg: f.orcamentosCompraKg,
           precoCompraKg: num(f.precoCompraKg),
         }),
+        custoCompraUn: num(f.custoCompraUn),
+        kgPorUnidadeCompra: num(f.kgPorUnidadeCompra),
         insumoId: f.insumoId ?? null,
         updatedAt: f.updatedAt,
+      })),
+      insumos.map((i) => ({
+        nome: i.nome,
+        modoCompra: i.modoCompra === "unidade" ? ("unidade" as const) : ("kg" as const),
       })),
     );
   }),
@@ -234,7 +244,9 @@ export const custosInsumosSubRouter = router({
           .array(
             z.object({
               nome: z.string().trim().min(1).max(200),
-              preco: z.number().positive(),
+              modoCompra: z.enum(MODOS_COMPRA_MP).default("kg"),
+              preco: z.number().positive().nullable().optional(),
+              kgPorUnidadeCompra: z.number().positive().nullable().optional(),
               fichaIds: z.array(z.number().int().positive()).min(1),
             }),
           )
@@ -255,15 +267,19 @@ export const custosInsumosSubRouter = router({
           insumoId = await insumosDb.insertInsumo({
             projetoId: pid,
             nome: item.nome,
-            modoCompra: "kg",
+            modoCompra: item.modoCompra,
+            kgPorUnidadeCompra:
+              item.kgPorUnidadeCompra != null ? String(item.kgPorUnidadeCompra) : null,
           });
-          await insumosDb.registrarPrecoInsumo({
-            projetoId: pid,
-            insumoId,
-            preco: item.preco,
-            origem: "sugestao",
-            criadoPorNome: ctx.user.name || "Admin",
-          });
+          if (item.preco != null) {
+            await insumosDb.registrarPrecoInsumo({
+              projetoId: pid,
+              insumoId,
+              preco: item.preco,
+              origem: "sugestao",
+              criadoPorNome: ctx.user.name || "Admin",
+            });
+          }
           porChave.set(chave, insumoId);
           criados += 1;
         }

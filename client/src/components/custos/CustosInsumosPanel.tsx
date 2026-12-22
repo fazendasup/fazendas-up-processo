@@ -87,6 +87,7 @@ export function CustosInsumosTab() {
   const [situacao, setSituacao] = useState<Situacao>("todos");
   const [drafts, setDrafts] = useState<Record<number, string>>({});
   const [sugestoesExcluidas, setSugestoesExcluidas] = useState<Record<string, boolean>>({});
+  const [nomesSugestao, setNomesSugestao] = useState<Record<string, string>>({});
   const [form, setForm] = useState<InsumoForm | null>(null);
 
   const insumos = insumosQuery.data ?? [];
@@ -309,8 +310,9 @@ export function CustosInsumosTab() {
                   Insumos sugeridos a partir das fichas ({sugestoes.length})
                 </CardTitle>
                 <CardDescription>
-                  Agrupei as fichas de revenda por nome (ex.: «Batata Portuguesa», «… descascada», «… 500g»).
-                  Confira e crie — o preço usado é o da ficha editada mais recentemente.
+                  Agrupei as fichas por nome-base (ex.: «Batata Portuguesa», «… descascada», «… 500g») e modo de
+                  compra (kg ou unidade). Mixes ficam de fora — o custo deles vem da receita. Ajuste o nome se
+                  quiser; o preço usado é o da ficha editada mais recentemente.
                 </CardDescription>
               </div>
               <Button
@@ -319,8 +321,10 @@ export function CustosInsumosTab() {
                 onClick={() =>
                   criarSugeridos.mutate({
                     itens: sugestoesSelecionadas.map((s) => ({
-                      nome: s.nome,
+                      nome: (nomesSugestao[s.chave] ?? s.nome).trim() || s.nome,
+                      modoCompra: s.modoCompra,
                       preco: s.preco,
+                      kgPorUnidadeCompra: s.kgPorUnidadeCompra,
                       fichaIds: s.fichaIds,
                     })),
                   })
@@ -336,7 +340,7 @@ export function CustosInsumosTab() {
                 <TableRow>
                   <TableHead className="w-10" />
                   <TableHead>Insumo</TableHead>
-                  <TableHead className="text-right">R$/kg</TableHead>
+                  <TableHead className="text-right">Preço</TableHead>
                   <TableHead>Fichas que vão usar</TableHead>
                 </TableRow>
               </TableHeader>
@@ -351,10 +355,27 @@ export function CustosInsumosTab() {
                         }
                       />
                     </TableCell>
-                    <TableCell className="font-medium">{s.nome}</TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {fmtMoney(s.preco)}
-                      {s.divergente && (
+                    <TableCell className="font-medium">
+                      <Input
+                        className="h-8 min-w-[12rem]"
+                        value={nomesSugestao[s.chave] ?? s.nome}
+                        onChange={(e) => setNomesSugestao((n) => ({ ...n, [s.chave]: e.target.value }))}
+                      />
+                      {s.existente && (
+                        <Badge variant="outline" className="mt-1 text-[10px]">
+                          Liga ao insumo existente
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums whitespace-nowrap">
+                      {s.preco == null ? (
+                        <Badge variant="destructive" className="text-[10px]">
+                          Sem preço
+                        </Badge>
+                      ) : (
+                        `${fmtMoney(s.preco)}/${s.modoCompra === "unidade" ? "un" : "kg"}`
+                      )}
+                      {s.divergente && s.precoMin != null && s.precoMax != null && (
                         <Badge variant="outline" className="ml-2 text-[10px]">
                           <AlertTriangle className="h-3 w-3 mr-1 text-amber-600" />
                           {fmtMoney(s.precoMin)} – {fmtMoney(s.precoMax)}
@@ -563,6 +584,71 @@ export function CustosInsumosTab() {
           </TableBody>
         </Table>
       </div>
+
+      {fichasSemInsumo.length > 0 && insumos.length > 0 && (
+        <details className="rounded-md border p-3">
+          <summary className="cursor-pointer text-sm font-medium">
+            Produtos ainda sem insumo ({fichasSemInsumo.length}) — usam o preço da própria ficha
+          </summary>
+          <div className="mt-3 overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Produto</TableHead>
+                  <TableHead>Compra atual na ficha</TableHead>
+                  <TableHead className="w-[18rem]">Ligar a um insumo</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {fichasSemInsumo.map((r) => {
+                  const unidade = r.ficha.modoCompraMp === "unidade";
+                  const precoFicha = unidade ? r.ficha.custoCompraUn : r.ficha.precoCompraKg;
+                  const ativa = r.ficha.ativo !== false && (r.ficha.ativo as unknown) !== 0;
+                  return (
+                    <TableRow key={r.ficha.id} className={!ativa ? "opacity-60" : undefined}>
+                      <TableCell className="whitespace-normal">
+                        <span className="font-medium">{r.ficha.nome}</span>
+                        {!ativa && (
+                          <Badge variant="outline" className="ml-2 text-[10px]">
+                            Inativo
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-xs tabular-nums">
+                        {precoFicha != null && Number(precoFicha) > 0
+                          ? `${fmtMoney(Number(precoFicha))}/${unidade ? "un" : "kg"}`
+                          : "sem preço"}
+                      </TableCell>
+                      <TableCell>
+                        <Select
+                          value=""
+                          onValueChange={(v) =>
+                            vincular.mutate(
+                              { insumoId: Number(v), fichaIds: [r.ficha.id] },
+                              { onSuccess: () => toast.success(`«${r.ficha.nome}» ligado.`) },
+                            )
+                          }
+                        >
+                          <SelectTrigger className="h-8">
+                            <SelectValue placeholder="Escolher insumo…" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {insumos.map((i) => (
+                              <SelectItem key={i.id} value={String(i.id)}>
+                                {i.nome}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        </details>
+      )}
 
       <Dialog open={form != null} onOpenChange={(o) => !o && setForm(null)}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
