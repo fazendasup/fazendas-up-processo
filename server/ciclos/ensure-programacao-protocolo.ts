@@ -4,6 +4,10 @@ import { programacaoCiclos, type CicloProgramado } from "../../client/src/data/c
 import { caixasAgua, cicloCaixaExecucoes, ciclos, projetos, torres } from "../../drizzle/schema";
 import { torreEhMicroverdesCultivo, torreEhMudasOperacional } from "../../shared/mudasBandejas";
 import { closeDb, getDb } from "../db";
+import { caixasCobertasPorCicloRecorrente } from "../cicloRecorrenteDb";
+
+/** Químicas da água que o ciclo recorrente de 14 dias assume nas caixas do circuito. */
+const CHAVES_DO_CICLO_RECORRENTE = new Set<CicloProgramado["chave"]>(["infinito", "cercobin", "thyper"]);
 
 function hojeSaoPaulo(agora = new Date()): string {
   const partes = new Intl.DateTimeFormat("en-CA", {
@@ -37,7 +41,7 @@ function chaveDoCiclo(nome: string, produto: string): CicloProgramado["chave"] |
   if (bruto.includes("thyper") || bruto.includes("peroxido") || bruto.includes("h2o2")) {
     return "thyper";
   }
-  if (/\bkoh\b/.test(bruto)) return "koh";
+  if (/\bkoh\b/.test(bruto) || bruto.includes("hidroxido")) return "koh";
   if (texto(produto).trim() === "bio" || texto(nome).trim() === "bio") return "bio";
   return null;
 }
@@ -97,6 +101,7 @@ export async function ensureProgramacaoCiclosProtocolo(agora = new Date()): Prom
     .select({ id: projetos.id, nome: projetos.nome, tipo: projetos.tipo, status: projetos.status })
     .from(projetos);
   let gravados = 0;
+  const cobertasPorFazenda = await caixasCobertasPorCicloRecorrente();
 
   for (const fazenda of fazendas) {
     if (fazenda.status !== "ativo") continue;
@@ -178,13 +183,30 @@ export async function ensureProgramacaoCiclosProtocolo(agora = new Date()): Prom
         .where(and(eq(ciclos.id, ciclo.id), eq(ciclos.projetoId, fazenda.id)));
     }
 
+    const cobertas = cobertasPorFazenda.get(fazenda.id);
     for (const item of agenda) {
-      const caixaIds =
+      const caixaIdsAgenda =
         item.caixas === "nenhuma"
           ? []
           : item.caixas === "sem-mudas"
             ? caixasParaAgenda.filter((caixa) => caixa.fase !== "mudas").map((caixa) => caixa.id)
             : caixasParaAgenda.map((caixa) => caixa.id);
+      const noCicloRecorrente = cobertas != null && CHAVES_DO_CICLO_RECORRENTE.has(item.chave);
+      const caixaIds = noCicloRecorrente
+        ? caixaIdsAgenda.filter((id) => !cobertas.has(id))
+        : caixaIdsAgenda;
+      if (noCicloRecorrente && caixaIds.length === 0) {
+        // Todas as caixas desta química estão no ciclo recorrente: o avulso não agenda nada.
+        const avulsos = existentes.filter((c) => c.ativo && cicloCasaComChave(c, item.chave));
+        for (const c of avulsos) {
+          await db
+            .update(ciclos)
+            .set({ ativo: false, caixaIds: [] })
+            .where(and(eq(ciclos.id, c.id), eq(ciclos.projetoId, fazenda.id)));
+          c.ativo = false;
+        }
+        continue;
+      }
       const alvo = item.caixas === "nenhuma" ? "andar" : "caixa";
       const dados = {
         nome: item.nome,

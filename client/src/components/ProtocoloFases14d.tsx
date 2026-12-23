@@ -82,7 +82,7 @@ export default function ProtocoloFases14d() {
             />
           </div>
           <p className="text-xs text-muted-foreground">
-            KOH estoque: {protocolo.koh.estoque}. {protocolo.koh.rotina} {protocolo.koh.aviso}
+            Correção de pH com hidróxido de potássio, estoque: {protocolo.koh.estoque}. {protocolo.koh.rotina} {protocolo.koh.aviso}
           </p>
 
           <div className="flex flex-wrap gap-2">

@@ -8,7 +8,7 @@
   "ph": "5,8–6,2",
   "koh": {
     "estoque": "100 g / 1 L de água",
-    "rotina": "Somente quando o pH estiver abaixo de 5,8–6,2. Não entra na agenda.",
+    "rotina": "Correção de pH todo dia, sempre antes de qualquer outro produto (ciclo recorrente da caixa principal).",
     "aviso": "Nunca misturar o concentrado com outros químicos no mesmo recipiente.",
     "esperaMinutos": "10–15 min estável antes de H₂O₂, Infinito ou Cercobin"
   },

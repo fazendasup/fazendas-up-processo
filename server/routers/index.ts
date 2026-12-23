@@ -11,6 +11,7 @@ import { aplicacoesCaixaRouter } from "./aplicacoesCaixa";
 import { authRouter } from "./auth";
 import { caixasAguaRouter } from "./caixasAgua";
 import { ciclosRouter } from "./ciclos";
+import { cicloRecorrenteRouter } from "./cicloRecorrente";
 import { fasesConfigRouter } from "./fasesConfig";
 import { fazendaRouter } from "./fazenda";
 import { furosRouter } from "./furos";
@@ -69,6 +70,7 @@ export const appRouter = router({
   transplantios: transplantiosRouter,
   manutencoes: manutencoesRouter,
   ciclos: ciclosRouter,
+  cicloRecorrente: cicloRecorrenteRouter,
   users: usersRouter,
   receitas: receitasRouter,
   tarefas: tarefasRouter,

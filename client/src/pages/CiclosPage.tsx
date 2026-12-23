@@ -25,6 +25,7 @@ import AplicacaoSolucao from '@/components/AplicacaoSolucao';
 import ProtocoloFases14d from '@/components/ProtocoloFases14d';
 import ApontamentoOperadorCiclos from '@/components/ApontamentoOperadorCiclos';
 import CiclosTorresPainel from '@/components/CiclosTorresPainel';
+import CicloRecorrente14d from '@/components/CicloRecorrente14d';
 import {
   caldaFoliar,
   caldasNoMesmoDia,
@@ -692,6 +693,8 @@ export default function CiclosPage() {
       <main className="container py-6 max-w-6xl">
         <CiclosTorresPainel />
 
+        <CicloRecorrente14d />
+
         <ApontamentoOperadorCiclos />
 
         {/* Lista de ciclos com ativar/desativar visível (histórico preservado ao desativar). */}
@@ -1016,7 +1019,7 @@ export default function CiclosPage() {
 
                       {tipo.trim().toLowerCase() === 'solução' && (
                         <p className="mt-2 text-[11px] text-muted-foreground">
-                          Se o pH estiver baixo, corrija com KOH e espere 10–15 min estável. A dose dos outros produtos é a do tanque de 310 L ou 500 L.
+                          Se o pH estiver baixo, faça a correção de pH com hidróxido de potássio e espere 10–15 min estável. A dose dos outros produtos é a do tanque de 310 L ou 500 L.
                         </p>
                       )}
 

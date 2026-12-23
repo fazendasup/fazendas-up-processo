@@ -67,6 +67,7 @@ import {
   ymdLocalKey,
 } from '@/lib/planosPlantioOperacao';
 import { Badge } from '@/components/ui/badge';
+import { CicloRecorrenteAgendaCard } from '@/components/CicloRecorrente14d';
 import type { AgendaFocus } from '@/lib/agendaFocus';
 
 /** Dosagem vinda do cadastro do ciclo ou, em último caso, da descrição gerada automaticamente. */
@@ -1047,6 +1048,8 @@ export function HojeAgendaPanel({
                 </CardContent>
               </Card>
             )}
+
+            {view.showCiclos && focus !== 'tarefas_atrasadas' && <CicloRecorrenteAgendaCard />}
 
             {!view.showPerfisProntos && view.total === 0 && (
               <Card>

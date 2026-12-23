@@ -49,4 +49,6 @@ export async function applyRuntimeSchemaEnsures(): Promise<void> {
   await ensureSolicitacoesAlteracaoSistemaTable();
   const { ensureTestesTables } = await import("./testesDb");
   await ensureTestesTables();
+  const { ensureCicloRecorrenteTables } = await import("./cicloRecorrenteDb");
+  await ensureCicloRecorrenteTables();
 }

@@ -1782,3 +1782,60 @@ export const processamentoPerdaLancamentos = mysqlTable("processamento_perda_lan
 
 export type ProcessamentoPerdaLancamento = typeof processamentoPerdaLancamentos.$inferSelect;
 export type InsertProcessamentoPerdaLancamento = typeof processamentoPerdaLancamentos.$inferInsert;
+
+// ---- Ciclo recorrente de 14 dias (água contínua da caixa principal) ----
+export const cicloRecorrenteProtocolos = mysqlTable(
+  "ciclo_recorrente_protocolos",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    projetoId: int("projetoId").notNull(),
+    /** Caixa principal; o químico vale para o volume que circula com as conectadas. */
+    caixaAguaId: int("caixaAguaId").notNull(),
+    nome: varchar("nome", { length: 128 }).notNull(),
+    /** YYYY-MM-DD (America/Manaus) do dia 0. */
+    ancoraData: varchar("ancoraData", { length: 10 }).notNull(),
+    /** NULL = volume da caixa principal cadastrado. */
+    volumeLitros: int("volumeLitros"),
+    ativo: boolean("ativo").notNull().default(true),
+    /** ligado | desligado */
+    uvEstado: varchar("uvEstado", { length: 16 }).notNull().default("ligado"),
+    uvOffInicio: timestamp("uvOffInicio"),
+    uvPodeLigarEm: timestamp("uvPodeLigarEm"),
+    uvReligadoEm: timestamp("uvReligadoEm"),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+    updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  },
+  (t) => ({
+    uqProjetoCaixa: uniqueIndex("uq_ciclo_recorrente_projeto_caixa").on(t.projetoId, t.caixaAguaId),
+  }),
+);
+
+export type CicloRecorrenteProtocolo = typeof cicloRecorrenteProtocolos.$inferSelect;
+
+export const cicloRecorrenteEventos = mysqlTable("ciclo_recorrente_eventos", {
+  id: int("id").autoincrement().primaryKey(),
+  protocoloId: int("protocoloId").notNull(),
+  projetoId: int("projetoId").notNull(),
+  /** correcao_ph | aplicacao | uv_religado | ancora_redefinida | volume_alterado | protocolo_ativado */
+  tipo: varchar("tipo", { length: 32 }).notNull(),
+  /** hidroxido_potassio | infinito | cercobin | thyper | h2o2 */
+  produto: varchar("produto", { length: 32 }),
+  produtoNome: varchar("produtoNome", { length: 128 }),
+  dose: varchar("dose", { length: 64 }),
+  volumeLitros: int("volumeLitros"),
+  phAntes: float("phAntes"),
+  phFinal: float("phFinal"),
+  phConfirmadoEm: timestamp("phConfirmadoEm"),
+  dataHora: timestamp("dataHora").notNull(),
+  diaCiclo: int("diaCiclo"),
+  cicloInicio: varchar("cicloInicio", { length: 10 }),
+  uvOffInicio: timestamp("uvOffInicio"),
+  uvPodeLigarEm: timestamp("uvPodeLigarEm"),
+  uvReligadoEm: timestamp("uvReligadoEm"),
+  operadorId: int("operadorId"),
+  operadorNome: varchar("operadorNome", { length: 128 }),
+  observacoes: text("observacoes"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type CicloRecorrenteEvento = typeof cicloRecorrenteEventos.$inferSelect;

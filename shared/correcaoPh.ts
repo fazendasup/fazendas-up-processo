@@ -12,7 +12,7 @@
 
 // --- KOH (subir pH) ---------------------------------------------------------
 
-export const KOH_PRODUTO_NOME = "Hidróxido de potássio (KOH) P.A. — Dinâmica";
+export const KOH_PRODUTO_NOME = "Hidróxido de potássio P.A. — Dinâmica";
 
 /** Embalagem comercial típica (g). */
 export const KOH_PA_EMBALAGEM_G = 1000;

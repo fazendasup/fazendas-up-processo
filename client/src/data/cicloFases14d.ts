@@ -132,8 +132,8 @@ export function cartoesSolucao(): CartaoSolucao[] {
   return [
     {
       id: "koh",
-      nome: "KOH",
-      produto: "KOH",
+      nome: "Correção de pH",
+      produto: "Hidróxido de potássio",
       frequencia: "diaria",
       frequenciaLabel: protocolo.koh.rotina,
       fases: FASES_TODAS,
