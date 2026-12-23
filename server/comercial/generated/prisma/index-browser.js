@@ -438,6 +438,7 @@ exports.Prisma.PedidoOperacionalScalarFieldEnum = {
   sugestaoPedidoContaAzulId: 'sugestaoPedidoContaAzulId',
   snapshotConciliacao: 'snapshotConciliacao',
   observacoes: 'observacoes',
+  canalPreco: 'canalPreco',
   freteCortesia: 'freteCortesia',
   prioridadeEntrega: 'prioridadeEntrega',
   statusEnvioContaAzul: 'statusEnvioContaAzul',
@@ -1181,6 +1182,11 @@ exports.StatusConciliacaoOperacional = exports.$Enums.StatusConciliacaoOperacion
   CONCILIADO: 'CONCILIADO',
   DIVERGENTE: 'DIVERGENTE',
   VENDA_ERRADA: 'VENDA_ERRADA'
+};
+
+exports.CanalPrecoPedido = exports.$Enums.CanalPrecoPedido = {
+  SISTEMA: 'SISTEMA',
+  SITE: 'SITE'
 };
 
 exports.StatusEnvioContaAzul = exports.$Enums.StatusEnvioContaAzul = {

@@ -82,7 +82,7 @@ import {
   regraComercialEhFaturada,
   rejeitarPedidoSite as rejeitarPedidoSitePortal,
 } from "../../portal/portalAprovacao";
-import { clienteRecorrente, precoUnitarioVenda, type CanalVenda } from "@shared/precoCanal";
+import { canalDoPedido, clienteRecorrente, precoUnitarioVenda, type CanalVenda } from "@shared/precoCanal";
 import { LojaErro } from "../../portal/portalLoja";
 import {
   colapsarItensEstoqueSemanalPotes,
@@ -1845,6 +1845,7 @@ export const pedidosRouter = router({
         return {
           ...base,
           origemSite: pedidoDoSite(pedido.observacoes),
+          precoSite: pedido.canalPreco === "SITE" || pedidoDoSite(pedido.observacoes),
           itens: base.itens.map(comNomeCatalogoProduto),
           avarias: base.avarias.map(comNomeCatalogoProduto),
           alertaAvariasPendentes: alertas.get(pedido.id) ?? null,
@@ -1974,6 +1975,8 @@ export const pedidosRouter = router({
         dataEntrega: z.coerce.date(),
         tipoVenda: tipoVendaSchema,
         observacoes: z.string().optional(),
+        /** SITE = pedido que veio do site (fechado por fora, ex.: WhatsApp): preço avulso do site. */
+        canalPreco: z.enum(["SISTEMA", "SITE"]).optional(),
         freteCortesia: z.boolean().optional(),
         itens: z.array(itemPedidoInput).default([]),
         avarias: z.array(avariaPedidoInput).default([]),
@@ -2049,10 +2052,12 @@ export const pedidosRouter = router({
               include: { itens: true, avarias: true },
             })
           : null;
-        const canalPreco: CanalVenda =
-          pedidoDoSite(antes?.observacoes) || pedidoDoSite(input.observacoes)
-            ? "site"
-            : "sistema";
+        // Pedido do portal (marcador nas observações) é sempre site; manual escolhe pelo campo.
+        const canalPreco: CanalVenda = canalDoPedido({
+          marcadoPeloPortal: pedidoDoSite(antes?.observacoes) || pedidoDoSite(input.observacoes),
+          escolhido: input.canalPreco,
+          gravado: antes?.canalPreco,
+        });
         const recorrente = clienteRecorrente(
           regra
             ? { tipoVendaPadrao: regra.tipoVendaPadrao, temPrecosEspeciais: precoEspecial.size > 0 }
@@ -2068,6 +2073,7 @@ export const pedidosRouter = router({
               diaSemana: diaSemana(input.dataEntrega),
               tipoVenda: input.tipoVenda,
               observacoes: input.observacoes?.trim() || null,
+              canalPreco: canalPreco === "site" ? ("SITE" as const) : ("SISTEMA" as const),
               freteCortesia: input.freteCortesia ?? false,
               editadoPorId: usuario.id,
             };

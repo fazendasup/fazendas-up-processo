@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   MARGEM_AVULSO_PADRAO_PCT,
+  canalDoPedido,
   clienteRecorrente,
   margemAvulsoPct,
   precoAvulsoSite,
@@ -47,6 +48,18 @@ describe("precoCanal", () => {
   it("sem preço no Conta Azul não inventa valor", () => {
     expect(precoUnitarioVenda({ canal: "site", precoBase: null }).preco).toBeNull();
     expect(precoUnitarioVenda({ canal: "sistema", precoBase: 0 }).preco).toBeNull();
+  });
+
+  it("pedido manual marcado como site usa o preço avulso do site", () => {
+    expect(canalDoPedido({ marcadoPeloPortal: false })).toBe("sistema");
+    expect(canalDoPedido({ marcadoPeloPortal: false, escolhido: "SITE" })).toBe("site");
+    expect(canalDoPedido({ marcadoPeloPortal: true, escolhido: "SISTEMA" })).toBe("site");
+    // edição sem escolha mantém o canal gravado; escolha explícita vence
+    expect(canalDoPedido({ marcadoPeloPortal: false, gravado: "SITE" })).toBe("site");
+    expect(canalDoPedido({ marcadoPeloPortal: false, escolhido: "SISTEMA", gravado: "SITE" })).toBe("sistema");
+    const canal = canalDoPedido({ marcadoPeloPortal: false, escolhido: "SITE" });
+    expect(precoUnitarioVenda({ canal, precoBase: 7 }).preco).toBe(10);
+    expect(precoUnitarioVenda({ canal, precoBase: 7, recorrente: true }).preco).toBe(7);
   });
 
   it("recorrência vem do tipo de venda padrão ou de preços negociados", () => {

@@ -162,6 +162,11 @@ enum TipoVendaPedido {
   AVULSO
 }
 
+enum CanalPrecoPedido {
+  SISTEMA
+  SITE
+}
+
 enum PeriodoEntregaCliente {
   MANHA
   TARDE
@@ -700,6 +705,9 @@ model PedidoOperacional {
   sugestaoPedidoContaAzulId String?                     @map("sugestao_pedido_conta_azul_id")
   snapshotConciliacao      Json?                        @map("snapshot_conciliacao")
   observacoes              String?                      @db.Text
+  /// Canal usado para precificar: SITE = avulso do site (margem), SISTEMA = tabela Conta Azul.
+  /// Independe do marcador "Pedido pelo site" (que aciona aprovação/pagamento no portal).
+  canalPreco               CanalPrecoPedido             @default(SISTEMA) @map("canal_preco")
   freteCortesia            Boolean                      @default(false) @map("frete_cortesia")
   prioridadeEntrega        Int?                         @map("prioridade_entrega")
   statusEnvioContaAzul     StatusEnvioContaAzul         @default(NAO_ENVIADO) @map("status_envio_conta_azul")

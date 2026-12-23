@@ -66,6 +66,7 @@ import {
   type CategoriaOperacaoOuOutros,
 } from "@shared/produtoCategoriaOperacao";
 import type { DraftComandoPedidoTexto } from "@shared/comandoPedidoTexto";
+import { clienteRecorrente } from "@shared/precoCanal";
 
 type ProdutoRotulo = {
   nome?: string | null;
@@ -410,6 +411,10 @@ export function Pedidos({
   const [datasPedidos, setDatasPedidos] = useState<Record<string, string>>({});
   const [tipoVenda, setTipoVenda] = useState("");
   const [obsPedido, setObsPedido] = useState("");
+  /** SITE = pedido que veio do site mas foi fechado por fora (ex.: WhatsApp). */
+  const [canalPreco, setCanalPreco] = useState<"SISTEMA" | "SITE">("SISTEMA");
+  /** Pedido gerado pelo portal: canal fixo em site. */
+  const [pedidoEditDoPortal, setPedidoEditDoPortal] = useState(false);
   const [freteCortesia, setFreteCortesia] = useState(false);
   const [linhas, setLinhas] = useState<ProdutoLinha[]>([
     { produtoId: "", quantidade: "1", observacoes: "" },
@@ -588,6 +593,8 @@ export function Pedidos({
       setPedidoEditId(null);
       setTipoVenda("");
       setObsPedido("");
+      setCanalPreco("SISTEMA");
+      setPedidoEditDoPortal(false);
       setFreteCortesia(false);
       setLinhas([{ produtoId: "", quantidade: "1", observacoes: "" }]);
       setAvarias([]);
@@ -1207,6 +1214,13 @@ export function Pedidos({
                 <span className="rounded border border-sky-300 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-900 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-100">
                   Site
                 </span>
+              ) : (grupo.pedidos ?? []).some((p: any) => p.canalPreco === "SITE") ? (
+                <span
+                  title="Pedido lançado à mão, com preço avulso do site"
+                  className="rounded border border-sky-300 bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-900 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-100"
+                >
+                  Preço site
+                </span>
               ) : null}
               <span className="text-[11px] tabular-nums text-muted-foreground">
                 {itens.length > 0
@@ -1468,6 +1482,7 @@ export function Pedidos({
       dataEntrega: diaDate,
       tipoVenda: tipoVenda as any,
       observacoes: obsPedido,
+      canalPreco,
       freteCortesia,
       itens: itens.map(i => ({
         produtoId: i.produtoId,
@@ -1523,6 +1538,8 @@ export function Pedidos({
     setClienteBusca(String(pedido.cliente?.nome ?? ""));
     setTipoVenda(pedido.tipoVenda ?? "");
     setObsPedido(pedido.observacoes ?? "");
+    setPedidoEditDoPortal(Boolean(pedido.origemSite));
+    setCanalPreco(pedido.precoSite ? "SITE" : "SISTEMA");
     setFreteCortesia(Boolean(pedido.freteCortesia));
     setLinhas(
       (pedido.itens ?? []).length > 0
@@ -2397,6 +2414,34 @@ export function Pedidos({
                   ))}
                 </select>
               </div>
+              <div className="rounded-md border bg-muted/30 p-3">
+                <Label className="text-xs">Origem do pedido (define o preço)</Label>
+                <select
+                  className="mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm"
+                  value={pedidoEditDoPortal ? "SITE" : canalPreco}
+                  disabled={pedidoEditDoPortal}
+                  onChange={e => setCanalPreco(e.target.value as "SISTEMA" | "SITE")}
+                >
+                  <option value="SISTEMA">Sistema — preço da tabela Conta Azul</option>
+                  <option value="SITE">Veio do site (fechado por fora) — preço avulso do site</option>
+                </select>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  {pedidoEditDoPortal
+                    ? "Pedido feito pelo portal: já segue o preço do site."
+                    : canalPreco === "SITE"
+                      ? clienteRecorrente(
+                          regra
+                            ? {
+                                tipoVendaPadrao: regra.tipoVendaPadrao,
+                                temPrecosEspeciais: (regra.precosEspeciais ?? []).length > 0,
+                              }
+                            : null,
+                        )
+                        ? "Este cliente é recorrente (ou tem preço especial): o site cobra a tabela/preço especial dele, então o valor será o mesmo."
+                        : "Cliente avulso: cada item sai pelo preço que o site mostrava (tabela ÷ 0,7, ou a margem do produto). O Conta Azul recebe esse valor."
+                      : "Use “Veio do site” quando o cliente escolheu no site mas fechou pelo WhatsApp. Não aciona aprovação nem pagamento do portal."}
+                </p>
+              </div>
               <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-3 dark:border-indigo-900/60 dark:bg-indigo-950/15">
                 <Label className="text-xs font-semibold text-indigo-900 dark:text-indigo-100">
                   Observação do pedido (dia)
@@ -2656,6 +2701,8 @@ export function Pedidos({
                     onClick={() => {
                       setPedidoEditId(null);
                       setObsPedido("");
+                      setCanalPreco("SISTEMA");
+                      setPedidoEditDoPortal(false);
                       setLinhas([
                         { produtoId: "", quantidade: "1", observacoes: "" },
                       ]);

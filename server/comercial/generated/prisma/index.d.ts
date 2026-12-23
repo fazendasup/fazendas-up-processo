@@ -472,6 +472,14 @@ export const TipoVendaPedido: {
 export type TipoVendaPedido = (typeof TipoVendaPedido)[keyof typeof TipoVendaPedido]
 
 
+export const CanalPrecoPedido: {
+  SISTEMA: 'SISTEMA',
+  SITE: 'SITE'
+};
+
+export type CanalPrecoPedido = (typeof CanalPrecoPedido)[keyof typeof CanalPrecoPedido]
+
+
 export const PeriodoEntregaCliente: {
   MANHA: 'MANHA',
   TARDE: 'TARDE'
@@ -580,6 +588,10 @@ export const StatusConciliacaoContaAzul: typeof $Enums.StatusConciliacaoContaAzu
 export type TipoVendaPedido = $Enums.TipoVendaPedido
 
 export const TipoVendaPedido: typeof $Enums.TipoVendaPedido
+
+export type CanalPrecoPedido = $Enums.CanalPrecoPedido
+
+export const CanalPrecoPedido: typeof $Enums.CanalPrecoPedido
 
 export type PeriodoEntregaCliente = $Enums.PeriodoEntregaCliente
 
@@ -32622,6 +32634,7 @@ export namespace Prisma {
     pedidoContaAzulId: string | null
     sugestaoPedidoContaAzulId: string | null
     observacoes: string | null
+    canalPreco: $Enums.CanalPrecoPedido | null
     freteCortesia: boolean | null
     prioridadeEntrega: number | null
     statusEnvioContaAzul: $Enums.StatusEnvioContaAzul | null
@@ -32646,6 +32659,7 @@ export namespace Prisma {
     pedidoContaAzulId: string | null
     sugestaoPedidoContaAzulId: string | null
     observacoes: string | null
+    canalPreco: $Enums.CanalPrecoPedido | null
     freteCortesia: boolean | null
     prioridadeEntrega: number | null
     statusEnvioContaAzul: $Enums.StatusEnvioContaAzul | null
@@ -32671,6 +32685,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId: number
     snapshotConciliacao: number
     observacoes: number
+    canalPreco: number
     freteCortesia: number
     prioridadeEntrega: number
     statusEnvioContaAzul: number
@@ -32707,6 +32722,7 @@ export namespace Prisma {
     pedidoContaAzulId?: true
     sugestaoPedidoContaAzulId?: true
     observacoes?: true
+    canalPreco?: true
     freteCortesia?: true
     prioridadeEntrega?: true
     statusEnvioContaAzul?: true
@@ -32731,6 +32747,7 @@ export namespace Prisma {
     pedidoContaAzulId?: true
     sugestaoPedidoContaAzulId?: true
     observacoes?: true
+    canalPreco?: true
     freteCortesia?: true
     prioridadeEntrega?: true
     statusEnvioContaAzul?: true
@@ -32756,6 +32773,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: true
     snapshotConciliacao?: true
     observacoes?: true
+    canalPreco?: true
     freteCortesia?: true
     prioridadeEntrega?: true
     statusEnvioContaAzul?: true
@@ -32868,6 +32886,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId: string | null
     snapshotConciliacao: JsonValue | null
     observacoes: string | null
+    canalPreco: $Enums.CanalPrecoPedido
     freteCortesia: boolean
     prioridadeEntrega: number | null
     statusEnvioContaAzul: $Enums.StatusEnvioContaAzul
@@ -32912,6 +32931,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: boolean
     snapshotConciliacao?: boolean
     observacoes?: boolean
+    canalPreco?: boolean
     freteCortesia?: boolean
     prioridadeEntrega?: boolean
     statusEnvioContaAzul?: boolean
@@ -32949,6 +32969,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: boolean
     snapshotConciliacao?: boolean
     observacoes?: boolean
+    canalPreco?: boolean
     freteCortesia?: boolean
     prioridadeEntrega?: boolean
     statusEnvioContaAzul?: boolean
@@ -32961,7 +32982,7 @@ export namespace Prisma {
     atualizadoEm?: boolean
   }
 
-  export type PedidoOperacionalOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "clienteId" | "contaAzulCustomerId" | "dataEntrega" | "diaSemana" | "tipoVenda" | "status" | "statusConciliacao" | "pedidoContaAzulId" | "sugestaoPedidoContaAzulId" | "snapshotConciliacao" | "observacoes" | "freteCortesia" | "prioridadeEntrega" | "statusEnvioContaAzul" | "contaAzulEnvioExternalId" | "enviadoContaAzulEm" | "ultimoErroEnvioCa" | "criadoPorId" | "editadoPorId" | "criadoEm" | "atualizadoEm", ExtArgs["result"]["pedidoOperacional"]>
+  export type PedidoOperacionalOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "clienteId" | "contaAzulCustomerId" | "dataEntrega" | "diaSemana" | "tipoVenda" | "status" | "statusConciliacao" | "pedidoContaAzulId" | "sugestaoPedidoContaAzulId" | "snapshotConciliacao" | "observacoes" | "canalPreco" | "freteCortesia" | "prioridadeEntrega" | "statusEnvioContaAzul" | "contaAzulEnvioExternalId" | "enviadoContaAzulEm" | "ultimoErroEnvioCa" | "criadoPorId" | "editadoPorId" | "criadoEm" | "atualizadoEm", ExtArgs["result"]["pedidoOperacional"]>
   export type PedidoOperacionalInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     cliente?: boolean | PedidoOperacional$clienteArgs<ExtArgs>
     criadoPor?: boolean | PedidoOperacional$criadoPorArgs<ExtArgs>
@@ -33001,6 +33022,11 @@ export namespace Prisma {
       sugestaoPedidoContaAzulId: string | null
       snapshotConciliacao: Prisma.JsonValue | null
       observacoes: string | null
+      /**
+       * Canal usado para precificar: SITE = avulso do site (margem), SISTEMA = tabela Conta Azul.
+       * Independe do marcador "Pedido pelo site" (que aciona aprovação/pagamento no portal).
+       */
+      canalPreco: $Enums.CanalPrecoPedido
       freteCortesia: boolean
       prioridadeEntrega: number | null
       statusEnvioContaAzul: $Enums.StatusEnvioContaAzul
@@ -33404,6 +33430,7 @@ export namespace Prisma {
     readonly sugestaoPedidoContaAzulId: FieldRef<"PedidoOperacional", 'String'>
     readonly snapshotConciliacao: FieldRef<"PedidoOperacional", 'Json'>
     readonly observacoes: FieldRef<"PedidoOperacional", 'String'>
+    readonly canalPreco: FieldRef<"PedidoOperacional", 'CanalPrecoPedido'>
     readonly freteCortesia: FieldRef<"PedidoOperacional", 'Boolean'>
     readonly prioridadeEntrega: FieldRef<"PedidoOperacional", 'Int'>
     readonly statusEnvioContaAzul: FieldRef<"PedidoOperacional", 'StatusEnvioContaAzul'>
@@ -54527,6 +54554,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId: 'sugestaoPedidoContaAzulId',
     snapshotConciliacao: 'snapshotConciliacao',
     observacoes: 'observacoes',
+    canalPreco: 'canalPreco',
     freteCortesia: 'freteCortesia',
     prioridadeEntrega: 'prioridadeEntrega',
     statusEnvioContaAzul: 'statusEnvioContaAzul',
@@ -55554,6 +55582,13 @@ export namespace Prisma {
    * Reference to a field of type 'StatusConciliacaoOperacional'
    */
   export type EnumStatusConciliacaoOperacionalFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'StatusConciliacaoOperacional'>
+    
+
+
+  /**
+   * Reference to a field of type 'CanalPrecoPedido'
+   */
+  export type EnumCanalPrecoPedidoFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CanalPrecoPedido'>
     
 
 
@@ -57788,6 +57823,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: StringNullableFilter<"PedidoOperacional"> | string | null
     snapshotConciliacao?: JsonNullableFilter<"PedidoOperacional">
     observacoes?: StringNullableFilter<"PedidoOperacional"> | string | null
+    canalPreco?: EnumCanalPrecoPedidoFilter<"PedidoOperacional"> | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFilter<"PedidoOperacional"> | boolean
     prioridadeEntrega?: IntNullableFilter<"PedidoOperacional"> | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFilter<"PedidoOperacional"> | $Enums.StatusEnvioContaAzul
@@ -57822,6 +57858,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: SortOrderInput | SortOrder
     snapshotConciliacao?: SortOrderInput | SortOrder
     observacoes?: SortOrderInput | SortOrder
+    canalPreco?: SortOrder
     freteCortesia?: SortOrder
     prioridadeEntrega?: SortOrderInput | SortOrder
     statusEnvioContaAzul?: SortOrder
@@ -57860,6 +57897,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: StringNullableFilter<"PedidoOperacional"> | string | null
     snapshotConciliacao?: JsonNullableFilter<"PedidoOperacional">
     observacoes?: StringNullableFilter<"PedidoOperacional"> | string | null
+    canalPreco?: EnumCanalPrecoPedidoFilter<"PedidoOperacional"> | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFilter<"PedidoOperacional"> | boolean
     prioridadeEntrega?: IntNullableFilter<"PedidoOperacional"> | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFilter<"PedidoOperacional"> | $Enums.StatusEnvioContaAzul
@@ -57894,6 +57932,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: SortOrderInput | SortOrder
     snapshotConciliacao?: SortOrderInput | SortOrder
     observacoes?: SortOrderInput | SortOrder
+    canalPreco?: SortOrder
     freteCortesia?: SortOrder
     prioridadeEntrega?: SortOrderInput | SortOrder
     statusEnvioContaAzul?: SortOrder
@@ -57927,6 +57966,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: StringNullableWithAggregatesFilter<"PedidoOperacional"> | string | null
     snapshotConciliacao?: JsonNullableWithAggregatesFilter<"PedidoOperacional">
     observacoes?: StringNullableWithAggregatesFilter<"PedidoOperacional"> | string | null
+    canalPreco?: EnumCanalPrecoPedidoWithAggregatesFilter<"PedidoOperacional"> | $Enums.CanalPrecoPedido
     freteCortesia?: BoolWithAggregatesFilter<"PedidoOperacional"> | boolean
     prioridadeEntrega?: IntNullableWithAggregatesFilter<"PedidoOperacional"> | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulWithAggregatesFilter<"PedidoOperacional"> | $Enums.StatusEnvioContaAzul
@@ -61870,6 +61910,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -61902,6 +61943,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -61930,6 +61972,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -61962,6 +62005,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -61992,6 +62036,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -62015,6 +62060,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -62038,6 +62084,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -65910,6 +65957,13 @@ export namespace Prisma {
     not?: NestedEnumStatusConciliacaoOperacionalFilter<$PrismaModel> | $Enums.StatusConciliacaoOperacional
   }
 
+  export type EnumCanalPrecoPedidoFilter<$PrismaModel = never> = {
+    equals?: $Enums.CanalPrecoPedido | EnumCanalPrecoPedidoFieldRefInput<$PrismaModel>
+    in?: $Enums.CanalPrecoPedido[]
+    notIn?: $Enums.CanalPrecoPedido[]
+    not?: NestedEnumCanalPrecoPedidoFilter<$PrismaModel> | $Enums.CanalPrecoPedido
+  }
+
   export type EnumStatusEnvioContaAzulFilter<$PrismaModel = never> = {
     equals?: $Enums.StatusEnvioContaAzul | EnumStatusEnvioContaAzulFieldRefInput<$PrismaModel>
     in?: $Enums.StatusEnvioContaAzul[]
@@ -65956,6 +66010,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: SortOrder
     snapshotConciliacao?: SortOrder
     observacoes?: SortOrder
+    canalPreco?: SortOrder
     freteCortesia?: SortOrder
     prioridadeEntrega?: SortOrder
     statusEnvioContaAzul?: SortOrder
@@ -65985,6 +66040,7 @@ export namespace Prisma {
     pedidoContaAzulId?: SortOrder
     sugestaoPedidoContaAzulId?: SortOrder
     observacoes?: SortOrder
+    canalPreco?: SortOrder
     freteCortesia?: SortOrder
     prioridadeEntrega?: SortOrder
     statusEnvioContaAzul?: SortOrder
@@ -66009,6 +66065,7 @@ export namespace Prisma {
     pedidoContaAzulId?: SortOrder
     sugestaoPedidoContaAzulId?: SortOrder
     observacoes?: SortOrder
+    canalPreco?: SortOrder
     freteCortesia?: SortOrder
     prioridadeEntrega?: SortOrder
     statusEnvioContaAzul?: SortOrder
@@ -66054,6 +66111,16 @@ export namespace Prisma {
     _count?: NestedIntFilter<$PrismaModel>
     _min?: NestedEnumStatusConciliacaoOperacionalFilter<$PrismaModel>
     _max?: NestedEnumStatusConciliacaoOperacionalFilter<$PrismaModel>
+  }
+
+  export type EnumCanalPrecoPedidoWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.CanalPrecoPedido | EnumCanalPrecoPedidoFieldRefInput<$PrismaModel>
+    in?: $Enums.CanalPrecoPedido[]
+    notIn?: $Enums.CanalPrecoPedido[]
+    not?: NestedEnumCanalPrecoPedidoWithAggregatesFilter<$PrismaModel> | $Enums.CanalPrecoPedido
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumCanalPrecoPedidoFilter<$PrismaModel>
+    _max?: NestedEnumCanalPrecoPedidoFilter<$PrismaModel>
   }
 
   export type EnumStatusEnvioContaAzulWithAggregatesFilter<$PrismaModel = never> = {
@@ -69685,6 +69752,10 @@ export namespace Prisma {
     set?: $Enums.StatusConciliacaoOperacional
   }
 
+  export type EnumCanalPrecoPedidoFieldUpdateOperationsInput = {
+    set?: $Enums.CanalPrecoPedido
+  }
+
   export type EnumStatusEnvioContaAzulFieldUpdateOperationsInput = {
     set?: $Enums.StatusEnvioContaAzul
   }
@@ -70979,6 +71050,13 @@ export namespace Prisma {
     not?: NestedEnumStatusConciliacaoOperacionalFilter<$PrismaModel> | $Enums.StatusConciliacaoOperacional
   }
 
+  export type NestedEnumCanalPrecoPedidoFilter<$PrismaModel = never> = {
+    equals?: $Enums.CanalPrecoPedido | EnumCanalPrecoPedidoFieldRefInput<$PrismaModel>
+    in?: $Enums.CanalPrecoPedido[]
+    notIn?: $Enums.CanalPrecoPedido[]
+    not?: NestedEnumCanalPrecoPedidoFilter<$PrismaModel> | $Enums.CanalPrecoPedido
+  }
+
   export type NestedEnumStatusEnvioContaAzulFilter<$PrismaModel = never> = {
     equals?: $Enums.StatusEnvioContaAzul | EnumStatusEnvioContaAzulFieldRefInput<$PrismaModel>
     in?: $Enums.StatusEnvioContaAzul[]
@@ -71014,6 +71092,16 @@ export namespace Prisma {
     _count?: NestedIntFilter<$PrismaModel>
     _min?: NestedEnumStatusConciliacaoOperacionalFilter<$PrismaModel>
     _max?: NestedEnumStatusConciliacaoOperacionalFilter<$PrismaModel>
+  }
+
+  export type NestedEnumCanalPrecoPedidoWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.CanalPrecoPedido | EnumCanalPrecoPedidoFieldRefInput<$PrismaModel>
+    in?: $Enums.CanalPrecoPedido[]
+    notIn?: $Enums.CanalPrecoPedido[]
+    not?: NestedEnumCanalPrecoPedidoWithAggregatesFilter<$PrismaModel> | $Enums.CanalPrecoPedido
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumCanalPrecoPedidoFilter<$PrismaModel>
+    _max?: NestedEnumCanalPrecoPedidoFilter<$PrismaModel>
   }
 
   export type NestedEnumStatusEnvioContaAzulWithAggregatesFilter<$PrismaModel = never> = {
@@ -71360,6 +71448,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -71391,6 +71480,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -71428,6 +71518,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -71459,6 +71550,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -71871,6 +71963,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: StringNullableFilter<"PedidoOperacional"> | string | null
     snapshotConciliacao?: JsonNullableFilter<"PedidoOperacional">
     observacoes?: StringNullableFilter<"PedidoOperacional"> | string | null
+    canalPreco?: EnumCanalPrecoPedidoFilter<"PedidoOperacional"> | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFilter<"PedidoOperacional"> | boolean
     prioridadeEntrega?: IntNullableFilter<"PedidoOperacional"> | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFilter<"PedidoOperacional"> | $Enums.StatusEnvioContaAzul
@@ -72544,6 +72637,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -72574,6 +72668,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -75923,6 +76018,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -75954,6 +76050,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -76024,6 +76121,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -76055,6 +76153,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -78732,6 +78831,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -78763,6 +78863,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -78891,6 +78992,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -78922,6 +79024,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -79040,6 +79143,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -79071,6 +79175,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -79315,6 +79420,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -79346,6 +79452,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -79592,6 +79699,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -79623,6 +79731,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -79711,6 +79820,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -79742,6 +79852,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -79921,6 +80032,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -79951,6 +80063,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -80164,6 +80277,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -80195,6 +80309,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -80283,6 +80398,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -80314,6 +80430,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -81310,6 +81427,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -81334,6 +81452,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -81557,6 +81676,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -81588,6 +81708,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -81617,6 +81738,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -81639,6 +81761,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -81670,6 +81793,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -81699,6 +81823,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -82184,6 +82309,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -82455,6 +82581,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -82485,6 +82612,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -82514,6 +82642,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -83637,6 +83766,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: string | null
+    canalPreco?: $Enums.CanalPrecoPedido
     freteCortesia?: boolean
     prioridadeEntrega?: number | null
     statusEnvioContaAzul?: $Enums.StatusEnvioContaAzul
@@ -83703,6 +83833,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -83733,6 +83864,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul
@@ -83762,6 +83894,7 @@ export namespace Prisma {
     sugestaoPedidoContaAzulId?: NullableStringFieldUpdateOperationsInput | string | null
     snapshotConciliacao?: NullableJsonNullValueInput | InputJsonValue
     observacoes?: NullableStringFieldUpdateOperationsInput | string | null
+    canalPreco?: EnumCanalPrecoPedidoFieldUpdateOperationsInput | $Enums.CanalPrecoPedido
     freteCortesia?: BoolFieldUpdateOperationsInput | boolean
     prioridadeEntrega?: NullableIntFieldUpdateOperationsInput | number | null
     statusEnvioContaAzul?: EnumStatusEnvioContaAzulFieldUpdateOperationsInput | $Enums.StatusEnvioContaAzul

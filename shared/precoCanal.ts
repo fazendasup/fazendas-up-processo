@@ -43,6 +43,20 @@ export function precoAvulsoSite(precoBase: unknown, margemOverride: unknown): nu
   return preco > 0 ? preco : null;
 }
 
+/**
+ * Canal que precifica um pedido do ERP. Pedido do portal (marcador nas observações) é sempre
+ * "site"; pedido lançado à mão pode ser marcado como site (cliente fechou pelo WhatsApp).
+ * Sem escolha na edição, mantém o canal já gravado.
+ */
+export function canalDoPedido(input: {
+  marcadoPeloPortal: boolean;
+  escolhido?: "SISTEMA" | "SITE" | null;
+  gravado?: "SISTEMA" | "SITE" | null;
+}): CanalVenda {
+  if (input.marcadoPeloPortal) return "site";
+  return (input.escolhido ?? input.gravado ?? "SISTEMA") === "SITE" ? "site" : "sistema";
+}
+
 /** Cliente com regra recorrente/plano ou com preço negociado não é "avulso". */
 export function clienteRecorrente(
   regra: { tipoVendaPadrao?: string | null; temPrecosEspeciais?: boolean } | null | undefined,
