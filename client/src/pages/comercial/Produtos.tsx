@@ -11,7 +11,7 @@ import {
   categoriaOperacaoDoProduto,
 } from "@shared/produtoCategoriaOperacao";
 import { ehMixReceita } from "@shared/custosInsumo";
-import { acrescimoAvulsoPct, precoAvulsoSite } from "@shared/precoCanal";
+import { margemAvulsoPct, precoAvulsoSite } from "@shared/precoCanal";
 import { PageHeader } from "@/components/comercial/ui/PageHeader";
 import { ImportarContaAzulCard } from "@/components/comercial/produtos/ImportarContaAzulCard";
 import {
@@ -470,7 +470,7 @@ function ProdutoDetalhe({
   const fatorAtual = numOuNull(produto.fatorCompraUnidade);
   const rendAtual = numOuNull(produto.rendimentoPorKg);
 
-  const acrescimoSite = acrescimoAvulsoPct(produto.margemSite);
+  const margemSite = margemAvulsoPct(produto.margemSite);
   const precoSite = precoAvulsoSite(produto.precoBase, produto.margemSite);
 
   const [categoria, setCategoria] = useState(produto.categoria ?? "");
@@ -607,7 +607,7 @@ function ProdutoDetalhe({
                   </div>
                   <div className="rounded-md border bg-muted/40 px-2 py-1.5">
                     <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                      Site avulso (+{acrescimoSite.toLocaleString("pt-BR")}%)
+                      Site avulso (margem {margemSite.toLocaleString("pt-BR")}%)
                     </p>
                     <p className="font-semibold tabular-nums">{fmtMoney(precoSite)}</p>
                   </div>

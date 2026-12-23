@@ -1,29 +1,32 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACRESCIMO_AVULSO_PADRAO_PCT,
+  MARGEM_AVULSO_PADRAO_PCT,
   clienteRecorrente,
+  margemAvulsoPct,
   precoAvulsoSite,
   precoUnitarioVenda,
 } from "./precoCanal";
 
 describe("precoCanal", () => {
-  it("avulso no site paga tabela + 30% por padrão", () => {
-    expect(ACRESCIMO_AVULSO_PADRAO_PCT).toBe(30);
-    expect(precoAvulsoSite(10, null)).toBe(13);
-    expect(precoUnitarioVenda({ canal: "site", precoBase: 10 })).toEqual({
-      preco: 13,
+  it("avulso no site divide por 0,7 (margem 30%) por padrão", () => {
+    expect(MARGEM_AVULSO_PADRAO_PCT).toBe(30);
+    expect(precoAvulsoSite(7, null)).toBe(10);
+    expect(precoAvulsoSite(10, null)).toBe(14.29);
+    expect(precoUnitarioVenda({ canal: "site", precoBase: 7 })).toEqual({
+      preco: 10,
       origem: "avulso_site",
     });
   });
 
-  it("acréscimo por produto sobrepõe o padrão (0 = sem acréscimo)", () => {
-    expect(precoAvulsoSite(10, 20)).toBe(12);
+  it("margem por produto sobrepõe o padrão (0 = sem margem, >=100 cai no padrão)", () => {
+    expect(precoAvulsoSite(8, 20)).toBe(10);
     expect(precoAvulsoSite(10, 0)).toBe(10);
-    expect(precoAvulsoSite("8.90", "30")).toBe(11.57);
+    expect(precoAvulsoSite("8.90", "30")).toBe(12.71);
+    expect(margemAvulsoPct(100)).toBe(30);
   });
 
   it("sistema usa a tabela do Conta Azul", () => {
-    expect(precoUnitarioVenda({ canal: "sistema", precoBase: 10, acrescimoAvulsoOverride: 30 })).toEqual({
+    expect(precoUnitarioVenda({ canal: "sistema", precoBase: 10, margemSite: 30 })).toEqual({
       preco: 10,
       origem: "conta_azul",
     });

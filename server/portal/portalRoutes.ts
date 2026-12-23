@@ -23,7 +23,7 @@ import { aceitarContrato, lerConta, minimoDaConta, salvarConta } from "./portalC
 import { lerProgramacao, salvarProgramacao } from "./portalProgramacao";
 import { fichaDoProduto, grupoEfetivo, normalizarNomeGrupo } from "./vitrineCopy";
 import { pesoDoProduto } from "./produtoPeso";
-import { acrescimoAvulsoPct, clienteRecorrente, precoAvulsoSite, precoUnitarioVenda } from "@shared/precoCanal";
+import { clienteRecorrente, margemAvulsoPct, precoAvulsoSite, precoUnitarioVenda } from "@shared/precoCanal";
 import { alinharFotosDeEstoque, bytesDaFoto, cnpjValido, formatarCnpj, jpegDaFotoEnviada, jpegValido, LojaErro, preencherFichasDaVitrine, produtoVisivelNaLoja, reenviarCadastro, registrarEmpresa } from "./portalLoja";
 import { baixarDocumentoCliente, DocumentoErro, lembrarTitulosDoCliente } from "./portalDocumentos";
 import {
@@ -128,7 +128,7 @@ function precoNoSite(
   return precoUnitarioVenda({
     canal: "site",
     precoBase: produto.precoBase,
-    acrescimoAvulsoOverride: produto.margemSite,
+    margemSite: produto.margemSite,
     precoEspecial: cliente.especiais.get(produto.id),
     recorrente: cliente.recorrente,
   }).preco;
@@ -1661,7 +1661,7 @@ export function registerPortalRoutes(app: Express): void {
             preco: base,
             precoSite: precoAvulsoSite(base, margem),
             margemSite: margem,
-            acrescimoAvulsoPct: acrescimoAvulsoPct(margem),
+            margemEfetiva: margemAvulsoPct(margem),
             imagemUrl: produto.imagemUrl || ficha.foto,
             unidade: produto.modoCompra === "KG" ? "kg" : "un",
             peso: pesoDoProduto(produto.nome, produto.modoCompra),
@@ -1714,8 +1714,8 @@ export function registerPortalRoutes(app: Express): void {
       .object({
         naLoja: z.boolean().optional(),
         exclusivo: z.boolean().optional(),
-        // precoBase só via Conta Azul. margemSite = acréscimo % do avulso (null = padrão da loja).
-        margemSite: z.number().min(-90).max(300).nullable().optional(),
+        // precoBase só via Conta Azul. margemSite = margem % sobre o preço do site (null = padrão 30%, ÷ 0,7).
+        margemSite: z.number().min(-500).max(99.99).nullable().optional(),
         imagemUrl: z.string().max(500).nullable().optional(),
         descricao: z.string().trim().max(400).optional(),
         aplicacao: z.string().trim().max(240).optional(),
@@ -1783,7 +1783,7 @@ export function registerPortalRoutes(app: Express): void {
         preco: baseResp,
         precoSite: precoAvulsoSite(baseResp, margemResp),
         margemSite: margemResp,
-        acrescimoAvulsoPct: acrescimoAvulsoPct(margemResp),
+        margemEfetiva: margemAvulsoPct(margemResp),
         imagemUrl: atualizado.imagemUrl,
         descricao: atualizado.descricaoLoja,
         aplicacao: atualizado.aplicacaoLoja,

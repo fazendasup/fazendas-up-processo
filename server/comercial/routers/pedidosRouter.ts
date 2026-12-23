@@ -2108,7 +2108,7 @@ export const pedidosRouter = router({
                   const preco = precoUnitarioVenda({
                     canal: canalPreco,
                     precoBase: produto.precoBase,
-                    acrescimoAvulsoOverride: produto.margemSite,
+                    margemSite: produto.margemSite,
                     precoEspecial: especial,
                     recorrente,
                   }).preco;

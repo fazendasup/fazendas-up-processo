@@ -1,12 +1,13 @@
 /**
  * Preço de venda por canal. O preço de tabela (precoBase) vem SEMPRE do Conta Azul
- * e é o preço da compra recorrente. Compra avulsa pelo site paga um acréscimo %.
+ * e é o preço da compra recorrente. Compra avulsa pelo site aplica margem sobre o
+ * preço final: `preçoSite = precoBase ÷ (1 − margem/100)` (ex.: 30% → ÷ 0,7).
  *
  * Ordem: preço especial do cliente (regra comercial) → cliente recorrente paga
- * a tabela do Conta Azul → avulso no site paga tabela × (1 + acréscimo%).
+ * a tabela do Conta Azul → avulso no site paga tabela ÷ (1 − margem%).
  */
 
-export const ACRESCIMO_AVULSO_PADRAO_PCT = 30;
+export const MARGEM_AVULSO_PADRAO_PCT = 30;
 
 export type CanalVenda = "sistema" | "site";
 export type OrigemPreco = "especial" | "conta_azul" | "avulso_site";
@@ -23,18 +24,22 @@ function positivo(v: unknown): number | null {
   return Number.isFinite(n) && n > 0 ? arred2(n) : null;
 }
 
-/** `override` null/undefined = padrão da loja; 0 = sem acréscimo. */
-export function acrescimoAvulsoPct(override: unknown): number {
-  if (override == null || override === "") return ACRESCIMO_AVULSO_PADRAO_PCT;
+/** `override` null/undefined = margem padrão da loja (30%); 0 = sem margem (tabela). */
+export function margemAvulsoPct(override: unknown): number {
+  if (override == null || override === "") return MARGEM_AVULSO_PADRAO_PCT;
   const n = Number(override);
-  return Number.isFinite(n) ? n : ACRESCIMO_AVULSO_PADRAO_PCT;
+  if (!Number.isFinite(n) || n >= 100) return MARGEM_AVULSO_PADRAO_PCT;
+  return n;
 }
 
-export function precoAvulsoSite(precoBase: unknown, override: unknown): number | null {
+export function precoAvulsoSite(precoBase: unknown, margemOverride: unknown): number | null {
   const base = positivo(precoBase);
   if (base == null) return null;
-  const pct = acrescimoAvulsoPct(override);
-  const preco = arred2(base * (1 + pct / 100));
+  const m = margemAvulsoPct(margemOverride);
+  if (m === 0) return base;
+  const denominador = 1 - m / 100;
+  if (denominador <= 1e-9) return null;
+  const preco = arred2(base / denominador);
   return preco > 0 ? preco : null;
 }
 
@@ -50,8 +55,8 @@ export function clienteRecorrente(
 export function precoUnitarioVenda(input: {
   canal: CanalVenda;
   precoBase: unknown;
-  /** margemSite do produto, interpretado como acréscimo % sobre a tabela. */
-  acrescimoAvulsoOverride?: unknown;
+  /** `margemSite` do produto (null = margem padrão de 30%, fórmula base ÷ (1 − m/100)). */
+  margemSite?: unknown;
   precoEspecial?: unknown;
   recorrente?: boolean;
 }): { preco: number | null; origem: OrigemPreco } {
@@ -59,7 +64,7 @@ export function precoUnitarioVenda(input: {
   if (especial != null) return { preco: especial, origem: "especial" };
   if (input.canal === "site" && !input.recorrente) {
     return {
-      preco: precoAvulsoSite(input.precoBase, input.acrescimoAvulsoOverride),
+      preco: precoAvulsoSite(input.precoBase, input.margemSite),
       origem: "avulso_site",
     };
   }
