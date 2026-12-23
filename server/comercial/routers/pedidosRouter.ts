@@ -81,6 +81,7 @@ import {
   regraComercialEhFaturada,
   rejeitarPedidoSite as rejeitarPedidoSitePortal,
 } from "../../portal/portalAprovacao";
+import { CARENCIA_INADIMPLENCIA_DIAS_UTEIS } from "../lib/inadimplencia-carencia.js";
 import { canalDoPedido, clienteRecorrente, precoUnitarioVenda, type CanalVenda } from "@shared/precoCanal";
 import { LojaErro } from "../../portal/portalLoja";
 import {
@@ -5164,6 +5165,121 @@ export const pedidosRouter = router({
               : "Falha ao consultar títulos em atraso.",
         });
       }
+    }),
+
+  /**
+   * Página de inadimplentes: clientes com título vencido há mais de 2 dias úteis (Conta Azul),
+   * cruzados com os pedidos da semana que contém `dia` (para cobrar antes de entregar).
+   */
+  inadimplentesLista: comercialProcedure
+    .input(
+      z.object({
+        dia: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        forcarAtualizacao: z.boolean().optional(),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      const { listarClientesInadimplentesCa } = await import(
+        "../lib/cliente-inadimplencia-ca.js"
+      );
+      let inadimplentes;
+      try {
+        inadimplentes = await listarClientesInadimplentesCa({
+          forceRefresh: input.forcarAtualizacao,
+        });
+      } catch (error) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message:
+            error instanceof Error
+              ? error.message
+              : "Falha ao consultar inadimplência no Conta Azul.",
+        });
+      }
+
+      const ref = new Date(`${input.dia}T12:00:00`);
+      const inicio = inicioSemana(ref);
+      const fim = fimSemana(ref);
+      const ids = inadimplentes.map(c => c.contaAzulCustomerId);
+      const ocultarValores = deveOcultarValores(ctx);
+
+      const [clientesDb, pedidos] = ids.length
+        ? await Promise.all([
+            ctx.prisma!.cliente.findMany({
+              where: { externalId: { in: ids } },
+              select: { externalId: true, nome: true, telefoneWhatsapp: true },
+            }),
+            ctx.prisma!.pedidoOperacional.findMany({
+              where: {
+                contaAzulCustomerId: { in: ids },
+                dataEntrega: { gte: inicio, lte: fim },
+                status: { not: "CANCELADO" },
+              },
+              select: {
+                contaAzulCustomerId: true,
+                dataEntrega: true,
+                itens: { select: { quantidade: true, precoUnit: true } },
+              },
+              orderBy: { dataEntrega: "asc" },
+            }),
+          ])
+        : [[], []];
+
+      const clientePorId = new Map(
+        clientesDb.map(c => [c.externalId as string, c]),
+      );
+      const pedidosPorCliente = new Map<
+        string,
+        { quantidade: number; proximaEntrega: Date; valor: number }
+      >();
+      for (const p of pedidos) {
+        const valor = p.itens.reduce(
+          (soma, i) => soma + Number(i.quantidade) * Number(i.precoUnit ?? 0),
+          0,
+        );
+        const atual = pedidosPorCliente.get(p.contaAzulCustomerId);
+        if (atual) {
+          atual.quantidade += 1;
+          atual.valor += valor;
+        } else {
+          pedidosPorCliente.set(p.contaAzulCustomerId, {
+            quantidade: 1,
+            proximaEntrega: p.dataEntrega,
+            valor,
+          });
+        }
+      }
+
+      const clientes = inadimplentes
+        .map(c => {
+          const db = clientePorId.get(c.contaAzulCustomerId);
+          const semana = pedidosPorCliente.get(c.contaAzulCustomerId);
+          return {
+            ...c,
+            clienteNome: db?.nome ?? c.clienteNome,
+            telefoneWhatsapp: db?.telefoneWhatsapp?.trim() || null,
+            pedidosSemana: semana
+              ? {
+                  quantidade: semana.quantidade,
+                  proximaEntrega: semana.proximaEntrega,
+                  valor: ocultarValores
+                    ? null
+                    : Math.round(semana.valor * 100) / 100,
+                }
+              : null,
+          };
+        })
+        .sort(
+          (a, b) =>
+            Number(Boolean(b.pedidosSemana)) - Number(Boolean(a.pedidosSemana)) ||
+            b.valorEmAberto - a.valorEmAberto,
+        );
+
+      return {
+        semana: { inicio, fim },
+        carenciaDiasUteis: CARENCIA_INADIMPLENCIA_DIAS_UTEIS,
+        clientes,
+      };
     }),
 
   /** Extrato a receber Conta Azul só deste cliente (para PDF). */

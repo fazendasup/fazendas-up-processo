@@ -49,6 +49,7 @@ import {
   InadimplenciaClienteBadge,
   useInadimplenciaResumo,
 } from "@/components/comercial/InadimplenciaClienteBadge";
+import { PedidosInadimplentesPanel } from "@/components/comercial/PedidosInadimplentesPanel";
 import { useSyncContaAzul } from "@/hooks/useSyncContaAzul";
 import { SearchMultiSelect, SearchSelect } from "@/components/ui/search-select";
 import {
@@ -345,6 +346,7 @@ type PedidosTab =
   | "agenda"
   | "estoqueSemana"
   | "conciliacao"
+  | "inadimplentes"
   | "regras"
   | "compras";
 
@@ -445,6 +447,7 @@ export function Pedidos({
     if (!perfilOperacionalRestrito) return;
     const bloqueada =
       aba === "conciliacao" ||
+      aba === "inadimplentes" ||
       aba === "regras" ||
       aba === "compras" ||
       (aba === "estoqueSemana" && !podeVerEstoqueSemana);
@@ -1744,9 +1747,22 @@ export function Pedidos({
             </TabsTrigger>
           )}
           {!perfilOperacionalRestrito && (
+            <TabsTrigger value="inadimplentes">Inadimplentes</TabsTrigger>
+          )}
+          {!perfilOperacionalRestrito && (
             <TabsTrigger value="regras">Regras comerciais</TabsTrigger>
           )}
         </TabsList>
+
+        {!perfilOperacionalRestrito && (
+          <TabsContent value="inadimplentes" className="space-y-3">
+            <PedidosInadimplentesPanel
+              dia={dia}
+              semanaRotulo={semanaRotulo}
+              podeVerValores={podeVerValores}
+            />
+          </TabsContent>
+        )}
 
         <TabsContent value="operacional" className="space-y-3">
           <Card>

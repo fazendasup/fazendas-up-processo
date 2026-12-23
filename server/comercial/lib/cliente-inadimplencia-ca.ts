@@ -13,6 +13,7 @@ import {
 } from "../integrations/conta-azul/conta-azul-date-window";
 import { ensureValidAccessToken } from "../integrations/conta-azul/sync.service";
 import { logger } from "../lib/logger";
+import { diasCorridosDeAtraso, passouCarenciaInadimplencia } from "./inadimplencia-carencia";
 
 export type TituloReceberCa = {
   id: string;
@@ -288,6 +289,62 @@ export async function listarTitulosEmAtrasoCa(opts?: {
   return itens;
 }
 
+/**
+ * Títulos em inadimplência: em atraso no Conta Azul E já além de 2 dias úteis do vencimento
+ * (a baixa costuma ser feita até 1 dia útil depois do pagamento).
+ */
+export async function listarTitulosInadimplentesCa(opts?: {
+  forceRefresh?: boolean;
+}): Promise<TituloReceberCa[]> {
+  const hoje = isoHoje();
+  const atrasados = await listarTitulosEmAtrasoCa(opts);
+  return atrasados.filter((t) => passouCarenciaInadimplencia(t.dataVencimento, hoje));
+}
+
+export type ClienteInadimplenteCa = {
+  contaAzulCustomerId: string;
+  clienteNome: string | null;
+  quantidadeTitulos: number;
+  valorEmAberto: number;
+  /** Vencimento mais antigo em aberto (YYYY-MM-DD). */
+  vencimentoMaisAntigo: string | null;
+  diasAtraso: number;
+};
+
+/** Um registro por cliente com título inadimplente (já aplicada a carência). */
+export async function listarClientesInadimplentesCa(opts?: {
+  forceRefresh?: boolean;
+}): Promise<ClienteInadimplenteCa[]> {
+  const hoje = isoHoje();
+  const titulos = await listarTitulosInadimplentesCa(opts);
+  const porCliente = new Map<string, ClienteInadimplenteCa>();
+  for (const t of titulos) {
+    const cid = t.clienteId?.trim();
+    if (!cid) continue;
+    const cur =
+      porCliente.get(cid) ??
+      {
+        contaAzulCustomerId: cid,
+        clienteNome: t.clienteNome,
+        quantidadeTitulos: 0,
+        valorEmAberto: 0,
+        vencimentoMaisAntigo: null,
+        diasAtraso: 0,
+      };
+    cur.quantidadeTitulos += 1;
+    cur.valorEmAberto += t.valorAberto;
+    if (t.dataVencimento && (!cur.vencimentoMaisAntigo || t.dataVencimento < cur.vencimentoMaisAntigo)) {
+      cur.vencimentoMaisAntigo = t.dataVencimento;
+    }
+    porCliente.set(cid, cur);
+  }
+  return Array.from(porCliente.values()).map((c) => ({
+    ...c,
+    valorEmAberto: Math.round(c.valorEmAberto * 100) / 100,
+    diasAtraso: c.vencimentoMaisAntigo ? diasCorridosDeAtraso(c.vencimentoMaisAntigo, hoje) : 0,
+  }));
+}
+
 export async function resumoInadimplenciaPorClientes(
   contaAzulCustomerIds: string[],
 ): Promise<ResumoInadimplenciaCliente[]> {
@@ -296,7 +353,7 @@ export async function resumoInadimplenciaPorClientes(
   );
   if (ids.length === 0) return [];
 
-  const atrasados = await listarTitulosEmAtrasoCa();
+  const atrasados = await listarTitulosInadimplentesCa();
   const idSet = new Set(ids);
   const porCliente = new Map<string, { qtd: number; valor: number }>();
 
@@ -333,7 +390,7 @@ export async function detalheInadimplenciaCliente(
   const id = contaAzulCustomerId.trim();
   const prisma = getComercialPrisma();
   const [atrasados, clienteDb] = await Promise.all([
-    listarTitulosEmAtrasoCa(),
+    listarTitulosInadimplentesCa(),
     prisma.cliente.findUnique({
       where: { externalId: id },
       select: { nome: true, telefoneWhatsapp: true },
