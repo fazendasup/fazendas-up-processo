@@ -95,6 +95,7 @@ describe("accessPolicy", () => {
       expect(canAccessCommercialPath("/comercial/estoque-vivo/mixes", perfil)).toBe(true);
       expect(canAccessCommercialPath("/comercial/mixes", perfil)).toBe(true);
       expect(canAccessCommercialPath("/comercial/pedidos", perfil)).toBe(true);
+      expect(canAccessCommercialPath("/comercial/produtos", perfil)).toBe(true);
       expect(canAccessCommercialPath("/comercial/acompanhamento-avarias", perfil)).toBe(true);
       expect(canAccessCommercialPath("/custos-producao", perfil)).toBe(true);
       expect(canAccessCommercialPath("/financeiro-cfo", perfil)).toBe(true);

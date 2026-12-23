@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { Link } from "wouter";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../../server/routers";
 import { trpc } from "@/lib/trpc";
@@ -253,14 +254,6 @@ export function ReceitasMixLista({
   fichas: FichaLinha[];
   carregando: boolean;
 }) {
-  const produtosComercialQuery = trpc.custosProducao.produtos.listarProdutosComercial.useQuery(undefined, {
-    staleTime: 60_000,
-  });
-  const produtosCatalogo = useMemo(
-    () => (produtosComercialQuery.data ?? []).map((p) => ({ id: p.id, nome: p.nome })),
-    [produtosComercialQuery.data],
-  );
-  const [criandoParaProdutoId, setCriandoParaProdutoId] = useState<string | null>(null);
   const produtosComReceita = useMemo(() => new Set(receitas.map((r) => r.produtoReferenciaId)), [receitas]);
   const mixesSemReceita = useMemo(
     () =>
@@ -277,8 +270,11 @@ export function ReceitasMixLista({
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        Receitas de mixes compartilhadas com <strong>Pedidos › Kg a processar</strong>. Edite os ingredientes,
-        gramas e o insumo de cada item aqui mesmo — vale automaticamente nos dois lugares.
+        Escolha o insumo (preço) de cada ingrediente. Ingredientes e gramas são editados no cadastro em{" "}
+        <Link href="/comercial/produtos?aba=receitas" className="font-medium text-foreground underline-offset-2 hover:underline">
+          Produtos › Receitas de mix
+        </Link>
+        .
       </p>
       {receitas.length === 0 && <p className="text-sm text-muted-foreground">Nenhuma receita com 2+ itens.</p>}
       {receitas.map((r) => (
@@ -297,14 +293,15 @@ export function ReceitasMixLista({
               </Badge>
             )}
           </summary>
-          <div className="mt-3">
-            <ReceitaMixInsumos
-              receita={r}
-              insumos={insumos}
-              produtoReferenciaId={r.produtoReferenciaId}
-              produtoNomePadrao={r.nome}
-              produtosCatalogo={produtosCatalogo}
-            />
+          <div className="mt-3 space-y-2">
+            {r.produtoReferenciaId && (
+              <Button size="sm" variant="outline" className="h-7 text-xs" asChild>
+                <Link href={`/comercial/produtos?produto=${encodeURIComponent(r.produtoReferenciaId)}`}>
+                  Editar ingredientes / gramas em Produtos
+                </Link>
+              </Button>
+            )}
+            <ReceitaMixInsumos receita={r} insumos={insumos} />
           </div>
         </details>
       ))}
@@ -313,44 +310,23 @@ export function ReceitasMixLista({
           <div>
             <p className="font-medium">Mixes ainda sem receita ({mixesSemReceita.length})</p>
             <p className="text-xs text-muted-foreground">
-              Cadastre os ingredientes e gramas aqui mesmo — já fica salvo tanto para Custos quanto para Kg a processar.
+              Sem receita o custo usa um insumo só. Cadastre ingredientes e gramas no cadastro do produto.
             </p>
           </div>
-          <div className="space-y-2">
-            {mixesSemReceita.map((r) => {
-              const aberto = r.ficha.produtoComercialId != null && criandoParaProdutoId === r.ficha.produtoComercialId;
-              return (
-                <div key={r.ficha.id} className="rounded-md border bg-background p-2.5 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-medium">{r.ficha.nome}</span>
-                    {r.ficha.produtoComercialId ? (
-                      <Button
-                        size="sm"
-                        variant={aberto ? "ghost" : "outline"}
-                        className="h-7 text-xs"
-                        onClick={() =>
-                          setCriandoParaProdutoId(aberto ? null : r.ficha.produtoComercialId!)
-                        }
-                      >
-                        {aberto ? "Fechar" : "Criar receita agora"}
-                      </Button>
-                    ) : (
-                      <span className="text-[11px] text-muted-foreground">Vincule ao SKU Conta Azul primeiro</span>
-                    )}
-                  </div>
-                  {aberto && r.ficha.produtoComercialId && (
-                    <ReceitaMixInsumos
-                      receita={null}
-                      insumos={insumos}
-                      produtoReferenciaId={r.ficha.produtoComercialId}
-                      produtoNomePadrao={r.ficha.nome}
-                      produtosCatalogo={produtosCatalogo}
-                      onReceitaSalva={() => setCriandoParaProdutoId(null)}
-                    />
-                  )}
-                </div>
-              );
-            })}
+          <div className="flex flex-wrap gap-2">
+            {mixesSemReceita.map((r) =>
+              r.ficha.produtoComercialId ? (
+                <Button key={r.ficha.id} size="sm" variant="outline" className="h-7 text-xs" asChild>
+                  <Link href={`/comercial/produtos?produto=${encodeURIComponent(r.ficha.produtoComercialId)}`}>
+                    {r.ficha.nome}
+                  </Link>
+                </Button>
+              ) : (
+                <span key={r.ficha.id} className="rounded-md border px-2 py-1 text-[11px] text-muted-foreground">
+                  {r.ficha.nome} — sem SKU Conta Azul vinculado
+                </span>
+              ),
+            )}
           </div>
         </div>
       )}

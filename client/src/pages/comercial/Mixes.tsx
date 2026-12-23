@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { toast } from "sonner";
 import {
   Calculator,
   ChevronDown,
@@ -8,10 +7,7 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   ExternalLink,
-  Plus,
-  Save,
   Search,
-  Trash2,
 } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { PageHeader } from "@/components/comercial/ui/PageHeader";
@@ -19,27 +15,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-
-type CompForm = { produtoId: string; quantidade: string };
-
-type MixForm = {
-  id?: string;
-  nome: string;
-  produtoReferenciaId: string;
-  perdaPercentual: string;
-  ativo: boolean;
-  componentes: CompForm[];
-};
-
-function emptyForm(): MixForm {
-  return {
-    nome: "",
-    produtoReferenciaId: "",
-    perdaPercentual: "0",
-    ativo: true,
-    componentes: [{ produtoId: "", quantidade: "" }],
-  };
-}
 
 function parseNum(raw: string | number | undefined | null): number {
   const n = Number(String(raw ?? "").replace(",", "."));
@@ -113,7 +88,6 @@ export function Mixes({
   onDiaChange?: (dia: string) => void;
   onEscopoChange?: (escopo: EscopoProcessamento) => void;
 } = {}) {
-  const utils = trpc.useUtils();
   const me = trpc.comercial.pedidos.me.useQuery(undefined, { staleTime: 60_000 });
   const canEdit =
     me.data?.perfil === "ADMIN" ||
@@ -151,10 +125,6 @@ export function Mixes({
   }
 
   const mixes = trpc.comercial.pedidos.listarMixesEstoqueVivo.useQuery();
-  const produtos = trpc.comercial.pedidos.produtos.useQuery(
-    { incluirInativos: false, apenasOperacao: true },
-    { staleTime: 60_000 },
-  );
   const processamento = trpc.comercial.pedidos.processamentoEstoqueVivoDia.useQuery(
     { dia: new Date(`${dia}T12:00:00`), escopo },
     { staleTime: 15_000, refetchOnWindowFocus: true },
@@ -172,7 +142,6 @@ export function Mixes({
   const rotuloPeriodo = escopo === "semana" ? semanaRotulo : fmtDataBr(dia);
   const labelEscopoCurto = escopo === "semana" ? "semana" : "dia";
 
-  const [form, setForm] = useState<MixForm | null>(null);
   const [mixCalcId, setMixCalcId] = useState("");
   const [qtdMixes, setQtdMixes] = useState("100");
   const [perdasCalc, setPerdasCalc] = useState<Record<string, string>>({});
@@ -185,8 +154,6 @@ export function Mixes({
   const [receitasExpandidas, setReceitasExpandidas] = useState<Set<string>>(
     () => new Set(),
   );
-  const formRef = useRef<HTMLDivElement | null>(null);
-
   const filtroNorm = filtroProcessamento.trim().toLowerCase();
 
   const mixesUsadosFiltrados = useMemo(() => {
@@ -227,53 +194,6 @@ export function Mixes({
     setReceitasExpandidas(new Set(mixesUsadosFiltrados.map(m => m.mixId)));
   }
 
-  function abrirFormulario(proximo: MixForm) {
-    setCadastroMinimizado(false);
-    setForm(proximo);
-    requestAnimationFrame(() => {
-      formRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    });
-  }
-
-  const salvar = trpc.comercial.pedidos.salvarMixEstoqueVivo.useMutation({
-    onSuccess: data => {
-      toast.success(`Mix «${data.nome}» salvo.`);
-      setForm(null);
-      setMixCalcId(data.id);
-      void utils.comercial.pedidos.listarMixesEstoqueVivo.invalidate();
-      void utils.comercial.pedidos.processamentoEstoqueVivoDia.invalidate();
-    },
-    onError: err => toast.error(err.message),
-  });
-
-  const excluir = trpc.comercial.pedidos.excluirMixEstoqueVivo.useMutation({
-    onSuccess: () => {
-      toast.success("Mix removido.");
-      void utils.comercial.pedidos.listarMixesEstoqueVivo.invalidate();
-      void utils.comercial.pedidos.processamentoEstoqueVivoDia.invalidate();
-    },
-    onError: err => toast.error(err.message),
-  });
-
-  const produtoOptions = useMemo(
-    () =>
-      (produtos.data ?? [])
-        .filter((p: { ativo?: boolean }) => p.ativo !== false)
-        .map((p: { id: string; nome: string; sku?: string | null }) => ({
-          id: p.id,
-          nome: p.sku?.trim() ? `${p.nome} (${p.sku.trim()})` : p.nome,
-        })),
-    [produtos.data],
-  );
-
-  const formValid =
-    !!form &&
-    form.nome.trim().length > 0 &&
-    form.componentes.length > 0 &&
-    form.componentes.every(
-      c => c.produtoId && Number(String(c.quantidade).replace(",", ".")) > 0,
-    );
-
   const qtdNum = parseNum(qtdMixes);
 
   const mixSelecionado = useMemo(
@@ -281,29 +201,19 @@ export function Mixes({
     [mixCalcId, mixes.data],
   );
 
-  const ingredientesCalc = useMemo(() => {
-    if (mixSelecionado) {
-      return mixSelecionado.componentes.map(c => ({
+  const ingredientesCalc = useMemo(
+    () =>
+      (mixSelecionado?.componentes ?? []).map(c => ({
         produtoId: c.produtoId,
         nome: c.produtoNome,
         gramas: Number(c.quantidade) || 0,
-      }));
-    }
-    if (formValid && form) {
-      return form.componentes.map(c => ({
-        produtoId: c.produtoId,
-        nome: produtoOptions.find(p => p.id === c.produtoId)?.nome ?? "Produto",
-        gramas: parseNum(c.quantidade),
-      }));
-    }
-    return [] as Array<{ produtoId: string; nome: string; gramas: number }>;
-  }, [mixSelecionado, formValid, form, produtoOptions]);
+      })),
+    [mixSelecionado],
+  );
 
   useEffect(() => {
-    if (ingredientesCalc.length === 0) return;
-    const padrao = mixSelecionado
-      ? String(mixSelecionado.perdaPercentual ?? 0)
-      : form?.perdaPercentual ?? "0";
+    if (!mixSelecionado || ingredientesCalc.length === 0) return;
+    const padrao = String(mixSelecionado.perdaPercentual ?? 0);
     setPerdasCalc(prev => {
       const next = { ...prev };
       let changed = false;
@@ -315,7 +225,7 @@ export function Mixes({
       }
       return changed ? next : prev;
     });
-  }, [ingredientesCalc, mixSelecionado, form?.perdaPercentual]);
+  }, [ingredientesCalc, mixSelecionado]);
 
   const linhasCalc = useMemo(() => {
     if (!(qtdNum > 0) || ingredientesCalc.length === 0) return [];
@@ -331,38 +241,6 @@ export function Mixes({
       };
     });
   }, [qtdNum, ingredientesCalc, perdasCalc]);
-
-  const editar = (mix: {
-    id: string;
-    nome: string;
-    produtoReferenciaId: string | null;
-    perdaPercentual: number;
-    ativo: boolean;
-    componentes: Array<{ produtoId: string; quantidade: number }>;
-  }) => {
-    setMixCalcId(mix.id);
-    setPerdasCalc({});
-    abrirFormulario({
-      id: mix.id,
-      nome: mix.nome,
-      produtoReferenciaId: mix.produtoReferenciaId ?? "",
-      perdaPercentual: String(mix.perdaPercentual ?? 0),
-      ativo: mix.ativo !== false,
-      componentes: mix.componentes.map(c => ({
-        produtoId: c.produtoId,
-        quantidade: String(c.quantidade),
-      })),
-    });
-  };
-
-  const gramasTotaisForm = useMemo(() => {
-    if (!form) return 0;
-    return form.componentes.reduce(
-      (s, c) => s + (Number(String(c.quantidade).replace(",", ".")) || 0),
-      0,
-    );
-  }, [form]);
-
   const proc = processamento.data;
   const mixesSemVinculo = useMemo(() => {
     const usados = new Set((proc?.mixesUsados ?? []).map(m => m.mixId));
@@ -499,12 +377,12 @@ export function Mixes({
                     {cadastroMinimizado ? (
                       <>
                         <ChevronsUpDown className="mr-1 h-3.5 w-3.5" />
-                        Cadastro
+                        Receitas / simular
                       </>
                     ) : (
                       <>
                         <ChevronsDownUp className="mr-1 h-3.5 w-3.5" />
-                        Minimizar cadastro
+                        Minimizar receitas
                       </>
                     )}
                   </Button>
@@ -751,15 +629,15 @@ export function Mixes({
 
       {cadastroMinimizado ? (
         <p className="text-sm text-muted-foreground">
-          Cadastro minimizado.{" "}
+          Receitas minimizadas.{" "}
           <button
             type="button"
             className="font-medium text-foreground underline-offset-2 hover:underline"
             onClick={() => setCadastroMinimizado(false)}
           >
-            Abrir cadastro
+            Abrir
           </button>{" "}
-          para editar ou criar mixes.
+          para ver as receitas e simular quantidades.
         </p>
       ) : (
         <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
@@ -768,180 +646,21 @@ export function Mixes({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle className="text-base">Receitas cadastradas</CardTitle>
                 {canEdit ? (
-                  <Button
-                    size="sm"
-                    onClick={() => {
-                      setMixCalcId("");
-                      setPerdasCalc({});
-                      abrirFormulario(emptyForm());
-                    }}
-                  >
-                    <Plus className="mr-1 h-3.5 w-3.5" /> Novo mix
+                  <Button size="sm" variant="outline" asChild>
+                    <Link href="/comercial/produtos?aba=receitas">
+                      <ExternalLink className="mr-1 h-3.5 w-3.5" /> Editar em Produtos
+                    </Link>
                   </Button>
                 ) : null}
               </div>
+              <p className="text-xs text-muted-foreground">
+                Ingredientes e gramas ficam no cadastro de Produtos (fonte única para Estoque vivo e Custos).
+              </p>
             </CardHeader>
             <CardContent className="space-y-3">
-              {canEdit && form ? (
-                <div
-                  ref={formRef}
-                  className="space-y-4 rounded-lg border border-primary/30 bg-primary/5 p-3"
-                >
-                  <p className="text-sm font-semibold">
-                    {form.id ? `Editar «${form.nome || "mix"}»` : "Novo mix"}
-                  </p>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="space-y-1">
-                      <Label className="text-xs">Nome da receita</Label>
-                      <Input
-                        value={form.nome}
-                        onChange={e => setForm({ ...form, nome: e.target.value })}
-                        placeholder="Ex.: Mix Clássico"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs">Produto no pedido (referência)</Label>
-                      <select
-                        className="h-9 w-full rounded-md border bg-background px-2 text-sm"
-                        value={form.produtoReferenciaId}
-                        onChange={e =>
-                          setForm({ ...form, produtoReferenciaId: e.target.value })
-                        }
-                      >
-                        <option value="">Casar só pelo nome da receita…</option>
-                        {produtoOptions.map(p => (
-                          <option key={p.id} value={p.id}>
-                            {p.nome}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="space-y-1">
-                      <Label className="text-xs">Perda no processamento (%)</Label>
-                      <Input
-                        type="number"
-                        min={0}
-                        max={99.99}
-                        step={0.1}
-                        value={form.perdaPercentual}
-                        onChange={e =>
-                          setForm({ ...form, perdaPercentual: e.target.value })
-                        }
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <Label className="text-xs">Ingredientes (gramas por 1 mix)</Label>
-                      <span className="text-xs text-muted-foreground">
-                        Soma: {gramasTotaisForm.toLocaleString("pt-BR")} g / mix
-                      </span>
-                    </div>
-                    {form.componentes.map((comp, idx) => (
-                      <div key={idx} className="flex flex-wrap items-center gap-2">
-                        <select
-                          className="h-9 min-w-[180px] flex-1 rounded-md border bg-background px-2 text-sm"
-                          value={comp.produtoId}
-                          onChange={e => {
-                            const next = [...form.componentes];
-                            next[idx] = { ...next[idx], produtoId: e.target.value };
-                            setForm({ ...form, componentes: next });
-                          }}
-                        >
-                          <option value="">Selecione o produto…</option>
-                          {produtoOptions.map(p => (
-                            <option key={p.id} value={p.id}>
-                              {p.nome}
-                            </option>
-                          ))}
-                        </select>
-                        <div className="flex items-center gap-1">
-                          <Input
-                            type="number"
-                            min={0.01}
-                            step={1}
-                            className="h-9 w-24"
-                            value={comp.quantidade}
-                            onChange={e => {
-                              const next = [...form.componentes];
-                              next[idx] = {
-                                ...next[idx],
-                                quantidade: e.target.value,
-                              };
-                              setForm({ ...form, componentes: next });
-                            }}
-                            placeholder="30"
-                          />
-                          <span className="text-xs text-muted-foreground">g</span>
-                        </div>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-destructive"
-                          disabled={form.componentes.length <= 1}
-                          onClick={() =>
-                            setForm({
-                              ...form,
-                              componentes: form.componentes.filter((_, i) => i !== idx),
-                            })
-                          }
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    ))}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() =>
-                        setForm({
-                          ...form,
-                          componentes: [
-                            ...form.componentes,
-                            { produtoId: "", quantidade: "" },
-                          ],
-                        })
-                      }
-                    >
-                      <Plus className="mr-1 h-3.5 w-3.5" /> Ingrediente
-                    </Button>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      disabled={!formValid || salvar.isPending}
-                      onClick={() =>
-                        salvar.mutate({
-                          id: form.id,
-                          nome: form.nome.trim(),
-                          produtoReferenciaId: form.produtoReferenciaId || null,
-                          perdaPercentual:
-                            Number(String(form.perdaPercentual).replace(",", ".")) ||
-                            0,
-                          ativo: true,
-                          componentes: form.componentes.map(c => ({
-                            produtoId: c.produtoId,
-                            quantidade: Number(
-                              String(c.quantidade).replace(",", "."),
-                            ),
-                          })),
-                        })
-                      }
-                    >
-                      <Save className="mr-1 h-3.5 w-3.5" /> Salvar receita
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={() => setForm(null)}>
-                      Cancelar
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
-
               {(mixes.data ?? []).length === 0 ? (
                 <p className="rounded-lg border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
-                  Nenhum mix ainda. Crie o primeiro (ex.: Mix Clássico, Crocante 1).
+                  Nenhum mix ainda. Cadastre as receitas em Produtos › Receitas de mix.
                 </p>
               ) : (
                 <ul className="space-y-2">
@@ -959,7 +678,6 @@ export function Mixes({
                           onClick={() => {
                             setMixCalcId(mix.id);
                             setPerdasCalc({});
-                            setForm(null);
                           }}
                         >
                           <p className="font-medium">{mix.nome}</p>
@@ -976,28 +694,17 @@ export function Mixes({
                           </p>
                         </button>
                         {canEdit ? (
-                          <div className="flex gap-1">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => editar(mix)}
+                          <Button size="sm" variant="ghost" className="h-7 text-xs" asChild>
+                            <Link
+                              href={
+                                mix.produtoReferenciaId
+                                  ? `/comercial/produtos?produto=${encodeURIComponent(mix.produtoReferenciaId)}`
+                                  : "/comercial/produtos?aba=receitas"
+                              }
                             >
                               Editar
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="text-destructive"
-                              onClick={() => {
-                                if (confirm(`Remover «${mix.nome}»?`)) {
-                                  excluir.mutate({ id: mix.id });
-                                  if (mixCalcId === mix.id) setMixCalcId("");
-                                }
-                              }}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
+                            </Link>
+                          </Button>
                         ) : null}
                       </div>
                     </li>
@@ -1006,7 +713,6 @@ export function Mixes({
               )}
             </CardContent>
           </Card>
-
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="flex items-center gap-2 text-base">
@@ -1023,12 +729,9 @@ export function Mixes({
                     onChange={e => {
                       setMixCalcId(e.target.value);
                       setPerdasCalc({});
-                      setForm(null);
                     }}
                   >
-                    <option value="">
-                      {form ? "(editando no formulário)" : "Selecione um mix…"}
-                    </option>
+                    <option value="">Selecione um mix…</option>
                     {(mixes.data ?? []).map(m => (
                       <option key={m.id} value={m.id}>
                         {m.nome}

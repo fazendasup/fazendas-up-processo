@@ -502,23 +502,6 @@ export const custosProdutoSubRouter = router({
     return itens;
   }),
 
-  atualizarComercialProduto: commercialEditorCustosProducaoProjectProcedure
-    .input(
-      z.object({
-        produtoComercialId: z.string().min(1).max(64),
-        categoria: z.string().max(80).nullable().optional(),
-        precoBase: z.number().nonnegative().nullable().optional(),
-        ativo: z.boolean().optional(),
-      }),
-    )
-    .mutation(async ({ ctx, input }) => {
-      const pid = projetoIdFromCtx(ctx);
-      const { atualizarDadosComerciaisUnificado } = await import("../custosCatalogoUnificado");
-      const prod = await atualizarDadosComerciaisUnificado(input);
-      await repararMapeamentoComercialProdutos(pid);
-      return prod;
-    }),
-
   sincronizarPrecoVendaReferencia: custosProducaoModuleProcedure
     .input(
       z.object({

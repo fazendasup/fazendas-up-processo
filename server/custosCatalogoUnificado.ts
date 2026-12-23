@@ -1,4 +1,3 @@
-import { TRPCError } from "@trpc/server";
 import { chaveInsumo, ehMixReceita } from "@shared/custosInsumo";
 import { gramasTotaisReceita, insumoAutoParaProduto } from "@shared/custosMixReceita";
 import { mapaCustoHoraProcessamento } from "@shared/custosMoEquipe";
@@ -10,10 +9,9 @@ import {
   type EtapaProcessoPadrao,
 } from "@shared/custosProdutoProcessoPadrao";
 import type { InsertCustoProdutoEtapa } from "../drizzle/schema";
-import { Prisma } from "./comercial/generated/prisma/index.js";
 import { getComercialPrisma } from "./comercial/db";
 import * as insumosDb from "./custosInsumosDb";
-import { invalidarCacheReceitasMix, receitasMixPorProduto } from "./custosMixReceitaDb";
+import { receitasMixPorProduto } from "./custosMixReceitaDb";
 import * as moEquipeDb from "./custosMoEquipeDb";
 import * as mapDb from "./custosProdutoComercialMapDb";
 import * as custosProdutoDb from "./custosProdutoDb";
@@ -280,130 +278,4 @@ export async function mapaProdutosComerciaisPorIds(
     /* comercial opcional */
   }
   return out;
-}
-
-export async function atualizarDadosComerciaisUnificado(input: {
-  produtoComercialId: string;
-  categoria?: string | null;
-  precoBase?: number | null;
-  ativo?: boolean;
-}) {
-  const prisma = getComercialPrisma();
-  const existente = await prisma.produtoComercial.findUnique({
-    where: { id: input.produtoComercialId },
-  });
-  if (!existente) {
-    throw new TRPCError({ code: "NOT_FOUND", message: "Produto comercial não encontrado." });
-  }
-  const atualizado = await prisma.produtoComercial.update({
-    where: { id: input.produtoComercialId },
-    data: {
-      ...(input.categoria !== undefined ? { categoria: input.categoria?.trim() || null } : {}),
-      ...(input.precoBase !== undefined
-        ? { precoBase: input.precoBase == null ? null : new Prisma.Decimal(input.precoBase) }
-        : {}),
-      ...(input.ativo !== undefined ? { ativo: input.ativo } : {}),
-    },
-    select: {
-      id: true,
-      nome: true,
-      sku: true,
-      categoria: true,
-      precoBase: true,
-      ativo: true,
-      importadoOperacao: true,
-    },
-  });
-  return {
-    ...atualizado,
-    precoBase: atualizado.precoBase != null ? Number(atualizado.precoBase) : null,
-  };
-}
-
-export async function salvarReceitaMixUnificada(input: {
-  id?: string | null;
-  nome: string;
-  produtoReferenciaId: string;
-  perdaPercentual: number;
-  ativo?: boolean;
-  componentes: Array<{ produtoId: string; quantidade: number }>;
-}) {
-  const { ensureEstoqueVivoMixesTables } = await import("./comercial/ensure-estoque-vivo-mixes");
-  await ensureEstoqueVivoMixesTables();
-  const prisma = getComercialPrisma();
-
-  const compIds = Array.from(new Set(input.componentes.map((c) => c.produtoId)));
-  if (compIds.length < 2) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: "A receita do mix precisa de pelo menos 2 ingredientes diferentes.",
-    });
-  }
-  const comps = await prisma.produtoComercial.findMany({
-    where: { id: { in: compIds } },
-    select: { id: true },
-  });
-  if (comps.length !== compIds.length) {
-    throw new TRPCError({
-      code: "BAD_REQUEST",
-      message: "Um ou mais ingredientes não existem no catálogo comercial.",
-    });
-  }
-
-  let mixId = input.id?.trim() || null;
-  if (!mixId) {
-    const existentePorRef = await prisma.estoqueVivoMix.findFirst({
-      where: { produtoReferenciaId: input.produtoReferenciaId },
-      orderBy: { atualizadoEm: "desc" },
-      select: { id: true },
-    });
-    if (existentePorRef) mixId = existentePorRef.id;
-  }
-
-  const dataMix = {
-    nome: input.nome.trim(),
-    produtoReferenciaId: input.produtoReferenciaId,
-    perdaPercentual: new Prisma.Decimal(input.perdaPercentual),
-    ativo: input.ativo ?? true,
-  };
-
-  const salvo = mixId
-    ? await prisma.$transaction(async (tx) => {
-        await tx.estoqueVivoMixComponente.deleteMany({ where: { mixId: mixId! } });
-        return tx.estoqueVivoMix.update({
-          where: { id: mixId! },
-          data: {
-            ...dataMix,
-            componentes: {
-              create: input.componentes.map((c) => ({
-                produtoId: c.produtoId,
-                quantidade: new Prisma.Decimal(c.quantidade),
-              })),
-            },
-          },
-          select: { id: true, nome: true },
-        });
-      })
-    : await prisma.estoqueVivoMix.create({
-        data: {
-          ...dataMix,
-          componentes: {
-            create: input.componentes.map((c) => ({
-              produtoId: c.produtoId,
-              quantidade: new Prisma.Decimal(c.quantidade),
-            })),
-          },
-        },
-        select: { id: true, nome: true },
-      });
-
-  invalidarCacheReceitasMix();
-  return salvo;
-}
-
-export async function excluirReceitaMixUnificada(mixId: string) {
-  const prisma = getComercialPrisma();
-  await prisma.estoqueVivoMix.delete({ where: { id: mixId } });
-  invalidarCacheReceitasMix();
-  return { ok: true as const };
 }

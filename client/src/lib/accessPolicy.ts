@@ -94,6 +94,7 @@ export function canAccessCommercialPath(path: string, perfil: string | null | un
       "/comercial/estoque-vivo",
       "/comercial/mixes",
       "/comercial/pedidos",
+      "/comercial/produtos",
       "/comercial/entregas",
       "/comercial/entregador",
       "/comercial/acompanhamento-avarias",

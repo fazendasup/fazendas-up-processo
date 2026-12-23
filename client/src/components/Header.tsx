@@ -171,6 +171,13 @@ const COMERCIAL_ITEMS: NavItem[] = [
     requiredRole: "comercial",
   },
   {
+    href: "/comercial/produtos",
+    label: "Produtos",
+    icon: Package,
+    requiredRole: "comercial",
+    comercialPerfis: ["OPERACOES", "COMERCIAL", "GERENTE_COMERCIAL", "ADMIN"],
+  },
+  {
     href: "/comercial/entregas",
     label: "Entregas",
     icon: Truck,

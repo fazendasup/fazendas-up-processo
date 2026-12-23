@@ -42,7 +42,6 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ConciliacaoContaAzulPanel } from "@/components/comercial/ConciliacaoContaAzulPanel";
-import { CatalogoContaAzulSharedPanel } from "@/components/comercial/CatalogoContaAzulSharedPanel";
 import { PedidosSiteAprovacaoPanel } from "@/components/comercial/PedidosSiteAprovacaoPanel";
 import { EstoqueSemanalPortalPanel } from "@/components/comercial/EstoqueSemanalPortalPanel";
 import { ImportarPedidoPdfDialog } from "@/components/comercial/ImportarPedidoPdfDialog";
@@ -348,7 +347,6 @@ type PedidosTab =
   | "estoqueSemana"
   | "conciliacao"
   | "regras"
-  | "produtos"
   | "compras";
 
 export function Pedidos({
@@ -418,7 +416,6 @@ export function Pedidos({
   ]);
   const [avarias, setAvarias] = useState<AvariaLinha[]>([]);
   const [clienteRegrasId, setClienteRegrasId] = useState("");
-  const [produtoEdit, setProdutoEdit] = useState<any>(null);
   const [importarPdfAberto, setImportarPdfAberto] = useState(false);
   const [frasePedido, setFrasePedido] = useState("");
   const [draftFrase, setDraftFrase] = useState<DraftComandoPedidoTexto | null>(
@@ -493,7 +490,6 @@ export function Pedidos({
     const bloqueada =
       aba === "conciliacao" ||
       aba === "regras" ||
-      aba === "produtos" ||
       aba === "compras" ||
       (aba === "estoqueSemana" && !podeVerEstoqueSemana);
     if (bloqueada) setAba("operacional");
@@ -746,22 +742,6 @@ export function Pedidos({
       onError: err =>
         toast.error(err.message || "Não foi possível copiar o pedido."),
     });
-  const salvarProduto = trpc.comercial.pedidos.salvarProduto.useMutation({
-    onSuccess: () => {
-      toast.success("Produto salvo.");
-      setProdutoEdit(null);
-      void utils.comercial.pedidos.produtos.invalidate();
-    },
-    onError: err => toast.error(err.message),
-  });
-  const excluirProduto = trpc.comercial.pedidos.excluirProduto.useMutation({
-    onSuccess: () => {
-      toast.success("Produto desativado. Pode reativar na lista do Conta Azul.");
-      void utils.comercial.pedidos.produtos.invalidate();
-      void utils.comercial.pedidos.catalogoContaAzul.invalidate();
-    },
-    onError: err => toast.error(err.message),
-  });
   const salvarRegra = trpc.comercial.pedidos.salvarRegraCliente.useMutation({
     onSuccess: () => {
       toast.success("Regras comerciais salvas.");
@@ -1749,6 +1729,11 @@ export function Pedidos({
           <Button variant="outline" asChild>
             <Link href="/comercial/pedidos-historico">Histórico</Link>
           </Button>
+          {!perfilOperacionalRestrito && (
+            <Button variant="outline" asChild>
+              <Link href="/comercial/produtos">Produtos</Link>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -1775,9 +1760,6 @@ export function Pedidos({
           )}
           {!perfilOperacionalRestrito && (
             <TabsTrigger value="regras">Regras comerciais</TabsTrigger>
-          )}
-          {!perfilOperacionalRestrito && (
-            <TabsTrigger value="produtos">Produtos</TabsTrigger>
           )}
         </TabsList>
 
@@ -3039,10 +3021,6 @@ export function Pedidos({
             disabled={!canEditarComercial || salvarRegra.isPending}
             canEdit={canEditarComercial}
           />
-        </TabsContent>
-
-        <TabsContent value="produtos">
-          <CatalogoContaAzulSharedPanel canEdit={canEditarComercial} />
         </TabsContent>
       </Tabs>
 
@@ -5192,418 +5170,6 @@ function RegrasClienteArea({
         )}
       </CardContent>
     </Card>
-  );
-}
-
-function ProdutosArea({
-  produtosOperacao,
-  edit,
-  setEdit,
-  onSalvar,
-  onExcluir,
-  canEdit,
-}: any) {
-  const utils = trpc.useUtils();
-  const [buscaCatalogo, setBuscaCatalogo] = useState("");
-  const [somenteAtivosContaAzul, setSomenteAtivosContaAzul] = useState(true);
-  const [selecionados, setSelecionados] = useState<string[]>([]);
-  const catalogo = trpc.comercial.pedidos.catalogoContaAzul.useQuery(
-    {
-      busca: buscaCatalogo || undefined,
-      apenasDisponiveis: true,
-      somenteAtivosContaAzul,
-    },
-    { enabled: canEdit }
-  );
-  const sincronizar =
-    trpc.comercial.pedidos.sincronizarCatalogoContaAzul.useMutation({
-      onSuccess: r => {
-        if (r.recebidos === 0) {
-          toast.error(
-            r.busca
-              ? `Conta Azul não retornou “${r.busca}”.`
-              : "Conta Azul não retornou produtos.",
-            {
-              description:
-                (r.avisos?.length ? r.avisos.slice(0, 2).join(" · ") : "") ||
-                "Confira se o produto existe na conta conectada e tente o SKU exato.",
-              duration: 12_000,
-            },
-          );
-        } else {
-          toast.success(
-            `Catálogo: ${r.recebidos} recebidos · ${r.novos} novos · ${r.atualizados} atualizados` +
-              (r.ignorados > 0 ? ` · ${r.ignorados} ignorados` : ""),
-            r.amostraNomes?.length
-              ? { description: r.amostraNomes.slice(0, 5).join(" · ") }
-              : undefined,
-          );
-        }
-        void utils.comercial.pedidos.catalogoContaAzul.invalidate();
-        void utils.comercial.pedidos.produtos.invalidate();
-      },
-      onError: e => toast.error(e.message),
-    });
-  const repararInativos =
-    trpc.comercial.pedidos.repararProdutosInativosContaAzul.useMutation({
-      onSuccess: r => {
-        const n = r.reparo.desativados;
-        toast.success(
-          n === 0
-            ? "Nenhum produto inativo do Conta Azul estava ativo na operação."
-            : `${n} produto(s) inativo(s) no Conta Azul foram desativados na operação.`,
-          n > 0 && r.reparo.nomes.length
-            ? {
-                description: r.reparo.nomes.slice(0, 8).join(", ") +
-                  (r.reparo.nomes.length > 8 ? "…" : ""),
-              }
-            : undefined,
-        );
-        void utils.comercial.pedidos.catalogoContaAzul.invalidate();
-        void utils.comercial.pedidos.produtos.invalidate();
-      },
-      onError: e => toast.error(e.message),
-    });
-  const importar = trpc.comercial.pedidos.importarProdutosContaAzul.useMutation(
-    {
-      onSuccess: r => {
-        const extra =
-          r.ignoradosInativosCa > 0
-            ? ` (${r.ignoradosInativosCa} ignorado(s) por estarem inativos no Conta Azul)`
-            : "";
-        toast.success(
-          `${r.importados} produto(s) ativado(s) na operação.${extra}`,
-        );
-        setSelecionados([]);
-        void utils.comercial.pedidos.catalogoContaAzul.invalidate();
-        void utils.comercial.pedidos.produtos.invalidate();
-      },
-      onError: e => toast.error(e.message),
-    }
-  );
-
-  const p = edit ?? { nome: "", precoBase: "", categoria: "", ativo: true };
-  const itensCatalogo = catalogo.data ?? [];
-  const todosSelecionados =
-    itensCatalogo.length > 0 && selecionados.length === itensCatalogo.length;
-
-  return (
-    <div className="space-y-4">
-      <div className="rounded-lg border border-cyan-200 bg-cyan-50/40 p-3 text-sm text-cyan-950 dark:border-cyan-900 dark:bg-cyan-950/20 dark:text-cyan-100">
-        Produtos vêm do <strong>Conta Azul</strong>. Sincronize o catálogo
-        completo e escolha quais itens entram na operação (pedidos, regras,
-        compras e conciliação).
-      </div>
-
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Card>
-          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Package className="h-4 w-4" /> Disponíveis no Conta Azul
-            </CardTitle>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={!canEdit || sincronizar.isPending}
-                onClick={() =>
-                  sincronizar.mutate({
-                    busca: buscaCatalogo.trim() || undefined,
-                  })
-                }
-              >
-                {sincronizar.isPending
-                  ? "Sincronizando catálogo (pode levar alguns minutos)…"
-                  : "Sincronizar catálogo"}
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={!canEdit || repararInativos.isPending}
-                onClick={() => {
-                  if (
-                    !window.confirm(
-                      "Desativar na operação todos os produtos que estão INATIVOS no Conta Azul? (sincroniza o catálogo antes)",
-                    )
-                  ) {
-                    return;
-                  }
-                  repararInativos.mutate({ sincronizarAntes: true });
-                }}
-              >
-                {repararInativos.isPending
-                  ? "Reparando…"
-                  : "Desativar inativos do CA"}
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {!canEdit && (
-              <p className="rounded-lg bg-muted p-2 text-xs text-muted-foreground">
-                Seu perfil pode visualizar, mas não importar produtos.
-              </p>
-            )}
-            <Input
-              placeholder="Buscar por nome ou SKU"
-              value={buscaCatalogo}
-              onChange={e => setBuscaCatalogo(e.target.value)}
-            />
-            <label className="flex items-center gap-2 text-sm text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={somenteAtivosContaAzul}
-                onChange={e => {
-                  setSomenteAtivosContaAzul(e.target.checked);
-                  setSelecionados([]);
-                }}
-              />
-              Mostrar somente produtos ativos no Conta Azul
-            </label>
-            {canEdit && itensCatalogo.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() =>
-                    setSelecionados(
-                      todosSelecionados
-                        ? []
-                        : itensCatalogo.map((i: any) => i.id)
-                    )
-                  }
-                >
-                  {todosSelecionados ? "Limpar seleção" : "Selecionar todos"}
-                </Button>
-                <Button
-                  size="sm"
-                  disabled={selecionados.length === 0 || importar.isPending}
-                  onClick={() => importar.mutate({ produtoIds: selecionados })}
-                >
-                  Ativar selecionados ({selecionados.length})
-                </Button>
-              </div>
-            )}
-            <div className="max-h-[420px] space-y-2 overflow-y-auto">
-              {catalogo.isLoading ? (
-                <p className="text-sm text-muted-foreground">
-                  Carregando catálogo…
-                </p>
-              ) : itensCatalogo.length === 0 ? (
-                <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
-                  Nenhum produto disponível para ativar com o filtro atual. Busque
-                  pelo nome, desmarque &quot;somente ativos no Conta Azul&quot; se
-                  o item estiver inativo lá, ou sincronize o catálogo.
-                </p>
-              ) : (
-                itensCatalogo.map((prod: any) => (
-                  <label
-                    key={prod.id}
-                    className="flex cursor-pointer items-start gap-3 rounded-lg border p-3 hover:bg-muted/30"
-                  >
-                    <input
-                      type="checkbox"
-                      className="mt-1"
-                      disabled={!canEdit}
-                      checked={selecionados.includes(prod.id)}
-                      onChange={e =>
-                        setSelecionados(prev =>
-                          e.target.checked
-                            ? [...prev, prod.id]
-                            : prev.filter(id => id !== prod.id)
-                        )
-                      }
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium">
-                        {rotuloProdutoCadastro(prod, itensCatalogo)}
-                        {prod.importadoOperacao && prod.ativo ? (
-                          <span className="ml-1 text-xs font-normal text-emerald-700 dark:text-emerald-300">
-                            (já na operação)
-                          </span>
-                        ) : null}
-                        {prod.importadoOperacao && !prod.ativo ? (
-                          <span className="ml-1 text-xs font-normal text-amber-700 dark:text-amber-300">
-                            (desativado — selecione para reativar)
-                          </span>
-                        ) : null}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {prod.sku ? `SKU ${prod.sku} · ` : ""}
-                        {fmtMoney(prod.precoBase ?? 0)}
-                        {prod.statusContaAzul
-                          ? ` · ${prod.statusContaAzul}`
-                          : ""}
-                      </p>
-                    </div>
-                  </label>
-                ))
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-        <div className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">
-                Configuração operacional
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {!edit ? (
-                <p className="text-sm text-muted-foreground">
-                  Selecione um produto ativo abaixo para ajustar categoria,
-                  preço base e compras.
-                </p>
-              ) : (
-                <>
-                  <p className="text-sm font-medium">
-                    {rotuloProdutoCadastro(p, produtosOperacao)}
-                  </p>
-                  {pesoDoProdutoComCatalogo(
-                    p.nome,
-                    p.modoCompra,
-                    produtosOperacao,
-                  ) ? (
-                    <p className="text-xs text-muted-foreground">
-                      Peso:{" "}
-                      {pesoDoProdutoComCatalogo(
-                        p.nome,
-                        p.modoCompra,
-                        produtosOperacao,
-                      )}
-                    </p>
-                  ) : null}
-                  {p.contaAzulProdutoId && (
-                    <p className="text-xs text-muted-foreground">
-                      Nome e preço vêm do Conta Azul na sincronização.
-                    </p>
-                  )}
-                  {!p.contaAzulProdutoId && (
-                    <Field
-                      label="Nome"
-                      value={p.nome}
-                      onChange={(v: string) => setEdit({ ...p, nome: v })}
-                      disabled={!canEdit}
-                    />
-                  )}
-                  <Field
-                    label="Preço base (override)"
-                    value={p.precoBase ?? ""}
-                    onChange={(v: string) => setEdit({ ...p, precoBase: v })}
-                    type="number"
-                    disabled={!canEdit}
-                  />
-                  <div>
-                    <Label className="text-xs">Categoria</Label>
-                    <select
-                      disabled={!canEdit}
-                      className="h-9 w-full rounded-md border bg-background px-2 text-sm"
-                      value={p.categoria ?? ""}
-                      onChange={e =>
-                        setEdit({ ...p, categoria: e.target.value })
-                      }
-                    >
-                      <option value="">Sem categoria</option>
-                      {CATEGORIAS.map(c => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button
-                      disabled={!canEdit}
-                      onClick={() =>
-                        onSalvar({
-                          ...p,
-                          precoBase:
-                            p.precoBase === "" ? null : Number(p.precoBase),
-                          ativo: p.ativo ?? true,
-                        })
-                      }
-                    >
-                      Salvar ajustes
-                    </Button>
-                    <Button variant="ghost" onClick={() => setEdit(null)}>
-                      Cancelar
-                    </Button>
-                  </div>
-                </>
-              )}
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">
-                Ativos na operação ({produtosOperacao.length})
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="max-h-[360px] space-y-2 overflow-y-auto p-4">
-              {produtosOperacao.map((prod: any) => (
-                <div
-                  key={prod.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
-                >
-                  <div>
-                    <p className="font-semibold">
-                      {rotuloProdutoCadastro(prod, produtosOperacao)}
-                      {!prod.ativo && (
-                        <span className="text-xs text-muted-foreground">
-                          {" "}
-                          (inativo)
-                        </span>
-                      )}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {prod.categoria || "sem categoria"}
-                      {pesoDoProdutoComCatalogo(
-                        prod.nome,
-                        prod.modoCompra,
-                        produtosOperacao,
-                      )
-                        ? ` · ${pesoDoProdutoComCatalogo(prod.nome, prod.modoCompra, produtosOperacao)}`
-                        : ""}{" "}
-                      · {fmtMoney(prod.precoBase ?? 0)}
-                      {prod.sku ? ` · SKU ${prod.sku}` : ""}
-                      {" · "}usado em {prod.usoPedidos ?? 0} item(ns)
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={!canEdit}
-                      onClick={() =>
-                        setEdit({
-                          ...prod,
-                          precoBase:
-                            prod.precoBase == null
-                              ? ""
-                              : String(Number(prod.precoBase)),
-                        })
-                      }
-                    >
-                      Editar
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={!canEdit}
-                      onClick={() => onExcluir(prod.id)}
-                    >
-                      Desativar
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    </div>
   );
 }
 

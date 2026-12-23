@@ -1367,6 +1367,50 @@ export const pedidosRouter = router({
       return { sync, reparo };
     }),
 
+  /** Atualização parcial do cadastro (página Produtos): só grava os campos enviados. */
+  atualizarCadastroProduto: comercialProcedure
+    .use(podeConfigurarEstoqueVivo)
+    .input(
+      z.object({
+        id: z.string().min(1),
+        categoria: z.string().nullable().optional(),
+        precoBase: z.number().nonnegative().nullable().optional(),
+        modoCompra: modoCompraSchema.optional(),
+        fatorCompraUnidade: nullablePositiveNumber,
+        rendimentoPorKg: nullablePositiveNumber,
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const existente = await ctx.prisma!.produtoComercial.findUnique({
+        where: { id: input.id },
+        select: { id: true, contaAzulProdutoId: true },
+      });
+      if (!existente) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Produto não encontrado." });
+      }
+      if (!existente.contaAzulProdutoId) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Este produto não veio do Conta Azul e não pode ser usado na operação.",
+        });
+      }
+      const data: Prisma.ProdutoComercialUpdateInput = {};
+      if (input.categoria !== undefined) data.categoria = input.categoria?.trim() || null;
+      if (input.precoBase !== undefined) {
+        data.precoBase = input.precoBase == null ? null : new Prisma.Decimal(input.precoBase);
+      }
+      if (input.modoCompra !== undefined) data.modoCompra = input.modoCompra;
+      if (input.fatorCompraUnidade !== undefined) {
+        data.fatorCompraUnidade =
+          input.fatorCompraUnidade == null ? null : new Prisma.Decimal(input.fatorCompraUnidade);
+      }
+      if (input.rendimentoPorKg !== undefined) {
+        data.rendimentoPorKg =
+          input.rendimentoPorKg == null ? null : new Prisma.Decimal(input.rendimentoPorKg);
+      }
+      return ctx.prisma!.produtoComercial.update({ where: { id: input.id }, data });
+    }),
+
   salvarProduto: comercialProcedure
     .use(podeConfigurarEstoqueVivo)
     .input(produtoInput)
@@ -3914,18 +3958,29 @@ export const pedidosRouter = router({
         ativo: input.ativo,
       };
 
-      if (input.id) {
+      let mixId = input.id ?? null;
+      if (!mixId && input.produtoReferenciaId) {
+        // Uma receita por produto vendido: Custos e kg a processar leem a mesma.
+        const doProduto = await ctx.prisma!.estoqueVivoMix.findFirst({
+          where: { produtoReferenciaId: input.produtoReferenciaId },
+          orderBy: { atualizadoEm: "desc" },
+          select: { id: true },
+        });
+        mixId = doProduto?.id ?? null;
+      }
+
+      if (mixId) {
         const existente = await ctx.prisma!.estoqueVivoMix.findUnique({
-          where: { id: input.id },
+          where: { id: mixId },
           select: { id: true },
         });
         if (!existente) {
           throw new TRPCError({ code: "NOT_FOUND", message: "Mix não encontrado." });
         }
         const out = await ctx.prisma!.$transaction(async tx => {
-          await tx.estoqueVivoMixComponente.deleteMany({ where: { mixId: input.id! } });
+          await tx.estoqueVivoMixComponente.deleteMany({ where: { mixId: mixId! } });
           return tx.estoqueVivoMix.update({
-            where: { id: input.id },
+            where: { id: mixId! },
             data: {
               ...dataMix,
               componentes: {

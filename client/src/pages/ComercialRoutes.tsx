@@ -34,6 +34,9 @@ const AcompanhamentoAvarias = lazy(() =>
 const Pedidos = lazy(() =>
   import("./comercial/Pedidos").then(m => ({ default: m.Pedidos }))
 );
+const Produtos = lazy(() =>
+  import("./comercial/Produtos").then(m => ({ default: m.Produtos }))
+);
 const EstoqueVivo = lazy(() =>
   import("./comercial/EstoqueVivo").then(m => ({ default: m.EstoqueVivo }))
 );
@@ -93,6 +96,7 @@ export default function ComercialRoutes() {
           <Route path="/comercial/pedidos">
             <Pedidos />
           </Route>
+          <Route path="/comercial/produtos" component={Produtos} />
           <Route path="/comercial/entregas" component={Entregas} />
           <Route path="/comercial/entregador" component={Entregador} />
           <Route path="/comercial/execucoes" component={Execucoes} />

@@ -26,6 +26,7 @@ const STATIC: Record<string, string> = {
   "/custos-producao": "Custos de produção",
   "/comercial": "Comercial",
   "/comercial/pedidos": "Comercial — Pedidos",
+  "/comercial/produtos": "Comercial — Produtos",
   "/comercial/entregas": "Comercial — Entregas",
   "/comercial/entregador": "Comercial — Modo entregador",
   "/comercial/estoque-vivo": "Comercial — Kg a processar",
