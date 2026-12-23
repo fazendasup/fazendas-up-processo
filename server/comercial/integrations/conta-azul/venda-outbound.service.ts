@@ -561,6 +561,7 @@ export async function liberarReenvioVendaContaAzul(
         contaAzulEnvioExternalId: null,
         enviadoContaAzulEm: null,
         ultimoErroEnvioCa: null,
+        alteradoAposEnvioCaEm: null,
         pedidoContaAzulId: null,
         sugestaoPedidoContaAzulId: null,
         statusConciliacao: "PLANEJADO",
@@ -1258,6 +1259,7 @@ export async function enviarOperacionalContaAzul(
         contaAzulEnvioExternalId: externalId,
         enviadoContaAzulEm: new Date(),
         ultimoErroEnvioCa: boletoErro ? boletoErro.slice(0, 2000) : null,
+        alteradoAposEnvioCaEm: null,
         pedidoContaAzulId: local.id,
         statusConciliacao: "CONCILIADO",
         snapshotConciliacao: {
@@ -1662,6 +1664,7 @@ export async function fecharPeriodoAcumuloContaAzul(
         contaAzulEnvioExternalId: created.id,
         enviadoContaAzulEm: new Date(),
         ultimoErroEnvioCa: boletoErro ? boletoErro.slice(0, 2000) : null,
+        alteradoAposEnvioCaEm: null,
         pedidoContaAzulId: local.id,
         statusConciliacao: "CONCILIADO",
       },

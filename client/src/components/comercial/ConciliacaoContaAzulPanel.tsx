@@ -10,6 +10,10 @@ import {
   AjustarFreteConciliacaoDialog,
   EditarPedidoConciliacaoDialog,
 } from "@/components/comercial/ConciliacaoResolucaoDialogs";
+import {
+  ConciliacaoAutomacaoCard,
+  type AutomacaoConciliacao,
+} from "@/components/comercial/ConciliacaoAutomacaoCard";
 
 function labelStatusConciliacaoSemanal(status: string) {
   switch (status) {
@@ -440,6 +444,12 @@ export function ConciliacaoContaAzulPanel({
         </div>
       </div>
 
+      <ConciliacaoAutomacaoCard
+        automacao={painel.data?.automacao as AutomacaoConciliacao | undefined}
+        canEditar={canEditarComercial}
+        onAtualizado={invalidarCachesConciliacao}
+      />
+
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
         <ResumoCard label="Sem venda CA" value={resumo?.semVenda ?? 0} />
         <ResumoCard label="Docs. CA sem pedido" value={resumo?.vendasSemPedido ?? 0} />
@@ -467,7 +477,7 @@ export function ConciliacaoContaAzulPanel({
             </div>
           ) : null}
           <p className="mb-3 text-xs text-muted-foreground">
-            Sem acúmulo: compara e lista só o mesmo dia (UTC) — dia conciliado não entra no card de outro dia com pendência.
+            Sem acúmulo: compara por dia — pedido vinculado conta no dia da venda CA (vínculo automático aceita até 7 dias de diferença quando os itens batem).
             Clientes com acúmulo marcado na regra usam o total da semana. Mostra a{" "}
             <strong>semana passada</strong> (a que precisa ser fechada), não semanas anteriores acumuladas.
           </p>

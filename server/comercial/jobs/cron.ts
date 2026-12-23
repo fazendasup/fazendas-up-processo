@@ -4,6 +4,10 @@ import type { Env } from "../env";
 import { resolveComercialDatabaseUrl } from "../env";
 import { logger } from "../lib/logger";
 import { runContaAzulSync } from "../integrations/conta-azul/sync.service";
+import {
+  conciliacaoAutomaticaLigada,
+  executarConciliacaoAutomatica,
+} from "../lib/conciliacao-automatica";
 
 /** Liga sync periódico Conta Azul (padrão: sim, se `COMERCIAL_DATABASE_URL` estiver definida). */
 export function isComercialIntegrationCronEnabled(): boolean {
@@ -59,4 +63,36 @@ export function startComercialIntegrationJobs(prisma: PrismaClient, env: Env) {
   }
 
   logger.info({ schedule, startupDelayMs }, "Conta Azul: sync automático agendado");
+
+  agendarConciliacaoAutomatica(prisma, env);
+}
+
+/** Fim do dia de entrega (Manaus): envia pedidos do dia ao CA e concilia o que foi lançado só no CA. */
+function agendarConciliacaoAutomatica(prisma: PrismaClient, env: Env) {
+  if (!conciliacaoAutomaticaLigada()) {
+    logger.info("Conciliação automática desligada (COMERCIAL_CONCILIACAO_AUTOMATICA=false)");
+    return;
+  }
+  const schedule = process.env.COMERCIAL_CONCILIACAO_AUTOMATICA_CRON?.trim() || "0 20 * * *";
+  if (!cron.validate(schedule)) {
+    logger.error({ schedule }, "COMERCIAL_CONCILIACAO_AUTOMATICA_CRON inválido — rotina não agendada");
+    return;
+  }
+  let rodando = false;
+  cron.schedule(
+    schedule,
+    () => {
+      if (rodando) return;
+      rodando = true;
+      executarConciliacaoAutomatica(prisma, env)
+        .catch((e) => {
+          logger.error({ err: e instanceof Error ? e.message : String(e) }, "Conciliação automática falhou");
+        })
+        .finally(() => {
+          rodando = false;
+        });
+    },
+    { timezone: "America/Manaus" },
+  );
+  logger.info({ schedule, timezone: "America/Manaus" }, "Conciliação automática agendada");
 }

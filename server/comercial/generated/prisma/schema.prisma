@@ -717,6 +717,8 @@ model PedidoOperacional {
   contaAzulEnvioExternalId  String?                      @map("conta_azul_envio_external_id")
   enviadoContaAzulEm        DateTime?                    @map("enviado_conta_azul_em")
   ultimoErroEnvioCa         String?                      @map("ultimo_erro_envio_ca") @db.Text
+  /// Itens/frete editados depois do envio ao CA: documento no CA está desatualizado até reenviar.
+  alteradoAposEnvioCaEm     DateTime?                    @map("alterado_apos_envio_ca_em")
   criadoPorId               String?                      @map("criado_por_id")
   editadoPorId              String?                      @map("editado_por_id")
   criadoEm                  DateTime                     @default(now()) @map("criado_em")

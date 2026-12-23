@@ -82,6 +82,15 @@ import {
   rejeitarPedidoSite as rejeitarPedidoSitePortal,
 } from "../../portal/portalAprovacao";
 import { CARENCIA_INADIMPLENCIA_DIAS_UTEIS } from "../lib/inadimplencia-carencia.js";
+import {
+  conciliacaoAutomaticaLigada,
+  executarConciliacaoAutomatica,
+} from "../lib/conciliacao-automatica.js";
+import {
+  alteracaoAfetaContaAzul,
+  marcarAlteradoAposEnvioCa,
+  pedidoJaEnviadoAoContaAzul,
+} from "../lib/pedido-alterado-apos-envio.js";
 import { canalDoPedido, clienteRecorrente, precoUnitarioVenda, type CanalVenda } from "@shared/precoCanal";
 import { LojaErro } from "../../portal/portalLoja";
 import {
@@ -2120,6 +2129,19 @@ export const pedidosRouter = router({
           ).catch(err => {
             console.warn("[salvarPedido] auditoria ignorada:", err);
           });
+          if (
+            antes &&
+            pedidoJaEnviadoAoContaAzul(antes.statusEnvioContaAzul) &&
+            alteracaoAfetaContaAzul({ antes, depois: salvo })
+          ) {
+            await marcarAlteradoAposEnvioCa(ctx.prisma!, {
+              pedidoId: salvo.id,
+              pedidoContaAzulId: salvo.pedidoContaAzulId,
+              usuario: { id: usuario.id, nome: usuario.nome },
+              antes: antes.itens,
+              depois: salvo.itens,
+            });
+          }
           const produtoIds = Array.from(
             new Set([
               ...input.itens.map(i => i.produtoId),
@@ -2248,6 +2270,7 @@ export const pedidosRouter = router({
               contaAzulEnvioExternalId: null,
               enviadoContaAzulEm: null,
               ultimoErroEnvioCa: null,
+              alteradoAposEnvioCaEm: null,
               pedidoContaAzulId: null,
               sugestaoPedidoContaAzulId: null,
               statusConciliacao: "PLANEJADO",
@@ -4299,6 +4322,11 @@ export const pedidosRouter = router({
       const intervalo = intervaloComCortePedidos(input.inicio, input.fim);
       if (intervalo.vazio) {
         return {
+          automacao: {
+            ligada: conciliacaoAutomaticaLigada(),
+            ultimaRotina: null,
+            alteradosAposEnvio: [],
+          },
           resumo: {
             semVenda: 0,
             vendasSemPedido: 0,
@@ -4606,7 +4634,40 @@ export const pedidosRouter = router({
           };
         });
 
+      const [alteradosAposEnvio, ultimaRotina] = await Promise.all([
+        prisma.pedidoOperacional.findMany({
+          where: { alteradoAposEnvioCaEm: { not: null }, status: { not: "CANCELADO" } },
+          select: {
+            id: true,
+            dataEntrega: true,
+            statusEnvioContaAzul: true,
+            alteradoAposEnvioCaEm: true,
+            cliente: { select: { nome: true } },
+            pedidoContaAzul: { select: { numeroVenda: true } },
+          },
+          orderBy: { alteradoAposEnvioCaEm: "desc" },
+          take: 50,
+        }),
+        prisma.pedidoConciliacaoEvento.findFirst({
+          where: { tipo: "ROTINA_AUTOMATICA" },
+          orderBy: { criadoEm: "desc" },
+          select: { criadoEm: true, depois: true, observacoes: true },
+        }),
+      ]);
+
       return {
+        automacao: {
+          ligada: conciliacaoAutomaticaLigada(),
+          ultimaRotina,
+          alteradosAposEnvio: alteradosAposEnvio.map(op => ({
+            id: op.id,
+            cliente: op.cliente?.nome ?? "—",
+            dataEntrega: op.dataEntrega,
+            modo: op.statusEnvioContaAzul,
+            numeroVenda: op.pedidoContaAzul?.numeroVenda ?? null,
+            alteradoEm: op.alteradoAposEnvioCaEm,
+          })),
+        },
         resumo: {
           semVenda: semVenda.length,
           vendasSemPedido: vendasSemPedido.length,
@@ -4633,6 +4694,50 @@ export const pedidosRouter = router({
         divergentes,
         eventos,
       };
+    }),
+
+  /** Roda a conciliação automática agora (sync → vínculos → criar pedidos de vendas só no CA; envio opcional). */
+  executarConciliacaoAutomatica: comercialProcedure
+    .use(podeConfigurarEstoqueVivo)
+    .input(z.object({ enviar: z.boolean().default(false) }))
+    .mutation(async ({ ctx, input }) => {
+      try {
+        return await executarConciliacaoAutomatica(ctx.prisma!, ctx.comercialEnv!, {
+          enviar: input.enviar,
+        });
+      } catch (error) {
+        throw new TRPCError({
+          code: "INTERNAL_SERVER_ERROR",
+          message:
+            error instanceof Error ? error.message : "Falha na conciliação automática.",
+        });
+      }
+    }),
+
+  /** Alteração após envio já tratada no CA (ajustada à mão): tira o aviso. */
+  ignorarAlteracaoAposEnvio: comercialProcedure
+    .use(podeConfigurarEstoqueVivo)
+    .input(z.object({ pedidoOperacionalId: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      const usuario = ctx.comercialUsuario;
+      const pedido = await ctx.prisma!.pedidoOperacional.update({
+        where: { id: input.pedidoOperacionalId },
+        data: { alteradoAposEnvioCaEm: null },
+        select: { id: true, pedidoContaAzulId: true },
+      });
+      await ctx.prisma!.pedidoConciliacaoEvento
+        .create({
+          data: {
+            pedidoOperacionalId: pedido.id,
+            pedidoContaAzulId: pedido.pedidoContaAzulId ?? undefined,
+            tipo: "ALTERACAO_APOS_ENVIO_RESOLVIDA",
+            usuarioId: usuario?.id,
+            usuarioNome: usuario?.nome,
+            observacoes: "Ajustado manualmente no Conta Azul.",
+          },
+        })
+        .catch(err => console.warn("[ignorarAlteracaoAposEnvio] evento ignorado:", err));
+      return { ok: true };
     }),
 
   conciliacaoReferenciasAvaria: comercialProcedure

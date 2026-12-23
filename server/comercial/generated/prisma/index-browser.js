@@ -445,6 +445,7 @@ exports.Prisma.PedidoOperacionalScalarFieldEnum = {
   contaAzulEnvioExternalId: 'contaAzulEnvioExternalId',
   enviadoContaAzulEm: 'enviadoContaAzulEm',
   ultimoErroEnvioCa: 'ultimoErroEnvioCa',
+  alteradoAposEnvioCaEm: 'alteradoAposEnvioCaEm',
   criadoPorId: 'criadoPorId',
   editadoPorId: 'editadoPorId',
   criadoEm: 'criadoEm',

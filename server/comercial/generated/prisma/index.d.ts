@@ -32641,6 +32641,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId: string | null
     enviadoContaAzulEm: Date | null
     ultimoErroEnvioCa: string | null
+    alteradoAposEnvioCaEm: Date | null
     criadoPorId: string | null
     editadoPorId: string | null
     criadoEm: Date | null
@@ -32666,6 +32667,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId: string | null
     enviadoContaAzulEm: Date | null
     ultimoErroEnvioCa: string | null
+    alteradoAposEnvioCaEm: Date | null
     criadoPorId: string | null
     editadoPorId: string | null
     criadoEm: Date | null
@@ -32692,6 +32694,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId: number
     enviadoContaAzulEm: number
     ultimoErroEnvioCa: number
+    alteradoAposEnvioCaEm: number
     criadoPorId: number
     editadoPorId: number
     criadoEm: number
@@ -32729,6 +32732,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: true
     enviadoContaAzulEm?: true
     ultimoErroEnvioCa?: true
+    alteradoAposEnvioCaEm?: true
     criadoPorId?: true
     editadoPorId?: true
     criadoEm?: true
@@ -32754,6 +32758,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: true
     enviadoContaAzulEm?: true
     ultimoErroEnvioCa?: true
+    alteradoAposEnvioCaEm?: true
     criadoPorId?: true
     editadoPorId?: true
     criadoEm?: true
@@ -32780,6 +32785,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: true
     enviadoContaAzulEm?: true
     ultimoErroEnvioCa?: true
+    alteradoAposEnvioCaEm?: true
     criadoPorId?: true
     editadoPorId?: true
     criadoEm?: true
@@ -32893,6 +32899,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId: string | null
     enviadoContaAzulEm: Date | null
     ultimoErroEnvioCa: string | null
+    alteradoAposEnvioCaEm: Date | null
     criadoPorId: string | null
     editadoPorId: string | null
     criadoEm: Date
@@ -32938,6 +32945,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: boolean
     enviadoContaAzulEm?: boolean
     ultimoErroEnvioCa?: boolean
+    alteradoAposEnvioCaEm?: boolean
     criadoPorId?: boolean
     editadoPorId?: boolean
     criadoEm?: boolean
@@ -32976,13 +32984,14 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: boolean
     enviadoContaAzulEm?: boolean
     ultimoErroEnvioCa?: boolean
+    alteradoAposEnvioCaEm?: boolean
     criadoPorId?: boolean
     editadoPorId?: boolean
     criadoEm?: boolean
     atualizadoEm?: boolean
   }
 
-  export type PedidoOperacionalOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "clienteId" | "contaAzulCustomerId" | "dataEntrega" | "diaSemana" | "tipoVenda" | "status" | "statusConciliacao" | "pedidoContaAzulId" | "sugestaoPedidoContaAzulId" | "snapshotConciliacao" | "observacoes" | "canalPreco" | "freteCortesia" | "prioridadeEntrega" | "statusEnvioContaAzul" | "contaAzulEnvioExternalId" | "enviadoContaAzulEm" | "ultimoErroEnvioCa" | "criadoPorId" | "editadoPorId" | "criadoEm" | "atualizadoEm", ExtArgs["result"]["pedidoOperacional"]>
+  export type PedidoOperacionalOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "clienteId" | "contaAzulCustomerId" | "dataEntrega" | "diaSemana" | "tipoVenda" | "status" | "statusConciliacao" | "pedidoContaAzulId" | "sugestaoPedidoContaAzulId" | "snapshotConciliacao" | "observacoes" | "canalPreco" | "freteCortesia" | "prioridadeEntrega" | "statusEnvioContaAzul" | "contaAzulEnvioExternalId" | "enviadoContaAzulEm" | "ultimoErroEnvioCa" | "alteradoAposEnvioCaEm" | "criadoPorId" | "editadoPorId" | "criadoEm" | "atualizadoEm", ExtArgs["result"]["pedidoOperacional"]>
   export type PedidoOperacionalInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     cliente?: boolean | PedidoOperacional$clienteArgs<ExtArgs>
     criadoPor?: boolean | PedidoOperacional$criadoPorArgs<ExtArgs>
@@ -33036,6 +33045,10 @@ export namespace Prisma {
       contaAzulEnvioExternalId: string | null
       enviadoContaAzulEm: Date | null
       ultimoErroEnvioCa: string | null
+      /**
+       * Itens/frete editados depois do envio ao CA: documento no CA está desatualizado até reenviar.
+       */
+      alteradoAposEnvioCaEm: Date | null
       criadoPorId: string | null
       editadoPorId: string | null
       criadoEm: Date
@@ -33437,6 +33450,7 @@ export namespace Prisma {
     readonly contaAzulEnvioExternalId: FieldRef<"PedidoOperacional", 'String'>
     readonly enviadoContaAzulEm: FieldRef<"PedidoOperacional", 'DateTime'>
     readonly ultimoErroEnvioCa: FieldRef<"PedidoOperacional", 'String'>
+    readonly alteradoAposEnvioCaEm: FieldRef<"PedidoOperacional", 'DateTime'>
     readonly criadoPorId: FieldRef<"PedidoOperacional", 'String'>
     readonly editadoPorId: FieldRef<"PedidoOperacional", 'String'>
     readonly criadoEm: FieldRef<"PedidoOperacional", 'DateTime'>
@@ -54561,6 +54575,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId: 'contaAzulEnvioExternalId',
     enviadoContaAzulEm: 'enviadoContaAzulEm',
     ultimoErroEnvioCa: 'ultimoErroEnvioCa',
+    alteradoAposEnvioCaEm: 'alteradoAposEnvioCaEm',
     criadoPorId: 'criadoPorId',
     editadoPorId: 'editadoPorId',
     criadoEm: 'criadoEm',
@@ -57830,6 +57845,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: StringNullableFilter<"PedidoOperacional"> | string | null
     enviadoContaAzulEm?: DateTimeNullableFilter<"PedidoOperacional"> | Date | string | null
     ultimoErroEnvioCa?: StringNullableFilter<"PedidoOperacional"> | string | null
+    alteradoAposEnvioCaEm?: DateTimeNullableFilter<"PedidoOperacional"> | Date | string | null
     criadoPorId?: StringNullableFilter<"PedidoOperacional"> | string | null
     editadoPorId?: StringNullableFilter<"PedidoOperacional"> | string | null
     criadoEm?: DateTimeFilter<"PedidoOperacional"> | Date | string
@@ -57865,6 +57881,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: SortOrderInput | SortOrder
     enviadoContaAzulEm?: SortOrderInput | SortOrder
     ultimoErroEnvioCa?: SortOrderInput | SortOrder
+    alteradoAposEnvioCaEm?: SortOrderInput | SortOrder
     criadoPorId?: SortOrderInput | SortOrder
     editadoPorId?: SortOrderInput | SortOrder
     criadoEm?: SortOrder
@@ -57904,6 +57921,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: StringNullableFilter<"PedidoOperacional"> | string | null
     enviadoContaAzulEm?: DateTimeNullableFilter<"PedidoOperacional"> | Date | string | null
     ultimoErroEnvioCa?: StringNullableFilter<"PedidoOperacional"> | string | null
+    alteradoAposEnvioCaEm?: DateTimeNullableFilter<"PedidoOperacional"> | Date | string | null
     criadoPorId?: StringNullableFilter<"PedidoOperacional"> | string | null
     editadoPorId?: StringNullableFilter<"PedidoOperacional"> | string | null
     criadoEm?: DateTimeFilter<"PedidoOperacional"> | Date | string
@@ -57939,6 +57957,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: SortOrderInput | SortOrder
     enviadoContaAzulEm?: SortOrderInput | SortOrder
     ultimoErroEnvioCa?: SortOrderInput | SortOrder
+    alteradoAposEnvioCaEm?: SortOrderInput | SortOrder
     criadoPorId?: SortOrderInput | SortOrder
     editadoPorId?: SortOrderInput | SortOrder
     criadoEm?: SortOrder
@@ -57973,6 +57992,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: StringNullableWithAggregatesFilter<"PedidoOperacional"> | string | null
     enviadoContaAzulEm?: DateTimeNullableWithAggregatesFilter<"PedidoOperacional"> | Date | string | null
     ultimoErroEnvioCa?: StringNullableWithAggregatesFilter<"PedidoOperacional"> | string | null
+    alteradoAposEnvioCaEm?: DateTimeNullableWithAggregatesFilter<"PedidoOperacional"> | Date | string | null
     criadoPorId?: StringNullableWithAggregatesFilter<"PedidoOperacional"> | string | null
     editadoPorId?: StringNullableWithAggregatesFilter<"PedidoOperacional"> | string | null
     criadoEm?: DateTimeWithAggregatesFilter<"PedidoOperacional"> | Date | string
@@ -61917,6 +61937,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     criadoEm?: Date | string
     atualizadoEm?: Date | string
     cliente?: ClienteCreateNestedOneWithoutPedidosOperacionaisInput
@@ -61950,6 +61971,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     criadoPorId?: string | null
     editadoPorId?: string | null
     criadoEm?: Date | string
@@ -61979,6 +62001,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     cliente?: ClienteUpdateOneWithoutPedidosOperacionaisNestedInput
@@ -62012,6 +62035,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     criadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     editadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -62043,6 +62067,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     criadoPorId?: string | null
     editadoPorId?: string | null
     criadoEm?: Date | string
@@ -62067,6 +62092,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
   }
@@ -62091,6 +62117,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     criadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     editadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -66017,6 +66044,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: SortOrder
     enviadoContaAzulEm?: SortOrder
     ultimoErroEnvioCa?: SortOrder
+    alteradoAposEnvioCaEm?: SortOrder
     criadoPorId?: SortOrder
     editadoPorId?: SortOrder
     criadoEm?: SortOrder
@@ -66047,6 +66075,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: SortOrder
     enviadoContaAzulEm?: SortOrder
     ultimoErroEnvioCa?: SortOrder
+    alteradoAposEnvioCaEm?: SortOrder
     criadoPorId?: SortOrder
     editadoPorId?: SortOrder
     criadoEm?: SortOrder
@@ -66072,6 +66101,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: SortOrder
     enviadoContaAzulEm?: SortOrder
     ultimoErroEnvioCa?: SortOrder
+    alteradoAposEnvioCaEm?: SortOrder
     criadoPorId?: SortOrder
     editadoPorId?: SortOrder
     criadoEm?: SortOrder
@@ -71455,6 +71485,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     criadoEm?: Date | string
     atualizadoEm?: Date | string
     cliente?: ClienteCreateNestedOneWithoutPedidosOperacionaisInput
@@ -71487,6 +71518,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     editadoPorId?: string | null
     criadoEm?: Date | string
     atualizadoEm?: Date | string
@@ -71525,6 +71557,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     criadoEm?: Date | string
     atualizadoEm?: Date | string
     cliente?: ClienteCreateNestedOneWithoutPedidosOperacionaisInput
@@ -71557,6 +71590,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     criadoPorId?: string | null
     criadoEm?: Date | string
     atualizadoEm?: Date | string
@@ -71970,6 +72004,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: StringNullableFilter<"PedidoOperacional"> | string | null
     enviadoContaAzulEm?: DateTimeNullableFilter<"PedidoOperacional"> | Date | string | null
     ultimoErroEnvioCa?: StringNullableFilter<"PedidoOperacional"> | string | null
+    alteradoAposEnvioCaEm?: DateTimeNullableFilter<"PedidoOperacional"> | Date | string | null
     criadoPorId?: StringNullableFilter<"PedidoOperacional"> | string | null
     editadoPorId?: StringNullableFilter<"PedidoOperacional"> | string | null
     criadoEm?: DateTimeFilter<"PedidoOperacional"> | Date | string
@@ -72644,6 +72679,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     criadoEm?: Date | string
     atualizadoEm?: Date | string
     criadoPor?: UsuarioCreateNestedOneWithoutPedidosCriadosInput
@@ -72675,6 +72711,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     criadoPorId?: string | null
     editadoPorId?: string | null
     criadoEm?: Date | string
@@ -76025,6 +76062,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     criadoEm?: Date | string
     atualizadoEm?: Date | string
     cliente?: ClienteCreateNestedOneWithoutPedidosOperacionaisInput
@@ -76057,6 +76095,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     criadoPorId?: string | null
     editadoPorId?: string | null
     criadoEm?: Date | string
@@ -76128,6 +76167,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     cliente?: ClienteUpdateOneWithoutPedidosOperacionaisNestedInput
@@ -76160,6 +76200,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     criadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     editadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -78838,6 +78879,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     criadoEm?: Date | string
     atualizadoEm?: Date | string
     cliente?: ClienteCreateNestedOneWithoutPedidosOperacionaisInput
@@ -78870,6 +78912,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     criadoPorId?: string | null
     editadoPorId?: string | null
     criadoEm?: Date | string
@@ -78999,6 +79042,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     cliente?: ClienteUpdateOneWithoutPedidosOperacionaisNestedInput
@@ -79031,6 +79075,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     criadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     editadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -79150,6 +79195,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     criadoEm?: Date | string
     atualizadoEm?: Date | string
     cliente?: ClienteCreateNestedOneWithoutPedidosOperacionaisInput
@@ -79182,6 +79228,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     criadoPorId?: string | null
     editadoPorId?: string | null
     criadoEm?: Date | string
@@ -79427,6 +79474,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     cliente?: ClienteUpdateOneWithoutPedidosOperacionaisNestedInput
@@ -79459,6 +79507,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     criadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     editadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -79706,6 +79755,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     criadoEm?: Date | string
     atualizadoEm?: Date | string
     cliente?: ClienteCreateNestedOneWithoutPedidosOperacionaisInput
@@ -79738,6 +79788,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     criadoPorId?: string | null
     editadoPorId?: string | null
     criadoEm?: Date | string
@@ -79827,6 +79878,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     cliente?: ClienteUpdateOneWithoutPedidosOperacionaisNestedInput
@@ -79859,6 +79911,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     criadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     editadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -80039,6 +80092,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     criadoEm?: Date | string
     atualizadoEm?: Date | string
     cliente?: ClienteCreateNestedOneWithoutPedidosOperacionaisInput
@@ -80070,6 +80124,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     criadoPorId?: string | null
     editadoPorId?: string | null
     criadoEm?: Date | string
@@ -80284,6 +80339,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     criadoEm?: Date | string
     atualizadoEm?: Date | string
     cliente?: ClienteCreateNestedOneWithoutPedidosOperacionaisInput
@@ -80316,6 +80372,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     criadoPorId?: string | null
     editadoPorId?: string | null
     criadoEm?: Date | string
@@ -80405,6 +80462,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     cliente?: ClienteUpdateOneWithoutPedidosOperacionaisNestedInput
@@ -80437,6 +80495,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     criadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     editadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -81434,6 +81493,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     editadoPorId?: string | null
     criadoEm?: Date | string
     atualizadoEm?: Date | string
@@ -81459,6 +81519,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     criadoPorId?: string | null
     criadoEm?: Date | string
     atualizadoEm?: Date | string
@@ -81683,6 +81744,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     cliente?: ClienteUpdateOneWithoutPedidosOperacionaisNestedInput
@@ -81715,6 +81777,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     editadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -81745,6 +81808,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     editadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -81768,6 +81832,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     cliente?: ClienteUpdateOneWithoutPedidosOperacionaisNestedInput
@@ -81800,6 +81865,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     criadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -81830,6 +81896,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     criadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -82316,6 +82383,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     criadoPorId?: string | null
     editadoPorId?: string | null
     criadoEm?: Date | string
@@ -82588,6 +82656,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     criadoPor?: UsuarioUpdateOneWithoutPedidosCriadosNestedInput
@@ -82619,6 +82688,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     criadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     editadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -82649,6 +82719,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     criadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     editadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -83773,6 +83844,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: string | null
     enviadoContaAzulEm?: Date | string | null
     ultimoErroEnvioCa?: string | null
+    alteradoAposEnvioCaEm?: Date | string | null
     criadoPorId?: string | null
     editadoPorId?: string | null
     criadoEm?: Date | string
@@ -83840,6 +83912,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     atualizadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
     cliente?: ClienteUpdateOneWithoutPedidosOperacionaisNestedInput
@@ -83871,6 +83944,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     criadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     editadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string
@@ -83901,6 +83975,7 @@ export namespace Prisma {
     contaAzulEnvioExternalId?: NullableStringFieldUpdateOperationsInput | string | null
     enviadoContaAzulEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     ultimoErroEnvioCa?: NullableStringFieldUpdateOperationsInput | string | null
+    alteradoAposEnvioCaEm?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     criadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     editadoPorId?: NullableStringFieldUpdateOperationsInput | string | null
     criadoEm?: DateTimeFieldUpdateOperationsInput | Date | string

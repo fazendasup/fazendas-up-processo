@@ -359,8 +359,13 @@ export function avaliarClienteNaoAcumuladorPorDatas(input: {
     pedidoContaAzulId: string | null;
     itens: Array<{ quantidade: unknown; precoUnit?: unknown }>;
   }>;
-  vendas: Array<{ dataPedido: Date; unidades: number; valorLiquido: number }>;
+  vendas: Array<{ id?: string; dataPedido: Date; unidades: number; valorLiquido: number }>;
 }): AvaliacaoClienteNaoAcumulador {
+  // Pedido vinculado conta no dia da venda CA (vínculo com tolerância de data não vira 2 pendências).
+  const diaDaVenda = new Map<string, string>();
+  for (const venda of input.vendas) {
+    if (venda.id) diaDaVenda.set(venda.id, ymdCalendario(venda.dataPedido));
+  }
   const opPorDia = new Map<
     string,
     Array<{
@@ -372,7 +377,9 @@ export function avaliarClienteNaoAcumuladorPorDatas(input: {
   >();
   for (const pedido of input.operacionais) {
     if (pedido.status === "CANCELADO") continue;
-    const dia = ymdCalendario(pedido.dataEntrega);
+    const dia =
+      (pedido.pedidoContaAzulId ? diaDaVenda.get(pedido.pedidoContaAzulId) : undefined) ??
+      ymdCalendario(pedido.dataEntrega);
     const lista = opPorDia.get(dia) ?? [];
     lista.push(pedido);
     opPorDia.set(dia, lista);

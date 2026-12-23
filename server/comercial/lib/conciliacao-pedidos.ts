@@ -44,6 +44,8 @@ type PedidoContaAzulComItens = Prisma.PedidoGetPayload<{
 }>;
 
 export type SnapshotConciliacao = {
+  /** Vínculo automático com venda CA de outro dia (até 7 dias): a data não conta como divergência. */
+  toleranciaData?: boolean;
   operacional?: {
     id: string;
     dataEntrega: string;
@@ -114,7 +116,7 @@ export function opcoesCalcularDivergencias(
 ): OpcoesDivergenciaConciliacao {
   const criadoDoContaAzul = pedidoCriadoAPartirDoContaAzul(operacional);
   return {
-    compararData: !criadoDoContaAzul,
+    compararData: !criadoDoContaAzul && !vinculoComToleranciaData(operacional.snapshotConciliacao),
     compararItens: !criadoDoContaAzul,
     compararValorEstimado: !criadoDoContaAzul,
   };
@@ -273,14 +275,20 @@ export async function reconciliarDivergenciasAcumuloEsperadas(
   }
 
   let corrigidos = 0;
-  for (const [, ops] of Array.from(porVenda.entries())) {
-    const contaAzul = ops[0]!.pedidoContaAzul!;
+  for (const [pedidoContaAzulId, opsSemana] of Array.from(porVenda.entries())) {
+    const contaAzul = opsSemana[0]!.pedidoContaAzul!;
+    // Mesmo agregado do sync: todas as entregas vinculadas ao documento (o período pode cruzar semanas).
+    const todosVinculados = await prisma.pedidoOperacional.findMany({
+      where: { pedidoContaAzulId },
+      include: { itens: true, cliente: { select: { externalId: true, nome: true } } },
+      orderBy: { dataEntrega: "asc" },
+    });
+    const statusPorId = new Map(opsSemana.map((op) => [op.id, op] as const));
+    const ops = todosVinculados.map((op) => statusPorId.get(op.id) ?? op);
     const divergencias = calcularDivergenciasAgregadas(ops, contaAzul, resolverChave);
     const conciliado = divergencias.length === 0;
-    const snapshot: SnapshotConciliacao = {
-      operacional: snapshotOperacionalAgregado(ops),
-      contaAzul: snapshotContaAzul(contaAzul),
-    };
+    const agregado = snapshotOperacionalAgregado(ops);
+    const caAtual = snapshotContaAzul(contaAzul);
     const precisaAtualizar = ops.some(
       (op) =>
         (conciliado && op.statusConciliacao === "DIVERGENTE") ||
@@ -294,7 +302,11 @@ export async function reconciliarDivergenciasAcumuloEsperadas(
           where: { id: op.id },
           data: {
             statusConciliacao: conciliado ? "CONCILIADO" : "DIVERGENTE",
-            snapshotConciliacao: snapshot as Prisma.InputJsonValue,
+            snapshotConciliacao: atualizarSnapshotComContaAzul(
+              op.snapshotConciliacao,
+              pedidoCriadoAPartirDoContaAzul(op) ? null : agregado,
+              caAtual,
+            ) as Prisma.InputJsonValue,
           },
         });
         op.statusConciliacao = conciliado ? "CONCILIADO" : "DIVERGENTE";
@@ -507,6 +519,61 @@ export function snapshotContaAzul(pedido: PedidoContaAzulComItens): SnapshotConc
       precoUnit: num(i.precoUnit),
     })),
   };
+}
+
+/**
+ * Assinatura estável do documento Conta Azul guardado no snapshot (data, status, valor, itens).
+ * `null` quando o snapshot não tem o espelho completo (ex.: marca de envio pelo FUP).
+ */
+export function assinaturaContaAzulDoSnapshot(snapshot: unknown): string | null {
+  if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot)) return null;
+  const ca = (snapshot as { contaAzul?: unknown }).contaAzul;
+  if (!ca || typeof ca !== "object" || Array.isArray(ca)) return null;
+  const doc = ca as Partial<NonNullable<SnapshotConciliacao["contaAzul"]>>;
+  if (!Array.isArray(doc.itens) || !doc.dataPedido) return null;
+  const itens = doc.itens
+    .map((i) => `${normalizarNome(String(i.produto ?? ""))}|${i.sku ?? ""}|${num(i.quantidade)}|${num(i.precoUnit)}`)
+    .sort();
+  return JSON.stringify([
+    String(doc.dataPedido).slice(0, 10),
+    doc.statusPedido ?? null,
+    Math.round(num(doc.valorLiquido) * 100),
+    itens,
+  ]);
+}
+
+/**
+ * Novo snapshot com o espelho CA atualizado, preservando marcas do vínculo
+ * (tolerância de data e dados do envio pelo FUP — boleto/e-mail — em `envio`).
+ */
+export function atualizarSnapshotComContaAzul(
+  anterior: unknown,
+  operacional: SnapshotConciliacao["operacional"] | null,
+  contaAzul: SnapshotConciliacao["contaAzul"],
+): Record<string, unknown> {
+  const base =
+    anterior && typeof anterior === "object" && !Array.isArray(anterior)
+      ? (anterior as Record<string, unknown>)
+      : {};
+  const caAnterior = base.contaAzul as Record<string, unknown> | undefined;
+  const envio =
+    caAnterior && caAnterior.origem === "envio_fup" ? caAnterior : (base.envio as unknown) ?? undefined;
+  return {
+    ...(base.toleranciaData === true ? { toleranciaData: true } : {}),
+    ...(envio ? { envio } : {}),
+    operacional,
+    contaAzul,
+  };
+}
+
+/** Vínculo feito com tolerância de data (venda CA em dia diferente da entrega): data não diverge. */
+export function vinculoComToleranciaData(snapshot: unknown): boolean {
+  return Boolean(
+    snapshot &&
+      typeof snapshot === "object" &&
+      !Array.isArray(snapshot) &&
+      (snapshot as { toleranciaData?: unknown }).toleranciaData === true,
+  );
 }
 
 /** Remove pares espelhados (op 10×ca 0 + op 0×ca 10 do mesmo volume) causados por nomes/chaves diferentes. */
@@ -855,6 +922,13 @@ export async function processarConciliacaoAposSyncVenda(
   );
 
   if (vinculados.length > 0) {
+    // O sync roda a cada 5 min: só reavalia o vínculo quando o documento CA mudou de fato.
+    // Sem isso, sync (agregado) e reparo do painel alternam CONCILIADO/DIVERGENTE e geram eventos em loop.
+    const snapshotAnterior = vinculados[0]!.snapshotConciliacao;
+    const caAtual = snapshotContaAzul(contaAzul);
+    if (assinaturaContaAzulDoSnapshot(snapshotAnterior) === assinaturaContaAzulDoSnapshot({ contaAzul: caAtual })) {
+      return { sugestoes: 0, divergencias: 0 };
+    }
     const divergencias =
       acumula && vinculados.length >= 1
         ? calcularDivergenciasAgregadas(vinculados, contaAzul, resolverChave)
@@ -864,22 +938,37 @@ export async function processarConciliacaoAposSyncVenda(
             resolverChave,
             opcoesCalcularDivergenciasParaPar(vinculados[0]!, contaAzul),
           );
-    const snapshot: SnapshotConciliacao = {
-      operacional:
-        acumula && vinculados.length > 1
-          ? snapshotOperacionalAgregado(vinculados)
-          : snapshotOperacional(vinculados[0]!),
-      contaAzul: snapshotContaAzul(contaAzul),
-    };
+    const operacionalAgregado =
+      acumula && vinculados.length > 1 ? snapshotOperacionalAgregado(vinculados) : null;
+    const snapshotDoOp = (op: (typeof vinculados)[number]) =>
+      atualizarSnapshotComContaAzul(
+        op.snapshotConciliacao,
+        pedidoCriadoAPartirDoContaAzul(op) ? null : (operacionalAgregado ?? snapshotOperacional(op)),
+        caAtual,
+      );
+    const snapshot = snapshotDoOp(vinculados[0]!);
     const algumConciliado = vinculados.some((op) => op.statusConciliacao === "CONCILIADO");
     const algumDivergente = vinculados.some((op) => op.statusConciliacao === "DIVERGENTE");
+
+    if (!(divergencias.length > 0 && algumConciliado) && !(divergencias.length === 0 && algumDivergente)) {
+      // Status não muda: só atualiza o espelho do CA (sem evento) para não reavaliar no próximo sync.
+      await prisma.$transaction(
+        vinculados.map((op) =>
+          prisma.pedidoOperacional.update({
+            where: { id: op.id },
+            data: { snapshotConciliacao: snapshotDoOp(op) as Prisma.InputJsonValue },
+          }),
+        ),
+      );
+      return { sugestoes: 0, divergencias: 0 };
+    }
 
     if (divergencias.length > 0 && algumConciliado) {
       await prisma.$transaction(async (tx) => {
         for (const op of vinculados) {
           await tx.pedidoOperacional.update({
             where: { id: op.id },
-            data: { statusConciliacao: "DIVERGENTE", snapshotConciliacao: snapshot as Prisma.InputJsonValue },
+            data: { statusConciliacao: "DIVERGENTE", snapshotConciliacao: snapshotDoOp(op) as Prisma.InputJsonValue },
           });
         }
         await tx.pedido.update({
@@ -904,7 +993,7 @@ export async function processarConciliacaoAposSyncVenda(
             where: { id: op.id },
             data: {
               statusConciliacao: "CONCILIADO",
-              snapshotConciliacao: snapshot as Prisma.InputJsonValue,
+              snapshotConciliacao: snapshotDoOp(op) as Prisma.InputJsonValue,
             },
           });
         }
@@ -944,6 +1033,24 @@ export async function processarConciliacaoAposSyncVenda(
     if (score >= 70 && (!melhor || score > melhor.score)) melhor = { op, score };
   }
   if (!melhor) return { sugestoes: 0, divergencias: 0 };
+  const jaSugerido =
+    melhor.op.statusConciliacao === "VINCULO_SUGERIDO" &&
+    melhor.op.sugestaoPedidoContaAzulId === contaAzul.id &&
+    contaAzul.statusConciliacao === "SUGERIDA" &&
+    contaAzul.sugestaoPedidoOperacionalId === melhor.op.id;
+  if (jaSugerido) return { sugestoes: 0, divergencias: 0 };
+  const outraSugestaoId =
+    melhor.op.statusConciliacao === "VINCULO_SUGERIDO" ? melhor.op.sugestaoPedidoContaAzulId : null;
+  if (outraSugestaoId && outraSugestaoId !== contaAzul.id) {
+    // Não rouba sugestão ativa de outro documento CA (orçamento × venda do mesmo cliente alternavam a cada sync).
+    const outra = await prisma.pedido.findUnique({
+      where: { id: outraSugestaoId },
+      select: { statusConciliacao: true, sugestaoPedidoOperacionalId: true },
+    });
+    if (outra?.statusConciliacao === "SUGERIDA" && outra.sugestaoPedidoOperacionalId === melhor.op.id) {
+      return { sugestoes: 0, divergencias: 0 };
+    }
+  }
 
   await prisma.$transaction(async (tx) => {
     await tx.pedidoOperacional.update({
@@ -978,6 +1085,8 @@ export async function confirmarVinculoConciliacao(
     pedidoContaAzulId: string;
     usuario: { id: string; nome: string };
     observacoes?: string;
+    /** Clientes sem acúmulo: aceita venda CA até N dias da entrega (data deixa de ser divergência). */
+    toleranciaDias?: number;
   },
 ) {
   const [operacional, contaAzul] = await Promise.all([
@@ -1018,21 +1127,28 @@ export async function confirmarVinculoConciliacao(
       "Cliente com faturamento acumulado: use o vínculo múltiplo para incluir todos os pedidos do período.",
     );
   }
+  const tolerancia = Math.max(0, Math.floor(input.toleranciaDias ?? 0));
+  const comTolerancia =
+    !acumula && tolerancia > 0 && !mesmoDia(operacional.dataEntrega, contaAzul.dataPedido);
   if (!acumula && !mesmoDia(operacional.dataEntrega, contaAzul.dataPedido)) {
-    throw new Error(
-      "Para clientes sem acúmulo, o pedido operacional e a venda Conta Azul precisam ser do mesmo dia.",
-    );
+    if (!comTolerancia || Math.abs(diasEntrePedidos(operacional, contaAzul)) > tolerancia) {
+      throw new Error(
+        "Para clientes sem acúmulo, o pedido operacional e a venda Conta Azul precisam ser do mesmo dia.",
+      );
+    }
   }
 
   const produtosConciliacao = await carregarProdutosConciliacao(prisma);
   const resolverChave = criarResolverChaveItemConciliacao(produtosConciliacao);
+  const opcoes = opcoesCalcularDivergenciasParaPar(operacional, contaAzul);
   const divergencias = calcularDivergencias(
     operacional,
     contaAzul,
     resolverChave,
-    opcoesCalcularDivergenciasParaPar(operacional, contaAzul),
+    comTolerancia ? { ...opcoes, compararData: false } : opcoes,
   );
   const snapshot: SnapshotConciliacao = {
+    ...(comTolerancia ? { toleranciaData: true } : {}),
     operacional: snapshotOperacional(operacional),
     contaAzul: snapshotContaAzul(contaAzul),
   };
@@ -1262,8 +1378,10 @@ export async function criarOperacionalDeVenda(
   input: {
     pedidoContaAzulId: string;
     tipoVenda: "RECORRENTE_SEMANAL" | "RECORRENTE_QUINZENAL" | "PLANO" | "AVULSO";
-    usuario: { id: string; nome: string };
+    /** `id: null` = rotina automática (sem usuário do sistema como autor). */
+    usuario: { id: string | null; nome: string };
     observacoes?: string;
+    status?: "PENDENTE" | "PRONTO" | "ENTREGUE";
   },
 ) {
   const contaAzul = await prisma.pedido.findUnique({
@@ -1326,12 +1444,12 @@ export async function criarOperacionalDeVenda(
         dataEntrega: contaAzul.dataPedido,
         diaSemana: contaAzul.dataPedido.getUTCDay(),
         tipoVenda: input.tipoVenda,
-        status: "PENDENTE",
+        status: input.status ?? "PENDENTE",
         statusConciliacao: "CONCILIADO",
         pedidoContaAzulId: contaAzul.id,
         observacoes: input.observacoes ?? "Criado a partir da venda Conta Azul.",
-        criadoPorId: input.usuario.id,
-        editadoPorId: input.usuario.id,
+        criadoPorId: input.usuario.id ?? undefined,
+        editadoPorId: input.usuario.id ?? undefined,
         snapshotConciliacao: {
           operacional: null,
           contaAzul: snapshotContaAzul(contaAzul),

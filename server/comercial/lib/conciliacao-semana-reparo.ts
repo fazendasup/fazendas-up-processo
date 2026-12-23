@@ -356,6 +356,103 @@ export async function autoVincularSimplesSemana(
   return vinculos;
 }
 
+export const TOLERANCIA_DIAS_VINCULO_AUTOMATICO = 7;
+
+/**
+ * Cliente sem acúmulo: venda lançada direto no CA em dia diferente da entrega (até 7 dias).
+ * Vincula só quando os itens batem 100% e o par é inequívoco (1 pedido ↔ 1 venda).
+ */
+export async function autoVincularDataProximaSemana(
+  prisma: PrismaClient,
+  inicio: Date,
+  fim: Date,
+  usuario: UsuarioReparo,
+): Promise<number> {
+  const produtos = await carregarProdutosConciliacao(prisma);
+  const resolverChave = criarResolverChaveItemConciliacao(produtos);
+  const margemMs = TOLERANCIA_DIAS_VINCULO_AUTOMATICO * 86_400_000;
+
+  const operacionais = await prisma.pedidoOperacional.findMany({
+    where: {
+      dataEntrega: { gte: inicio, lte: fim },
+      status: { not: "CANCELADO" },
+      pedidoContaAzulId: null,
+      statusConciliacao: { in: ["PLANEJADO", "VINCULO_SUGERIDO"] },
+      statusEnvioContaAzul: "NAO_ENVIADO",
+    },
+    include: {
+      itens: true,
+      cliente: {
+        select: {
+          externalId: true,
+          nome: true,
+          regraComercial: { select: { acumulaPedidos: true, ...REGRA_ENTREGA_CONCILIACAO_SELECT } },
+        },
+      },
+    },
+  });
+  if (operacionais.length === 0) return 0;
+
+  const vendas = await prisma.pedido.findMany({
+    where: {
+      origemPedido: OrigemPedido.CONTA_AZUL,
+      dataPedido: { gte: new Date(inicio.getTime() - margemMs), lte: new Date(fim.getTime() + margemMs) },
+      statusConciliacao: { notIn: ["IGNORADA", "VENDA_ERRADA", "CONCILIADA", "DIVERGENTE"] },
+      pedidosOperacionaisVinculo: { none: {} },
+    },
+    include: {
+      itens: true,
+      cliente: {
+        select: {
+          externalId: true,
+          nome: true,
+          regraComercial: { select: { acumulaPedidos: true, ...REGRA_ENTREGA_CONCILIACAO_SELECT } },
+        },
+      },
+    },
+  });
+
+  const candidatosPorOp = new Map<string, string[]>();
+  const opsPorVenda = new Map<string, string[]>();
+  for (const op of operacionais) {
+    if (clienteAcumulaFaturamento(op.cliente?.regraComercial, op.cliente?.nome)) continue;
+    if (pedidoCriadoAPartirDoContaAzul(op)) continue;
+    for (const venda of vendas) {
+      if (venda.cliente.externalId !== op.contaAzulCustomerId) continue;
+      if (!documentoContaAzulConciliavel(venda)) continue;
+      if (classificarStatusPedido(venda.statusPedido) !== "venda") continue;
+      if (Math.abs(op.dataEntrega.getTime() - venda.dataPedido.getTime()) > margemMs) continue;
+      const divergencias = calcularDivergencias(op, venda, resolverChave, {
+        ...opcoesCalcularDivergenciasParaPar(op, venda, op.cliente?.regraComercial),
+        compararData: false,
+      });
+      if (divergencias.length > 0) continue;
+      candidatosPorOp.set(op.id, [...(candidatosPorOp.get(op.id) ?? []), venda.id]);
+      opsPorVenda.set(venda.id, [...(opsPorVenda.get(venda.id) ?? []), op.id]);
+    }
+  }
+
+  let vinculos = 0;
+  for (const [opId, vendaIds] of Array.from(candidatosPorOp.entries())) {
+    if (vendaIds.length !== 1) continue;
+    const vendaId = vendaIds[0]!;
+    if ((opsPorVenda.get(vendaId) ?? []).length !== 1) continue;
+    try {
+      await confirmarVinculoConciliacao(prisma, {
+        pedidoOperacionalId: opId,
+        pedidoContaAzulId: vendaId,
+        usuario,
+        toleranciaDias: TOLERANCIA_DIAS_VINCULO_AUTOMATICO,
+        observacoes: "Vínculo automático — venda CA de outro dia com os mesmos itens.",
+      });
+      vinculos += 1;
+    } catch {
+      /* já vinculado ou bloqueado */
+    }
+  }
+  return vinculos;
+}
+
 export async function repararConciliacaoSemana(
   prisma: PrismaClient,
   inicio: Date,
@@ -376,11 +473,12 @@ export async function repararConciliacaoSemana(
     const vm = await autoVincularAcumuloSemana(prisma, inicio, fim, usuario);
     const sc = await autoConfirmarSugestoesSemana(prisma, inicio, fim, usuario);
     const vs = await autoVincularSimplesSemana(prisma, inicio, fim, usuario);
+    const vp = await autoVincularDataProximaSemana(prisma, inicio, fim, usuario);
     acumulaHabilitados += a1 + a2;
     vinculosMultiplos += vm;
     sugestoesConfirmadas += sc;
-    vinculosSimples += vs;
-    if (a1 + a2 + vm + sc + vs === 0) break;
+    vinculosSimples += vs + vp;
+    if (a1 + a2 + vm + sc + vs + vp === 0) break;
   }
 
   const operacionais = await prisma.pedidoOperacional.findMany({
