@@ -11,6 +11,7 @@ import {
   categoriaOperacaoDoProduto,
 } from "@shared/produtoCategoriaOperacao";
 import { ehMixReceita } from "@shared/custosInsumo";
+import { acrescimoAvulsoPct, precoAvulsoSite } from "@shared/precoCanal";
 import { PageHeader } from "@/components/comercial/ui/PageHeader";
 import { ImportarContaAzulCard } from "@/components/comercial/produtos/ImportarContaAzulCard";
 import {
@@ -33,6 +34,7 @@ type ProdutoOperacao = {
   sku: string | null;
   categoria: string | null;
   precoBase: unknown;
+  margemSite?: unknown;
   ativo: boolean;
   statusContaAzul: string | null;
   modoCompra: "UNIDADE" | "KG";
@@ -468,23 +470,23 @@ function ProdutoDetalhe({
   const fatorAtual = numOuNull(produto.fatorCompraUnidade);
   const rendAtual = numOuNull(produto.rendimentoPorKg);
 
+  const acrescimoSite = acrescimoAvulsoPct(produto.margemSite);
+  const precoSite = precoAvulsoSite(produto.precoBase, produto.margemSite);
+
   const [categoria, setCategoria] = useState(produto.categoria ?? "");
-  const [preco, setPreco] = useState(precoAtual == null ? "" : String(precoAtual));
   const [modoCompra, setModoCompra] = useState<"UNIDADE" | "KG">(produto.modoCompra ?? "UNIDADE");
   const [fator, setFator] = useState(fatorAtual == null ? "" : String(fatorAtual));
   const [rendimento, setRendimento] = useState(rendAtual == null ? "" : String(rendAtual));
 
   useEffect(() => {
     setCategoria(produto.categoria ?? "");
-    setPreco(precoAtual == null ? "" : String(precoAtual));
     setModoCompra(produto.modoCompra ?? "UNIDADE");
     setFator(fatorAtual == null ? "" : String(fatorAtual));
     setRendimento(rendAtual == null ? "" : String(rendAtual));
-  }, [produto.categoria, precoAtual, produto.modoCompra, fatorAtual, rendAtual]);
+  }, [produto.categoria, produto.modoCompra, fatorAtual, rendAtual]);
 
   const alterado =
     categoria !== (produto.categoria ?? "") ||
-    parseCampo(preco) !== precoAtual ||
     modoCompra !== produto.modoCompra ||
     parseCampo(fator) !== fatorAtual ||
     parseCampo(rendimento) !== rendAtual;
@@ -516,11 +518,6 @@ function ProdutoDetalhe({
   });
 
   const salvar = () => {
-    const precoNum = parseCampo(preco);
-    if (preco.trim() && (precoNum == null || precoNum < 0)) {
-      toast.error("Preço base inválido.");
-      return;
-    }
     const fatorNum = parseCampo(fator);
     if (fator.trim() && (fatorNum == null || fatorNum <= 0)) {
       toast.error("Fator de compra deve ser maior que zero.");
@@ -534,7 +531,6 @@ function ProdutoDetalhe({
     atualizar.mutate({
       id: produto.id,
       categoria: categoria || null,
-      ...(podeVerValores ? { precoBase: precoNum } : {}),
       modoCompra,
       fatorCompraUnidade: fatorNum,
       rendimentoPorKg: rendNum,
@@ -603,15 +599,23 @@ function ProdutoDetalhe({
             </div>
             {podeVerValores && (
               <div className="space-y-1">
-                <Label className="text-xs">Preço base de venda (R$)</Label>
-                <Input
-                  disabled={!canEdit}
-                  inputMode="decimal"
-                  className="h-9 tabular-nums"
-                  placeholder="Ex.: 12,50"
-                  value={preco}
-                  onChange={(e) => setPreco(e.target.value)}
-                />
+                <Label className="text-xs">Preço de venda (vem do Conta Azul)</Label>
+                <div className="grid grid-cols-2 gap-2 text-sm">
+                  <div className="rounded-md border bg-muted/40 px-2 py-1.5">
+                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Sistema / recorrente</p>
+                    <p className="font-semibold tabular-nums">{fmtMoney(precoAtual)}</p>
+                  </div>
+                  <div className="rounded-md border bg-muted/40 px-2 py-1.5">
+                    <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                      Site avulso (+{acrescimoSite.toLocaleString("pt-BR")}%)
+                    </p>
+                    <p className="font-semibold tabular-nums">{fmtMoney(precoSite)}</p>
+                  </div>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Para mudar, altere o valor de venda no Conta Azul e sincronize. Preço especial por cliente fica em
+                  Regras comerciais.
+                </p>
               </div>
             )}
           </div>
@@ -667,7 +671,6 @@ function ProdutoDetalhe({
                 disabled={!alterado}
                 onClick={() => {
                   setCategoria(produto.categoria ?? "");
-                  setPreco(precoAtual == null ? "" : String(precoAtual));
                   setModoCompra(produto.modoCompra ?? "UNIDADE");
                   setFator(fatorAtual == null ? "" : String(fatorAtual));
                   setRendimento(rendAtual == null ? "" : String(rendAtual));

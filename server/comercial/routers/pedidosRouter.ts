@@ -82,6 +82,7 @@ import {
   regraComercialEhFaturada,
   rejeitarPedidoSite as rejeitarPedidoSitePortal,
 } from "../../portal/portalAprovacao";
+import { clienteRecorrente, precoUnitarioVenda, type CanalVenda } from "@shared/precoCanal";
 import { LojaErro } from "../../portal/portalLoja";
 import {
   colapsarItensEstoqueSemanalPotes,
@@ -635,6 +636,7 @@ const nullableStringArray = z.array(z.string()).nullable().optional();
 const produtoInput = z.object({
   id: z.string().optional(),
   nome: z.string().min(2, "Nome do produto é obrigatório"),
+  /** Ignorado: o preço de venda vem só do Conta Azul (sincronização). */
   precoBase: z.number().nonnegative().nullable().optional(),
   categoria: z.string().nullable().optional(),
   ativo: z.boolean().default(true),
@@ -1374,7 +1376,6 @@ export const pedidosRouter = router({
       z.object({
         id: z.string().min(1),
         categoria: z.string().nullable().optional(),
-        precoBase: z.number().nonnegative().nullable().optional(),
         modoCompra: modoCompraSchema.optional(),
         fatorCompraUnidade: nullablePositiveNumber,
         rendimentoPorKg: nullablePositiveNumber,
@@ -1396,9 +1397,6 @@ export const pedidosRouter = router({
       }
       const data: Prisma.ProdutoComercialUpdateInput = {};
       if (input.categoria !== undefined) data.categoria = input.categoria?.trim() || null;
-      if (input.precoBase !== undefined) {
-        data.precoBase = input.precoBase == null ? null : new Prisma.Decimal(input.precoBase);
-      }
       if (input.modoCompra !== undefined) data.modoCompra = input.modoCompra;
       if (input.fatorCompraUnidade !== undefined) {
         data.fatorCompraUnidade =
@@ -1439,8 +1437,6 @@ export const pedidosRouter = router({
       }
       const data = {
         nome: existente.nome,
-        precoBase:
-          input.precoBase == null ? null : new Prisma.Decimal(input.precoBase),
         categoria: input.categoria?.trim() || null,
         ativo: input.ativo,
         modoCompra: input.modoCompra,
@@ -2053,6 +2049,15 @@ export const pedidosRouter = router({
               include: { itens: true, avarias: true },
             })
           : null;
+        const canalPreco: CanalVenda =
+          pedidoDoSite(antes?.observacoes) || pedidoDoSite(input.observacoes)
+            ? "site"
+            : "sistema";
+        const recorrente = clienteRecorrente(
+          regra
+            ? { tipoVendaPadrao: regra.tipoVendaPadrao, temPrecosEspeciais: precoEspecial.size > 0 }
+            : null,
+        );
 
         const salvo = await comRecuperacaoEspacoMysql(ctx.prisma!, () =>
           ctx.prisma!.$transaction(async tx => {
@@ -2100,7 +2105,13 @@ export const pedidosRouter = router({
                 data: input.itens.map(item => {
                   const produto = produtoMap.get(item.produtoId)!;
                   const especial = precoEspecial.get(item.produtoId);
-                  const preco = especial ?? produto.precoBase;
+                  const preco = precoUnitarioVenda({
+                    canal: canalPreco,
+                    precoBase: produto.precoBase,
+                    acrescimoAvulsoOverride: produto.margemSite,
+                    precoEspecial: especial,
+                    recorrente,
+                  }).preco;
                   const disponivel = prontoPorProduto.get(produto.id) ?? 0;
                   const quantidadePronta = Math.min(item.quantidade, disponivel);
                   prontoPorProduto.set(produto.id, disponivel - quantidadePronta);

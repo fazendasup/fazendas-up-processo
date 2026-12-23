@@ -23,6 +23,7 @@ import { aceitarContrato, lerConta, minimoDaConta, salvarConta } from "./portalC
 import { lerProgramacao, salvarProgramacao } from "./portalProgramacao";
 import { fichaDoProduto, grupoEfetivo, normalizarNomeGrupo } from "./vitrineCopy";
 import { pesoDoProduto } from "./produtoPeso";
+import { acrescimoAvulsoPct, clienteRecorrente, precoAvulsoSite, precoUnitarioVenda } from "@shared/precoCanal";
 import { alinharFotosDeEstoque, bytesDaFoto, cnpjValido, formatarCnpj, jpegDaFotoEnviada, jpegValido, LojaErro, preencherFichasDaVitrine, produtoVisivelNaLoja, reenviarCadastro, registrarEmpresa } from "./portalLoja";
 import { baixarDocumentoCliente, DocumentoErro, lembrarTitulosDoCliente } from "./portalDocumentos";
 import {
@@ -119,17 +120,18 @@ function dinheiro(valor: unknown): number | null {
   return Math.round(n * 100) / 100;
 }
 
-/**
- * Preço exibido no site = precoBase ÷ (1 − margemSite / 100).
- * margemSite é uma margem % exclusiva do portal e NUNCA altera o precoBase/ERP.
- */
-function precoSiteComMargem(base: number | null, margemSite: unknown): number | null {
-  if (base == null) return null;
-  const m = Number(margemSite);
-  if (!Number.isFinite(m) || m === 0) return base;
-  const denominador = 1 - m / 100;
-  if (Math.abs(denominador) < 1e-9) return base;
-  return Math.round((base / denominador) * 100) / 100;
+/** Preço do produto no site para o visitante/cliente da sessão (ver `@shared/precoCanal`). */
+function precoNoSite(
+  produto: { id: string; precoBase: unknown; margemSite: unknown },
+  cliente: PrecosCliente,
+): number | null {
+  return precoUnitarioVenda({
+    canal: "site",
+    precoBase: produto.precoBase,
+    acrescimoAvulsoOverride: produto.margemSite,
+    precoEspecial: cliente.especiais.get(produto.id),
+    recorrente: cliente.recorrente,
+  }).preco;
 }
 
 function podeEditarLoja(role: string | null | undefined) {
@@ -236,19 +238,26 @@ async function dadosCliente(acesso: {
   };
 }
 
-async function precosDoCliente(contaAzulCustomerId: string | null) {
-  if (!contaAzulCustomerId) return new Map<string, number>();
+type PrecosCliente = { especiais: Map<string, number>; recorrente: boolean };
+
+async function precosDoCliente(contaAzulCustomerId: string | null): Promise<PrecosCliente> {
+  const especiais = new Map<string, number>();
+  if (!contaAzulCustomerId) return { especiais, recorrente: false };
   const prisma = getComercialPrisma();
   const regra = await prisma.regraComercialCliente.findUnique({
     where: { contaAzulCustomerId },
     include: { precosEspeciais: true },
   });
-  const mapa = new Map<string, number>();
   for (const item of regra?.precosEspeciais ?? []) {
     const preco = dinheiro(item.preco);
-    if (preco != null) mapa.set(item.produtoId, preco);
+    if (preco != null) especiais.set(item.produtoId, preco);
   }
-  return mapa;
+  return {
+    especiais,
+    recorrente: clienteRecorrente(
+      regra ? { tipoVendaPadrao: regra.tipoVendaPadrao, temPrecosEspeciais: especiais.size > 0 } : null,
+    ),
+  };
 }
 
 export function registerPortalRoutes(app: Express): void {
@@ -296,7 +305,7 @@ export function registerPortalRoutes(app: Express): void {
       await preencherFichasDaVitrine(prisma);
       await alinharFotosDeEstoque(prisma);
       const acesso = await clienteDaSessao(req);
-      const especiais = await precosDoCliente(acesso?.cliente.externalId ?? null);
+      const precosCliente = await precosDoCliente(acesso?.cliente.externalId ?? null);
       const produtos = await prisma.produtoComercial.findMany({
         where: {
           ativo: true,
@@ -313,7 +322,7 @@ export function registerPortalRoutes(app: Express): void {
         datas: upcomingDeliveryDates(agora),
         itens: produtos.flatMap((produto) => {
           const logado = Boolean(acesso);
-          const especial = especiais.get(produto.id);
+          const especial = precosCliente.especiais.get(produto.id);
           if (
             !produtoVisivelNaLoja({
               visivel: produto.visivelPortal,
@@ -324,9 +333,7 @@ export function registerPortalRoutes(app: Express): void {
           ) {
             return [];
           }
-          const base = dinheiro(produto.precoBase);
-          const siteBase = precoSiteComMargem(base, produto.margemSite);
-          const preco = especial ?? siteBase;
+          const preco = precoNoSite(produto, precosCliente);
           if (preco == null || preco <= 0) return [];
           const ficha = fichaDoProduto(produto.nome);
           return [
@@ -847,9 +854,9 @@ export function registerPortalRoutes(app: Express): void {
         },
         orderBy: [{ categoria: "asc" }, { nome: "asc" }],
       });
-      const especiais = await precosDoCliente(acesso.cliente.externalId);
+      const precosCliente = await precosDoCliente(acesso.cliente.externalId);
       const itens = produtos.flatMap((produto) => {
-        const especial = especiais.get(produto.id);
+        const especial = precosCliente.especiais.get(produto.id);
         if (
           !produtoVisivelNaLoja({
             visivel: produto.visivelPortal,
@@ -860,9 +867,7 @@ export function registerPortalRoutes(app: Express): void {
         ) {
           return [];
         }
-        const base = dinheiro(produto.precoBase);
-        const siteBase = precoSiteComMargem(base, produto.margemSite);
-        const preco = especial ?? siteBase;
+        const preco = precoNoSite(produto, precosCliente);
         if (preco == null || preco <= 0) return [];
         return [
           {
@@ -1091,14 +1096,14 @@ export function registerPortalRoutes(app: Express): void {
         return;
       }
       const porId = new Map(produtos.map((produto) => [produto.id, produto]));
-      const especiais = await precosDoCliente(contaAzulId);
+      const precosCliente = await precosDoCliente(contaAzulId);
       if (
         produtos.some(
           (produto) =>
             !produtoVisivelNaLoja({
               visivel: produto.visivelPortal,
               exclusivo: produto.exclusivoPortal,
-              temPrecoEspecial: especiais.has(produto.id),
+              temPrecoEspecial: precosCliente.especiais.has(produto.id),
               logado: true,
             }),
         )
@@ -1112,9 +1117,8 @@ export function registerPortalRoutes(app: Express): void {
       let total = 0;
       const linhas = parsed.data.itens.map((item) => {
         const produto = porId.get(item.produtoId)!;
-        const especial = especiais.get(produto.id);
-        const siteBase = precoSiteComMargem(dinheiro(produto.precoBase), produto.margemSite);
-        const preco = especial ?? siteBase;
+        const especial = precosCliente.especiais.get(produto.id);
+        const preco = precoNoSite(produto, precosCliente);
         if (preco == null || preco <= 0) return null;
         total += preco * item.quantidade;
         return { produto, quantidade: item.quantidade, preco, especial: especial != null };
@@ -1655,8 +1659,9 @@ export function registerPortalRoutes(app: Express): void {
             naLoja: produto.visivelPortal,
             exclusivo: produto.exclusivoPortal,
             preco: base,
-            precoSite: precoSiteComMargem(base, margem),
+            precoSite: precoAvulsoSite(base, margem),
             margemSite: margem,
+            acrescimoAvulsoPct: acrescimoAvulsoPct(margem),
             imagemUrl: produto.imagemUrl || ficha.foto,
             unidade: produto.modoCompra === "KG" ? "kg" : "un",
             peso: pesoDoProduto(produto.nome, produto.modoCompra),
@@ -1709,8 +1714,8 @@ export function registerPortalRoutes(app: Express): void {
       .object({
         naLoja: z.boolean().optional(),
         exclusivo: z.boolean().optional(),
-        // precoBase/ERP só via Conta Azul — site altera só margemSite
-        margemSite: z.number().min(-500).max(99.99).nullable().optional(),
+        // precoBase só via Conta Azul. margemSite = acréscimo % do avulso (null = padrão da loja).
+        margemSite: z.number().min(-90).max(300).nullable().optional(),
         imagemUrl: z.string().max(500).nullable().optional(),
         descricao: z.string().trim().max(400).optional(),
         aplicacao: z.string().trim().max(240).optional(),
@@ -1776,8 +1781,9 @@ export function registerPortalRoutes(app: Express): void {
         naLoja: atualizado.visivelPortal,
         exclusivo: atualizado.exclusivoPortal,
         preco: baseResp,
-        precoSite: precoSiteComMargem(baseResp, margemResp),
+        precoSite: precoAvulsoSite(baseResp, margemResp),
         margemSite: margemResp,
+        acrescimoAvulsoPct: acrescimoAvulsoPct(margemResp),
         imagemUrl: atualizado.imagemUrl,
         descricao: atualizado.descricaoLoja,
         aplicacao: atualizado.aplicacaoLoja,

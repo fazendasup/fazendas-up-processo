@@ -2,6 +2,7 @@ import type { PrismaClient } from "../comercial/generated/prisma/index.js";
 import { MIN_ORDER_RECORRENTE_REAIS, entregaPermitida } from "./portalCalendario";
 import { LojaErro, produtoVisivelNaLoja } from "./portalLoja";
 import { pesoDoProduto } from "./produtoPeso";
+import { precoUnitarioVenda } from "@shared/precoCanal";
 import {
   diaDaData,
   ocorrenciasDaProgramacao,
@@ -32,13 +33,9 @@ function dinheiro(valor: unknown): number | null {
   return Math.round(numero * 100) / 100;
 }
 
-function precoSiteComMargem(base: number | null, margemSite: unknown): number | null {
-  if (base == null) return null;
-  const m = Number(margemSite);
-  if (!Number.isFinite(m) || m === 0) return base;
-  const denominador = 1 - m / 100;
-  if (Math.abs(denominador) < 1e-9) return base;
-  return Math.round((base / denominador) * 100) / 100;
+/** Programação é compra recorrente: tabela do Conta Azul (ou preço especial), sem acréscimo de avulso. */
+function precoRecorrente(precoBase: unknown, especial: number | undefined): number | null {
+  return precoUnitarioVenda({ canal: "site", precoBase, precoEspecial: especial, recorrente: true }).preco;
 }
 
 function ymdManaus(data: Date): string {
@@ -90,7 +87,7 @@ export async function lerProgramacao(
       produtoId: item.produtoId,
       nome: item.produto.nome,
       quantidade: Number(item.quantidade),
-      preco: especiais.get(item.produtoId) ?? precoSiteComMargem(dinheiro(item.produto.precoBase), item.produto.margemSite),
+      preco: precoRecorrente(item.produto.precoBase, especiais.get(item.produtoId)),
       peso: pesoDoProduto(item.produto.nome, item.produto.modoCompra),
     })),
   }));
@@ -162,8 +159,8 @@ export async function salvarProgramacao(
     const linhas = dia.itens.map((item) => {
       const produto = porId.get(item.produtoId)!;
       const especial = especiais.get(produto.id);
-      const preco = especial ?? precoSiteComMargem(dinheiro(produto.precoBase), produto.margemSite);
-        if (preco == null || preco <= 0) throw new LojaErro(400, "Há produto sem preço.");
+      const preco = precoRecorrente(produto.precoBase, especial);
+      if (preco == null || preco <= 0) throw new LojaErro(400, "Há produto sem preço.");
       total += preco * item.quantidade;
       return {
         produtoId: produto.id,
