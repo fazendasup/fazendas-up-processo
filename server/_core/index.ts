@@ -265,6 +265,19 @@ async function startServer() {
     );
   }
 
+  try {
+    const { registerErpComercialApiRoutes } = await import("../erpApi/comercialLeituraRoutes");
+    registerErpComercialApiRoutes(app);
+    console.log(
+      `[Server] API de leitura comercial /api/erp/v1 registrada${process.env.ERP_API_KEY?.trim() ? "" : " (sem ERP_API_KEY: responde 503)"}.`,
+    );
+  } catch (e) {
+    console.warn(
+      "[Server] API de leitura comercial não carregada:",
+      e instanceof Error ? e.message : e,
+    );
+  }
+
   /** Site (HTML/JS/CSS) já disponível durante a inicialização da BD — evita página em branco / 404. */
   if (process.env.NODE_ENV !== "development") {
     serveStatic(app);

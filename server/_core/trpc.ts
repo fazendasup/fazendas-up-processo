@@ -370,7 +370,8 @@ const requireComercialModule = t.middleware(async ({ ctx, next, path }) => {
   return next({
     ctx: {
       ...ctx,
-      prisma: getComercialPrisma(),
+      // A API de leitura (/api/erp/v1) injeta um cliente que bloqueia escrita.
+      prisma: ctx.prisma ?? getComercialPrisma(),
       comercialUsuario,
       comercialEnv,
     },
