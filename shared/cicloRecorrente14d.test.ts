@@ -4,6 +4,7 @@ import {
   CALENDARIO_14D,
   alertaUv,
   diaDoCiclo,
+  doseDaCaixa,
   doseProdutoPorVolume,
   inicioDoCicloYmd,
   mensagemDesligueUv,
@@ -81,21 +82,37 @@ describe("doses pela referência do sistema", () => {
   });
 });
 
+describe("dose por caixa", () => {
+  it("5.500 L em circulação: 500 L e 1.000 L recebem a parte proporcional", () => {
+    expect(doseProdutoPorVolume("infinito", 5500)!.texto).toBe("385 ml");
+    expect(doseDaCaixa("infinito", 5500, 500)!.texto).toBe("35 ml");
+    expect(doseDaCaixa("infinito", 5500, 1000)!.texto).toBe("70 ml");
+    expect(doseDaCaixa("cercobin", 5500, 500)!.texto).toBe("10 g");
+    expect(doseDaCaixa("cercobin", 5500, 1000)!.texto).toBe("20 g");
+    expect(doseDaCaixa("thyper", 5500, 500)!.texto).toBe("10 ml");
+    expect(doseDaCaixa("h2o2", 5500, 1000)!.texto).toBe("3 ml");
+  });
+});
+
 describe("motor de bloqueios", () => {
   const dia0 = dataDoDia(0);
 
   it("sem correção de pH estável, bloqueia qualquer químico", () => {
-    const r = validarAplicacao({ produto: "infinito", agora: manaus(dia0), ancoraYmd: ANCORA, eventos: [] });
+    const r = validarAplicacao({ produto: "infinito", agora: manaus(dia0), ancoraYmd: ANCORA, eventos: [], exigirCorrecaoPh: true });
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.motivo).toMatch(/correção de pH/);
 
     const semConfirmar: EventoCiclo = { tipo: "correcao_ph", dataHora: manaus(dia0, "07:55") };
-    const r2 = validarAplicacao({ produto: "infinito", agora: manaus(dia0, "07:58"), ancoraYmd: ANCORA, eventos: [semConfirmar] });
+    const r2 = validarAplicacao({ produto: "infinito", agora: manaus(dia0, "07:58"), ancoraYmd: ANCORA, eventos: [semConfirmar], exigirCorrecaoPh: true });
     expect(r2.ok).toBe(false);
     if (!r2.ok) expect(r2.proximaJanela).toMatch(/08:05/);
 
     const foraDaFaixa = correcaoPh(dia0, "07:00", 6.5);
-    expect(validarAplicacao({ produto: "infinito", agora: manaus(dia0), ancoraYmd: ANCORA, eventos: [foraDaFaixa] }).ok).toBe(false);
+    expect(validarAplicacao({ produto: "infinito", agora: manaus(dia0), ancoraYmd: ANCORA, eventos: [foraDaFaixa], exigirCorrecaoPh: true }).ok).toBe(false);
+  });
+
+  it("por padrão a correção de pH não trava os produtos", () => {
+    expect(validarAplicacao({ produto: "infinito", agora: manaus(dia0), ancoraYmd: ANCORA, eventos: [] }).ok).toBe(true);
   });
 
   it("dia 0 com pH estável libera o Infinito", () => {

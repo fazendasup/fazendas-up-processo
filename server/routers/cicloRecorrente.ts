@@ -2,6 +2,8 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { projectProcedure, projetoIdFromCtx, router } from "../_core/trpc";
 import {
+  CAIXAS_ORIENTACAO_L,
+  doseDaCaixa,
   ESPERA_CORRECAO_PH_MIN,
   NOME_PRODUTO,
   PH_MAX,
@@ -97,6 +99,15 @@ export const cicloRecorrenteRouter = router({
       PRODUTOS_QUIMICOS.map((produto) => [produto, doseProdutoPorVolume(produto, volumeLitros)]),
     ) as Record<ProdutoQuimico, ReturnType<typeof doseProdutoPorVolume>>;
 
+    const dosesPorCaixa = Object.fromEntries(
+      CAIXAS_ORIENTACAO_L.map((litros) => [
+        String(litros),
+        Object.fromEntries(
+          PRODUTOS_QUIMICOS.map((produto) => [produto, doseDaCaixa(produto, volumeLitros, litros)?.texto ?? null]),
+        ) as Record<ProdutoQuimico, string | null>,
+      ]),
+    ) as Record<string, Record<ProdutoQuimico, string | null>>;
+
     const feitosPorDia = new Map<string, Set<string>>();
     for (const e of eventos) {
       const chave = e.tipo === "correcao_ph" ? (e.phConfirmadoEm ? "correcao_ph" : null) : e.tipo === "aplicacao" ? e.produto : null;
@@ -148,6 +159,7 @@ export const cicloRecorrenteRouter = router({
       calendarioHoje: calendarioDoDia(p.ancoraData, hoje),
       timeline,
       doses,
+      dosesPorCaixa,
       correcaoPh: {
         referencia: REFERENCIA_CORRECAO_PH,
         estavel: ph.estavel,

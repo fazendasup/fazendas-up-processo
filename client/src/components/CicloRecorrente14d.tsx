@@ -3,7 +3,6 @@ import { toast } from "sonner";
 import {
   AlertTriangle,
   CheckCircle2,
-  Clock,
   Droplets,
   FlaskConical,
   History,
@@ -138,6 +137,12 @@ export function CicloRecorrenteAgendaCard() {
               <li key={t.chave} className="flex flex-wrap items-center gap-x-2 rounded-md bg-amber-500/5 px-2 py-1">
                 <span className="font-medium">{t.titulo}</span>
                 <span className="text-xs text-muted-foreground">· {dose}</span>
+                {t.produto !== "hidroxido_potassio" && d.dosesPorCaixa["500"]?.[t.produto as ProdutoQuimico] ? (
+                  <span className="text-xs text-muted-foreground">
+                    · por caixa: {d.dosesPorCaixa["500"][t.produto as ProdutoQuimico]} (500 L) /{" "}
+                    {d.dosesPorCaixa["1000"]?.[t.produto as ProdutoQuimico]} (1.000 L)
+                  </span>
+                ) : null}
               </li>
             );
           })}
@@ -156,26 +161,6 @@ export default function CicloRecorrente14d() {
   const invalidar = () => utils.cicloRecorrente.painel.invalidate();
   const erro = (e: { message: string }) => toast.error(e.message);
 
-  const registrarPh = trpc.cicloRecorrente.registrarCorrecaoPh.useMutation({
-    onSuccess: (r) => {
-      toast.success(`${NOME_CORRECAO_PH} registrada. Meça o pH a partir das ${fmtHora(r.liberaConfirmacaoEm)}.`);
-      setPhAntes("");
-      setDosePh("");
-      void invalidar();
-    },
-    onError: erro,
-  });
-  const confirmarPh = trpc.cicloRecorrente.confirmarPhEstavel.useMutation({
-    onSuccess: () => {
-      toast.success("pH estável confirmado. Produtos do dia liberados.");
-      setPhFinal("");
-      void invalidar();
-    },
-    onError: (e) => {
-      erro(e);
-      void invalidar();
-    },
-  });
   const aplicar = trpc.cicloRecorrente.registrarAplicacao.useMutation({
     onSuccess: (r) => {
       if (r.alertaUv) toast.error(r.alertaUv, { duration: 20_000 });
@@ -208,9 +193,6 @@ export default function CicloRecorrente14d() {
     onError: erro,
   });
 
-  const [phAntes, setPhAntes] = useState("");
-  const [dosePh, setDosePh] = useState("");
-  const [phFinal, setPhFinal] = useState("");
   const [mostrarAjustes, setMostrarAjustes] = useState(false);
   const [mostrarForaCalendario, setMostrarForaCalendario] = useState(false);
   const [novaAncora, setNovaAncora] = useState("");
@@ -232,7 +214,7 @@ export default function CicloRecorrente14d() {
 
   const protocoloId = d.protocolo.id;
   const ocupado =
-    registrarPh.isPending || confirmarPh.isPending || aplicar.isPending || religar.isPending;
+    aplicar.isPending || religar.isPending;
   const hojeCal = d.calendarioHoje;
   const produtosDoDia: ProdutoQuimico[] =
     hojeCal?.produto === "thyper" ? ["thyper", "h2o2"] : hojeCal?.produto ? [hojeCal.produto] : [];
@@ -242,8 +224,6 @@ export default function CicloRecorrente14d() {
   const ultima = d.ultimaAplicacao;
   const ultimaNoUvOff =
     ultima?.uvOffInicio && d.uv.uvOffInicio && new Date(ultima.uvOffInicio).getTime() === new Date(d.uv.uvOffInicio).getTime();
-  const liberaConfirmacao = d.correcaoPh.liberaConfirmacaoEm ? new Date(d.correcaoPh.liberaConfirmacaoEm) : null;
-  const podeMedirPh = !liberaConfirmacao || liberaConfirmacao <= new Date();
 
   const botaoAplicar = (produto: ProdutoQuimico) => {
     const v = d.validacoes[produto];
@@ -262,7 +242,12 @@ export default function CicloRecorrente14d() {
             </p>
             <p className="text-sm text-muted-foreground">
               Dose: <strong className="text-foreground">{dose?.texto ?? "—"}</strong>
-              {dose ? <span className="ml-1 text-xs">(ref. {dose.referencia})</span> : null}
+              {dose ? <span className="ml-1 text-xs">(total em {d.protocolo.volumeLitros.toLocaleString("pt-BR")} L)</span> : null}
+            </p>
+            <p className="mt-1 text-sm">
+              <span className="text-muted-foreground">Aplicar em cada caixa: </span>
+              <strong>{d.dosesPorCaixa["500"]?.[produto] ?? "—"}</strong> na de 500 L ·{" "}
+              <strong>{d.dosesPorCaixa["1000"]?.[produto] ?? "—"}</strong> na de 1.000 L
             </p>
           </div>
           <Button
@@ -390,94 +375,16 @@ export default function CicloRecorrente14d() {
             <span className="text-xs text-muted-foreground">{fmtYmd(d.hoje)}</span>
           </div>
 
-          {/* Passo 1: correção de pH */}
+          {/* Correção de pH: só orientação do dia (sem registro por enquanto) */}
           <div className="rounded-lg border bg-background p-3">
             <div className="flex items-center gap-2">
               <Droplets className="h-4 w-4 text-blue-600" />
               <p className="font-semibold">1. {NOME_CORRECAO_PH} · hidróxido de potássio</p>
-              {d.correcaoPh.estavel ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : null}
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
               Todo dia, sempre antes de qualquer outro produto. Solução estoque {d.correcaoPh.referencia.estoque}. Dosar até
               pH {d.correcaoPh.referencia.faixa}. {d.correcaoPh.referencia.espera} {d.correcaoPh.referencia.aviso}
             </p>
-
-            {d.correcaoPh.estavel && d.correcaoPh.ultima ? (
-              <p className="mt-2 text-sm text-emerald-700 dark:text-emerald-300">
-                pH {d.correcaoPh.ultima.phFinal?.toLocaleString("pt-BR")} estável, confirmado às{" "}
-                {fmtHora(d.correcaoPh.ultima.phConfirmadoEm)} por {d.correcaoPh.ultima.operadorNome}.
-              </p>
-            ) : d.correcaoPh.aguardandoConfirmacao && d.correcaoPh.ultima ? (
-              <div className="mt-2 space-y-2">
-                <p className="flex items-center gap-1 text-sm">
-                  <Clock className="h-3.5 w-3.5" />
-                  Correção feita às {fmtHora(d.correcaoPh.ultima.dataHora)}.{" "}
-                  {podeMedirPh ? "Meça e confirme o pH." : `Meça o pH a partir das ${fmtHora(liberaConfirmacao)}.`}
-                  {d.correcaoPh.ultima.phFinal != null ? (
-                    <span className="text-amber-700"> Última medição: {d.correcaoPh.ultima.phFinal.toLocaleString("pt-BR")} (fora da faixa).</span>
-                  ) : null}
-                </p>
-                <div className="flex flex-wrap items-end gap-2">
-                  <div>
-                    <Label className="text-xs">pH final</Label>
-                    <Input
-                      className="w-24"
-                      inputMode="decimal"
-                      placeholder="6,0"
-                      value={phFinal}
-                      onChange={(e) => setPhFinal(e.target.value)}
-                    />
-                  </div>
-                  <Button
-                    size="sm"
-                    disabled={!podeMedirPh || parseNumero(phFinal) == null || ocupado}
-                    onClick={() =>
-                      confirmarPh.mutate({
-                        protocoloId,
-                        eventoId: d.correcaoPh.ultima!.id,
-                        phFinal: parseNumero(phFinal)!,
-                      })
-                    }
-                  >
-                    Confirmar pH estável
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={ocupado}
-                    onClick={() => registrarPh.mutate({ protocoloId })}
-                  >
-                    Nova correção de pH
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div className="mt-2 flex flex-wrap items-end gap-2">
-                <div>
-                  <Label className="text-xs">pH antes (opcional)</Label>
-                  <Input
-                    className="w-24"
-                    inputMode="decimal"
-                    placeholder="5,4"
-                    value={phAntes}
-                    onChange={(e) => setPhAntes(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <Label className="text-xs">Quantidade de solução (opcional)</Label>
-                  <Input className="w-40" placeholder="ex.: 200 ml" value={dosePh} onChange={(e) => setDosePh(e.target.value)} />
-                </div>
-                <Button
-                  size="sm"
-                  disabled={ocupado}
-                  onClick={() =>
-                    registrarPh.mutate({ protocoloId, phAntes: parseNumero(phAntes), dose: dosePh || null })
-                  }
-                >
-                  Registrar correção de pH
-                </Button>
-              </div>
-            )}
           </div>
 
           {/* Passo 2: produto do calendário */}

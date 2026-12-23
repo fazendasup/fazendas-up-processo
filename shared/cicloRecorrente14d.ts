@@ -14,6 +14,8 @@ export const PH_MIN = 5.8;
 export const PH_MAX = 6.2;
 /** Espera mínima entre a correção de pH e a confirmação / o próximo produto (10–15 min). */
 export const ESPERA_CORRECAO_PH_MIN = 10;
+/** A correção de pH é só orientação do dia por enquanto: sem registro e sem travar os produtos. */
+export const EXIGIR_REGISTRO_CORRECAO_PH = false;
 
 export type ProdutoQuimico = "infinito" | "cercobin" | "thyper" | "h2o2";
 export type ProdutoCiclo = "hidroxido_potassio" | ProdutoQuimico;
@@ -171,6 +173,21 @@ export function doseProdutoPorVolume(produto: ProdutoQuimico, volumeLitros: numb
   };
 }
 
+/** Caixas orientadas na aplicação: distribuir a dose por caixa acelera a circulação. */
+export const CAIXAS_ORIENTACAO_L = [500, 1000] as const;
+
+/** Parte da dose total que cabe a uma caixa (proporcional ao volume dela). */
+export function doseDaCaixa(
+  produto: ProdutoQuimico,
+  volumeTotalLitros: number,
+  volumeCaixaLitros: number,
+): DoseCalculada | null {
+  const total = doseProdutoPorVolume(produto, volumeTotalLitros);
+  if (!total || !(volumeCaixaLitros > 0)) return null;
+  const valor = (total.valor * volumeCaixaLitros) / volumeTotalLitros;
+  return { ...total, valor, texto: `${formatarNumero(valor)} ${total.unidade}`.trim() };
+}
+
 export const REFERENCIA_CORRECAO_PH = {
   estoque: protocolo.koh.estoque,
   faixa: protocolo.ph,
@@ -252,8 +269,11 @@ export function validarAplicacao(input: {
   agora: Date;
   ancoraYmd: string;
   eventos: EventoCiclo[];
+  /** Exige o registro da correção de pH (desligado por enquanto). */
+  exigirCorrecaoPh?: boolean;
 }): ResultadoValidacao {
   const { produto, agora, ancoraYmd, eventos } = input;
+  const exigirPh = input.exigirCorrecaoPh ?? EXIGIR_REGISTRO_CORRECAO_PH;
   const hoje = ymdManaus(agora);
   const avisos: string[] = [];
   const bloquear = (motivo: string, proximaJanelaYmd: string | null, textoJanela?: string): ResultadoValidacao => ({
@@ -264,14 +284,14 @@ export function validarAplicacao(input: {
   });
 
   const ph = correcaoPhEstavelHoje(eventos, agora);
-  if (!ph.ultima) {
+  if (exigirPh && !ph.ultima) {
     return bloquear(
       "Faça a correção de pH com hidróxido de potássio antes de qualquer outro produto.",
       null,
       "depois de registrar a correção de pH de hoje e confirmar pH 5,8–6,2",
     );
   }
-  if (!ph.estavel) {
+  if (exigirPh && !ph.estavel) {
     const libera = ph.liberaEm && ph.liberaEm > agora ? fmtDataHoraManaus(ph.liberaEm) : null;
     return bloquear(
       "Correção de pH sem pH estável confirmado (5,8–6,2).",
@@ -281,7 +301,7 @@ export function validarAplicacao(input: {
         : "depois de confirmar pH 5,8–6,2 na correção de hoje",
     );
   }
-  if (ph.liberaEm && agora < ph.liberaEm) {
+  if (exigirPh && ph.liberaEm && agora < ph.liberaEm) {
     return bloquear(
       "Aguarde 10–15 min depois da correção de pH.",
       null,
