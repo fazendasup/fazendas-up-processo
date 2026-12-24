@@ -58,6 +58,59 @@ function etapasPadraoParaPersist(etapas: EtapaProcessoPadrao[]): EtapaPersist[] 
   }));
 }
 
+function numOuNull(v: string | number | null | undefined): number | null {
+  if (v == null || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.round(n * 1e6) / 1e6 : null;
+}
+
+function chaveEtapa(e: EtapaPersist): string {
+  return `${e.tipo}|${e.nome}`;
+}
+
+function valoresEtapaIguais(a: EtapaPersist, b: EtapaPersist): boolean {
+  return (
+    chaveEtapa(a) === chaveEtapa(b) &&
+    numOuNull(a.custoPorUnidade) === numOuNull(b.custoPorUnidade) &&
+    numOuNull(a.custoPorKgProcessado) === numOuNull(b.custoPorKgProcessado) &&
+    numOuNull(a.custoPercentual) === numOuNull(b.custoPercentual) &&
+    numOuNull(a.minutosPorUnidade) === numOuNull(b.minutosPorUnidade) &&
+    (a.regimeMo ?? "qualquer") === (b.regimeMo ?? "qualquer")
+  );
+}
+
+/**
+ * Mescla a mudança do modelo (anteriores → novas) nas etapas da ficha sem perder ajustes manuais:
+ * etapa igual à versão anterior do modelo segue o modelo novo; etapa editada fica como está;
+ * etapa que a ficha removeu não volta; etapa nova no modelo entra antes da logística.
+ */
+export function mesclarEtapasComMudancaModelo(
+  atuais: EtapaPersist[],
+  anteriores: EtapaPersist[],
+  novas: EtapaPersist[],
+): EtapaPersist[] {
+  const anteriorPorChave = new Map(anteriores.map((e) => [chaveEtapa(e), e]));
+  const novaPorChave = new Map(novas.map((e) => [chaveEtapa(e), e]));
+  const out: EtapaPersist[] = [];
+  for (const atual of atuais) {
+    const anterior = anteriorPorChave.get(chaveEtapa(atual));
+    if (!anterior || !valoresEtapaIguais(atual, anterior)) {
+      out.push(atual);
+      continue;
+    }
+    const nova = novaPorChave.get(chaveEtapa(atual));
+    if (nova) out.push(nova);
+  }
+  const chavesAtuais = new Set(atuais.map(chaveEtapa));
+  for (const nova of novas) {
+    const k = chaveEtapa(nova);
+    if (chavesAtuais.has(k) || anteriorPorChave.has(k)) continue;
+    const idxLogistica = out.findIndex((e) => e.tipo === "logistica");
+    out.splice(idxLogistica >= 0 ? idxLogistica : out.length, 0, nova);
+  }
+  return out.map((e, i) => ({ ...e, ordem: i }));
+}
+
 function rowsToPersist(etapas: CustoProdutoEtapaRow[]): EtapaPersist[] {
   return [...etapas]
     .sort((a, b) => a.ordem - b.ordem || a.id - b.id)
@@ -295,7 +348,12 @@ export type SyncModeloFichasResult = {
 
 export async function sincronizarFichasComModeloProcesso(
   projetoId: number,
-  opts: { processoModeloId: number; isDefault: boolean },
+  opts: {
+    processoModeloId: number;
+    isDefault: boolean;
+    /** Versão do modelo antes de salvar: preserva etapas ajustadas à mão nas fichas. */
+    modeloAnterior?: ProcessoModeloRecord | null;
+  },
 ): Promise<SyncModeloFichasResult> {
   await custosProdutoDb.ensureCustosProdutosTables();
   const modelo = await modelosDb.getProcessoModeloById(projetoId, opts.processoModeloId);
@@ -368,8 +426,17 @@ export async function sincronizarFichasComModeloProcesso(
 
     fichasAlvo += 1;
     const esperadas = etapasEsperadasParaMapeamento(perfil, categoria, modelo, mapaHora);
-    const depois = etapasPadraoParaPersist(esperadas);
     const antes = rowsToPersist(etapasAtuais);
+    const novas = etapasPadraoParaPersist(esperadas);
+    const depois = opts.modeloAnterior
+      ? mesclarEtapasComMudancaModelo(
+          antes,
+          etapasPadraoParaPersist(
+            etapasEsperadasParaMapeamento(perfil, categoria, opts.modeloAnterior, mapaHora),
+          ),
+          novas,
+        )
+      : novas;
 
     if (etapaSignature(antes) === etapaSignature(depois)) continue;
 

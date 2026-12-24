@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { etapasEsperadasParaMapeamento } from "./custosProdutoModeloSync";
+import { etapasEsperadasParaMapeamento, mesclarEtapasComMudancaModelo } from "./custosProdutoModeloSync";
 import type { ProcessoModeloRecord } from "@shared/custosLinhaProcessoIndustrial";
 import { LINHA_PROCESSO_INDUSTRIAL_PADRAO } from "@shared/custosLinhaProcessoIndustrial";
 
@@ -60,5 +60,61 @@ describe("etapasEsperadasParaMapeamento", () => {
     const lavagemAlto = etapasAlto.find((e) => e.tipo === "lavagem")?.custoPorKgProcessado ?? 0;
     expect(lavagemBaixo).toBeGreaterThan(0);
     expect(lavagemAlto).toBeGreaterThan(lavagemBaixo);
+  });
+});
+
+type E = Parameters<typeof mesclarEtapasComMudancaModelo>[0][number];
+const et = (tipo: E["tipo"], nome: string, patch: Partial<E> = {}): E => ({
+  tipo,
+  nome,
+  custoPorUnidade: "0",
+  custoPorKgProcessado: null,
+  custoPercentual: null,
+  minutosPorUnidade: null,
+  regimeMo: "qualquer",
+  ordem: 0,
+  ...patch,
+});
+
+describe("mesclarEtapasComMudancaModelo", () => {
+  const anteriores = [
+    et("lavagem", "Lavagem", { custoPorKgProcessado: "1.8" }),
+    et("mao_de_obra", "Embalagem (MO)", { minutosPorUnidade: "6" }),
+    et("logistica", "Logística", { custoPercentual: "10" }),
+  ];
+  const novas = [
+    et("lavagem", "Lavagem", { custoPorKgProcessado: "1.8" }),
+    et("mao_de_obra", "Embalagem (MO)", { minutosPorUnidade: "3" }),
+    et("logistica", "Logística", { custoPercentual: "10" }),
+  ];
+
+  it("ficha igual ao modelo anterior recebe o modelo novo (decimais do banco com zeros)", () => {
+    const atuais = [
+      et("lavagem", "Lavagem", { custoPorKgProcessado: "1.80000000" }),
+      et("mao_de_obra", "Embalagem (MO)", { minutosPorUnidade: "6.0000" }),
+      et("logistica", "Logística", { custoPercentual: "10.0000" }),
+    ];
+    const r = mesclarEtapasComMudancaModelo(atuais, anteriores, novas);
+    expect(r.map((e) => Number(e.minutosPorUnidade ?? e.custoPorKgProcessado ?? e.custoPercentual))).toEqual([
+      1.8, 3, 10,
+    ]);
+  });
+
+  it("preserva etapa ajustada à mão e não recoloca etapa removida", () => {
+    const atuais = [
+      et("lavagem", "Lavagem", { custoPorKgProcessado: "0.19" }),
+      et("logistica", "Logística", { custoPercentual: "10" }),
+    ];
+    const r = mesclarEtapasComMudancaModelo(atuais, anteriores, novas);
+    expect(r).toHaveLength(2);
+    expect(r[0].custoPorKgProcessado).toBe("0.19");
+  });
+
+  it("etapa nova no modelo entra antes da logística", () => {
+    const atuais = [et("logistica", "Logística", { custoPercentual: "10" })];
+    const comDescasque = [et("descasque_corte", "Descasque", { minutosPorUnidade: "2" }), ...novas];
+    const r = mesclarEtapasComMudancaModelo(atuais, anteriores, comDescasque);
+    expect(r.map((e) => e.nome)).toEqual(["Descasque", "Logística"]);
+    expect(r.map((e) => e.ordem)).toEqual([0, 1]);
   });
 });

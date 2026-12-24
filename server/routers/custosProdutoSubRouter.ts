@@ -673,6 +673,7 @@ export const custosProdutoSubRouter = router({
     .mutation(async ({ ctx, input }) => {
       const pid = projetoIdFromCtx(ctx);
       const mapaHora = await mapaHoraProjeto(pid);
+      const modeloAnterior = input.id ? await modelosDb.getProcessoModeloById(pid, input.id) : null;
       const saved = await modelosDb.salvarProcessoModelo(
         pid,
         {
@@ -695,6 +696,7 @@ export const custosProdutoSubRouter = router({
       const fichasSync = await sincronizarFichasComModeloProcesso(pid, {
         processoModeloId: saved.id,
         isDefault: saved.isDefault,
+        modeloAnterior,
       });
       return {
         modelo: saved,
