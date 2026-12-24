@@ -189,16 +189,22 @@ describe("custosProdutoProcessoPadrao", () => {
     expect(m.perfilProcesso).toBe("colheita_embalagem");
   });
 
-  it("mapa antigo com lavagem cede para revenda simples sugerida", () => {
-    const sugerido = sugerirMapeamentoProduto("x", "Alface americana bola", null);
-    const antigo = {
+  it("escolha salva com lavagem vale mesmo quando o nome sugere revenda", () => {
+    const sugerido = sugerirMapeamentoProduto("x", "Cebola Branca Higienizada e Descascada- 200G", null);
+    expect(sugerido.perfilProcesso).toBe("colheita_embalagem");
+    const salvo = {
       ...sugerido,
-      categoriaCusto: "alface" as const,
-      perfilProcesso: "lavagem_embalagem" as const,
+      categoriaCusto: "outros" as const,
+      perfilProcesso: "lavagem_corte_embalagem" as const,
+      processoModeloId: 2,
+      kgPorUnidade: 0.2,
     };
-    const efetivo = mapeamentoEfetivoParaCalculo(antigo, sugerido);
-    expect(efetivo.categoriaCusto).toBe("revenda");
-    expect(efetivo.perfilProcesso).toBe("colheita_embalagem");
+    expect(mapeamentoEfetivoParaCalculo(salvo, sugerido)).toEqual(salvo);
+  });
+
+  it("sem escolha salva usa a sugestão pelo nome", () => {
+    const sugerido = sugerirMapeamentoProduto("x", "Alface americana bola", null);
+    expect(mapeamentoEfetivoParaCalculo(null, sugerido)).toBe(sugerido);
   });
 
   it("revenda só adesivo e logística — sem embalagem ou MO", () => {

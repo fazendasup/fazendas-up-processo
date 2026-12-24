@@ -257,15 +257,15 @@ export function inferirPerfilProcessoSugerido(
   return "colheita_embalagem";
 }
 
-/** Evita mapa antigo forçar lavagem/perdas em revenda simples (ex.: alface a granel). */
+/**
+ * A escolha salva pelo usuário sempre vale; a sugestão pelo nome só serve para produto ainda sem mapa.
+ * (A sugestão só reconhece lavagem em folhosas — usá-la por cima do mapa revertia legumes higienizados.)
+ */
 export function mapeamentoEfetivoParaCalculo(
-  mapeado: MapeamentoProdutoComercial,
+  mapeado: MapeamentoProdutoComercial | null | undefined,
   sugerido: MapeamentoProdutoComercial,
 ): MapeamentoProdutoComercial {
-  const mapIndustrial = perfilTemProcessamentoIndustrial(mapeado.perfilProcesso);
-  const sugIndustrial = perfilTemProcessamentoIndustrial(sugerido.perfilProcesso);
-  if (mapIndustrial && !sugIndustrial) return sugerido;
-  return mapeado;
+  return mapeado ?? sugerido;
 }
 
 export function sugerirMapeamentoProduto(
