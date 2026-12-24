@@ -5072,6 +5072,14 @@ function ComprasArea({
             </details>
           )}
 
+          <p className="text-xs text-muted-foreground">
+            Unidade, fator, rendimento e Mix vêm do cadastro em{" "}
+            <Link href="/comercial/produtos" className="text-primary underline">
+              Produtos
+            </Link>
+            . Clique no nome do produto para editar.
+          </p>
+
           <div className="overflow-x-auto rounded-lg border">
             <table className="w-full min-w-[720px] text-sm">
               <thead>
@@ -5110,9 +5118,22 @@ function ComprasArea({
                         className={`border-b ${oculto ? "opacity-50" : ""}`}
                       >
                         <td className="px-3 py-2 font-medium">
-                          {rotuloProduto(
-                            row.nome,
-                            row.modoCompra === "kilo" ? "KG" : row.modoCompra,
+                          {pid ? (
+                            <Link
+                              href={`/comercial/produtos?produto=${encodeURIComponent(pid)}`}
+                              className="hover:text-primary hover:underline"
+                              title="Editar compra em Produtos"
+                            >
+                              {rotuloProduto(
+                                row.nome,
+                                row.modoCompra === "kilo" ? "KG" : row.modoCompra,
+                              )}
+                            </Link>
+                          ) : (
+                            rotuloProduto(
+                              row.nome,
+                              row.modoCompra === "kilo" ? "KG" : row.modoCompra,
+                            )
                           )}
                           {row.inMixFolha ? (
                             <span className="ml-1 rounded bg-lime-500/15 px-1 text-[10px] text-lime-800 dark:text-lime-200">
@@ -5124,101 +5145,20 @@ function ComprasArea({
                           {row.quantidadePedido}
                         </td>
                         <td className="px-3 py-2">
-                          {isAdmin ? (
-                            <select
-                              className="h-8 rounded-md border bg-background px-1 text-xs"
-                              value={
-                                row.modoCompra === "kilo" ? "KG" : "UNIDADE"
-                              }
-                              onChange={e =>
-                                onUpdate({
-                                  ...produtoUpdatePayload(row, pid),
-                                  modoCompra: e.target.value,
-                                })
-                              }
-                            >
-                              <option value="UNIDADE">Un.</option>
-                              <option value="KG">Kg</option>
-                            </select>
-                          ) : row.modoCompra === "kilo" ? (
-                            "Kg"
-                          ) : (
-                            "Un."
-                          )}
+                          {row.modoCompra === "kilo" ? "Kg" : "Un."}
+                        </td>
+                        <td className="px-3 py-2 tabular-nums">
+                          {row.modoCompra === "kilo" ? "—" : (row.fator ?? "—")}
+                        </td>
+                        <td className="px-3 py-2 tabular-nums">
+                          {row.modoCompra === "unidade"
+                            ? "—"
+                            : row.rendimento > 0
+                              ? row.rendimento
+                              : "—"}
                         </td>
                         <td className="px-3 py-2">
-                          {row.modoCompra === "kilo" ? (
-                            "—"
-                          ) : isAdmin ? (
-                            <Input
-                              type="number"
-                              min={0.01}
-                              step={0.01}
-                              className="h-8 w-20 text-xs"
-                              defaultValue={row.fator ?? ""}
-                              placeholder="1"
-                              onBlur={e => {
-                                const raw = e.target.value.trim();
-                                onUpdate({
-                                  ...produtoUpdatePayload(row, pid),
-                                  fatorCompraUnidade:
-                                    raw === ""
-                                      ? null
-                                      : Number(raw.replace(",", ".")),
-                                });
-                              }}
-                            />
-                          ) : (
-                            (row.fator ?? "—")
-                          )}
-                        </td>
-                        <td className="px-3 py-2">
-                          {row.modoCompra === "unidade" ? (
-                            "—"
-                          ) : isAdmin ? (
-                            <Input
-                              type="number"
-                              min={0.01}
-                              step={0.01}
-                              className="h-8 w-20 text-xs"
-                              defaultValue={
-                                row.rendimento > 0 ? row.rendimento : ""
-                              }
-                              placeholder="8"
-                              onBlur={e => {
-                                const raw = e.target.value.trim();
-                                onUpdate({
-                                  ...produtoUpdatePayload(row, pid),
-                                  rendimentoPorKg:
-                                    raw === ""
-                                      ? null
-                                      : Number(raw.replace(",", ".")),
-                                });
-                              }}
-                            />
-                          ) : row.rendimento > 0 ? (
-                            row.rendimento
-                          ) : (
-                            "—"
-                          )}
-                        </td>
-                        <td className="px-3 py-2">
-                          {isAdmin ? (
-                            <input
-                              type="checkbox"
-                              checked={row.mixAtivo}
-                              onChange={e =>
-                                onUpdate({
-                                  ...produtoUpdatePayload(row, pid),
-                                  mixAtivo: e.target.checked,
-                                })
-                              }
-                            />
-                          ) : row.mixAtivo ? (
-                            "Sim"
-                          ) : (
-                            "—"
-                          )}
+                          {row.mixAtivo ? "Sim" : "—"}
                         </td>
                         <td className="px-3 py-2 font-semibold tabular-nums">
                           {row.comprarTexto}

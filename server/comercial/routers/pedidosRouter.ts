@@ -1388,6 +1388,7 @@ export const pedidosRouter = router({
         modoCompra: modoCompraSchema.optional(),
         fatorCompraUnidade: nullablePositiveNumber,
         rendimentoPorKg: nullablePositiveNumber,
+        mixAtivo: z.boolean().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -1415,6 +1416,7 @@ export const pedidosRouter = router({
         data.rendimentoPorKg =
           input.rendimentoPorKg == null ? null : new Prisma.Decimal(input.rendimentoPorKg);
       }
+      if (input.mixAtivo !== undefined) data.mixAtivo = input.mixAtivo;
       return ctx.prisma!.produtoComercial.update({ where: { id: input.id }, data });
     }),
 

@@ -40,6 +40,7 @@ type ProdutoOperacao = {
   modoCompra: "UNIDADE" | "KG";
   fatorCompraUnidade: unknown;
   rendimentoPorKg: unknown;
+  mixAtivo?: boolean;
   usoPedidos?: number;
 };
 
@@ -477,23 +478,28 @@ function ProdutoDetalhe({
   const [modoCompra, setModoCompra] = useState<"UNIDADE" | "KG">(produto.modoCompra ?? "UNIDADE");
   const [fator, setFator] = useState(fatorAtual == null ? "" : String(fatorAtual));
   const [rendimento, setRendimento] = useState(rendAtual == null ? "" : String(rendAtual));
+  const mixAtivoAtual = produto.mixAtivo === true;
+  const [mixAtivo, setMixAtivo] = useState(mixAtivoAtual);
 
   useEffect(() => {
     setCategoria(produto.categoria ?? "");
     setModoCompra(produto.modoCompra ?? "UNIDADE");
     setFator(fatorAtual == null ? "" : String(fatorAtual));
     setRendimento(rendAtual == null ? "" : String(rendAtual));
-  }, [produto.categoria, produto.modoCompra, fatorAtual, rendAtual]);
+    setMixAtivo(mixAtivoAtual);
+  }, [produto.categoria, produto.modoCompra, fatorAtual, rendAtual, mixAtivoAtual]);
 
   const alterado =
     categoria !== (produto.categoria ?? "") ||
     modoCompra !== produto.modoCompra ||
     parseCampo(fator) !== fatorAtual ||
-    parseCampo(rendimento) !== rendAtual;
+    parseCampo(rendimento) !== rendAtual ||
+    mixAtivo !== mixAtivoAtual;
 
   const invalidar = async () => {
     await Promise.all([
       utils.comercial.pedidos.produtos.invalidate(),
+      utils.comercial.pedidos.compras.invalidate(),
       utils.comercial.pedidos.catalogoContaAzul.invalidate(),
       utils.custosProducao.produtos.listarFichas.invalidate(),
       utils.custosProducao.produtos.listarProdutosComercial.invalidate(),
@@ -534,6 +540,7 @@ function ProdutoDetalhe({
       modoCompra,
       fatorCompraUnidade: fatorNum,
       rendimentoPorKg: rendNum,
+      mixAtivo,
     });
   };
 
@@ -660,7 +667,20 @@ function ProdutoDetalhe({
                   />
                 </div>
               )}
+              <label className="flex items-center gap-2 self-end pb-2 text-sm">
+                <input
+                  type="checkbox"
+                  disabled={!canEdit}
+                  checked={mixAtivo}
+                  onChange={(e) => setMixAtivo(e.target.checked)}
+                />
+                Mix na compra
+              </label>
             </div>
+            <p className="text-[11px] text-muted-foreground">
+              Mix na compra: variedade do mix folha leve soma sua parte do produto referência; nos demais produtos a
+              compra recebe +34%.
+            </p>
           </div>
 
           {canEdit && (
@@ -674,6 +694,7 @@ function ProdutoDetalhe({
                   setModoCompra(produto.modoCompra ?? "UNIDADE");
                   setFator(fatorAtual == null ? "" : String(fatorAtual));
                   setRendimento(rendAtual == null ? "" : String(rendAtual));
+                  setMixAtivo(mixAtivoAtual);
                 }}
               >
                 Descartar
