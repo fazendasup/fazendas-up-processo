@@ -270,12 +270,15 @@ export async function replaceComponentesEtapas(
 ): Promise<void> {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  await db.delete(custosProdutosComponentes).where(eq(custosProdutosComponentes.fichaId, fichaId));
-  await db.delete(custosProdutosEtapas).where(eq(custosProdutosEtapas.fichaId, fichaId));
-  if (componentes.length > 0) {
-    await db.insert(custosProdutosComponentes).values(componentes.map((c) => ({ ...c, fichaId })));
-  }
-  if (etapas.length > 0) {
-    await db.insert(custosProdutosEtapas).values(etapas.map((e) => ({ ...e, fichaId })));
-  }
+  // Sem transação, duas gravações simultâneas da mesma ficha (apaga, apaga, insere, insere) duplicavam as etapas.
+  await db.transaction(async (tx) => {
+    await tx.delete(custosProdutosComponentes).where(eq(custosProdutosComponentes.fichaId, fichaId));
+    await tx.delete(custosProdutosEtapas).where(eq(custosProdutosEtapas.fichaId, fichaId));
+    if (componentes.length > 0) {
+      await tx.insert(custosProdutosComponentes).values(componentes.map((c) => ({ ...c, fichaId })));
+    }
+    if (etapas.length > 0) {
+      await tx.insert(custosProdutosEtapas).values(etapas.map((e) => ({ ...e, fichaId })));
+    }
+  });
 }
