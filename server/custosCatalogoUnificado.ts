@@ -67,9 +67,24 @@ function etapasPadraoParaDb(etapas: EtapaProcessoPadrao[]): Omit<InsertCustoProd
  * Garante base única entre Pedidos (produtos_comerciais do Conta Azul) e Custos (fichas):
  * todo produto ativo na operação possui ficha vinculada (adota órfã compatível ou cria com defaults inteligentes).
  */
-export async function sincronizarCatalogoComFichasCusto(
+type ResultadoSincronizacaoCatalogo = { adotadas: number; criadas: number; nomesAtualizados: number };
+
+/** Chamadas simultâneas (várias telas abertas) criavam a mesma ficha duas vezes. */
+const sincronizacaoEmAndamento = new Map<number, Promise<ResultadoSincronizacaoCatalogo>>();
+
+export function sincronizarCatalogoComFichasCusto(projetoId: number): Promise<ResultadoSincronizacaoCatalogo> {
+  const atual = sincronizacaoEmAndamento.get(projetoId);
+  if (atual) return atual;
+  const execucao = sincronizarCatalogoComFichasCustoUnico(projetoId).finally(() => {
+    sincronizacaoEmAndamento.delete(projetoId);
+  });
+  sincronizacaoEmAndamento.set(projetoId, execucao);
+  return execucao;
+}
+
+async function sincronizarCatalogoComFichasCustoUnico(
   projetoId: number,
-): Promise<{ adotadas: number; criadas: number; nomesAtualizados: number }> {
+): Promise<ResultadoSincronizacaoCatalogo> {
   let produtos: ProdutoComercialUnificado[] = [];
   try {
     const prisma = getComercialPrisma();
