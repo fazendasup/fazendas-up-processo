@@ -1075,6 +1075,17 @@ export const custosMoConfig = mysqlTable("custos_mo_config", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });
 
+/** Imposto sobre a venda e taxa de cobrança (boleto) — margem líquida das fichas de custo. */
+export const custosDeducoesVendaConfig = mysqlTable("custos_deducoes_venda_config", {
+  projetoId: int("projetoId").primaryKey(),
+  impostoPct: decimal("impostoPct", { precision: 6, scale: 3 }).notNull().default("6"),
+  taxaBoletoReais: decimal("taxaBoletoReais", { precision: 10, scale: 2 }).notNull().default("2.19"),
+  pctVendasBoleto: decimal("pctVendasBoleto", { precision: 6, scale: 2 }).notNull().default("100"),
+  unidadesModo: mysqlEnum("unidadesModo", ["auto", "manual"]).notNull().default("auto"),
+  unidadesPorVendaManual: decimal("unidadesPorVendaManual", { precision: 10, scale: 2 }),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+});
+
 export type CustoMoConfigRow = typeof custosMoConfig.$inferSelect;
 export type InsertCustoMoConfig = typeof custosMoConfig.$inferInsert;
 

@@ -653,6 +653,35 @@ export const custosProdutoSubRouter = router({
     };
   }),
 
+  deducoesVenda: custosProducaoModuleProcedure.query(async ({ ctx }) => {
+    const pid = projetoIdFromCtx(ctx);
+    const { resolverDeducoesVenda } = await import("../custosDeducoesVendaDb");
+    return resolverDeducoesVenda(pid);
+  }),
+
+  salvarDeducoesVenda: commercialEditorCustosProducaoProjectProcedure
+    .input(
+      z.object({
+        impostoPct: z.number().min(0).max(60),
+        taxaBoletoReais: z.number().min(0).max(1000),
+        pctVendasBoleto: z.number().min(0).max(100),
+        unidadesModo: z.enum(["auto", "manual"]),
+        unidadesPorVendaManual: z.number().positive().max(100000).nullable(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const pid = projetoIdFromCtx(ctx);
+      if (input.unidadesModo === "manual" && input.unidadesPorVendaManual == null) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Informe as unidades por venda ou use a média automática.",
+        });
+      }
+      const { salvarDeducoesVendaConfig, resolverDeducoesVenda } = await import("../custosDeducoesVendaDb");
+      await salvarDeducoesVendaConfig(pid, input);
+      return resolverDeducoesVenda(pid);
+    }),
+
   listarProcessoModelos: custosProducaoModuleProcedure.query(async ({ ctx }) => {
     const pid = projetoIdFromCtx(ctx);
     const [modelos, mapaHora] = await Promise.all([

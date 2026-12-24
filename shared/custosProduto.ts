@@ -1,5 +1,6 @@
 import type { CustoHoraPorRegime, RegimeMoEtapa } from "./custosMoEquipe";
 import { custoMoPorMinutos } from "./custosMoEquipe";
+import { precoVendaParaMargemLiquida, type DeducoesVendaCalculo } from "./custosDeducoesVenda";
 
 export const TIPOS_FICHA_CUSTO_PRODUTO = [
   "producao_propria",
@@ -211,6 +212,8 @@ export type FichaCalculoInput = {
   etapas: EtapaCalculoInput[];
   /** R$/h das equipes de processamento (CLT, PJ, misto). */
   custoHoraMo?: CustoHoraPorRegime | null;
+  /** Imposto sobre a venda e taxa de cobrança — entram na margem líquida, não no custo. */
+  deducoesVenda?: DeducoesVendaCalculo | null;
 };
 
 export type DetalheCustoLinha = {
@@ -233,8 +236,20 @@ export type ResultadoCustoProduto = {
   custoPorKg: number | null;
   kgLiquidoPorUnidade: number | null;
   precoVendaReferencia: number | null;
+  /** Preço − custo (antes de imposto e taxa de cobrança). */
   margemBruta: number | null;
   margemPct: number | null;
+  /** Imposto sobre o preço de venda (R$ por unidade). */
+  impostoPorUnidade: number | null;
+  /** Taxa de cobrança (boleto) rateada por unidade vendida. */
+  taxaPagamentoPorUnidade: number | null;
+  /** Custo + imposto + taxa de cobrança. */
+  custoComDeducoes: number | null;
+  /** Preço − custo − imposto − taxa. */
+  margemLiquida: number | null;
+  margemLiquidaPct: number | null;
+  deducoesVenda: DeducoesVendaCalculo | null;
+  /** Preço para atingir a margem líquida indicada (já considera imposto e taxa). */
   precosVendaPorMargem: PrecoVendaMargem[];
   alertas: string[];
   detalhes: DetalheCustoLinha[];
@@ -623,11 +638,26 @@ export function calcularCustoProduto(input: FichaCalculoInput): ResultadoCustoPr
     preco != null && custoPorUnidade != null && preco > 0 ? preco - custoPorUnidade : null;
   const margemPct =
     margemBruta != null && preco != null && preco > 0 ? (margemBruta / preco) * 100 : null;
+  const deducoes = input.deducoesVenda ?? null;
+  const impostoPorUnidade =
+    deducoes != null && preco != null && preco > 0 ? (preco * deducoes.impostoPct) / 100 : null;
+  const taxaPagamentoPorUnidade = deducoes != null ? deducoes.taxaPagamentoPorUnidade : null;
+  const custoComDeducoes =
+    custoPorUnidade != null
+      ? custoPorUnidade + (impostoPorUnidade ?? 0) + (taxaPagamentoPorUnidade ?? 0)
+      : null;
+  const margemLiquida =
+    preco != null && preco > 0 && custoComDeducoes != null ? preco - custoComDeducoes : margemBruta;
+  const margemLiquidaPct =
+    margemLiquida != null && preco != null && preco > 0 ? (margemLiquida / preco) * 100 : null;
   const precosVendaPorMargem =
     custoPorUnidade != null
       ? MARGENS_ALVO_PRECO_VENDA.map((m) => ({
           margemPct: m,
-          precoVenda: precoVendaParaMargem(custoPorUnidade, m) ?? 0,
+          precoVenda:
+            (deducoes
+              ? precoVendaParaMargemLiquida(custoPorUnidade, deducoes, m)
+              : precoVendaParaMargem(custoPorUnidade, m)) ?? 0,
         }))
       : [];
 
@@ -646,6 +676,12 @@ export function calcularCustoProduto(input: FichaCalculoInput): ResultadoCustoPr
     precoVendaReferencia: preco,
     margemBruta,
     margemPct,
+    impostoPorUnidade,
+    taxaPagamentoPorUnidade,
+    custoComDeducoes,
+    margemLiquida,
+    margemLiquidaPct,
+    deducoesVenda: deducoes,
     precosVendaPorMargem,
     alertas,
     detalhes,

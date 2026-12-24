@@ -130,7 +130,7 @@ export function Produtos() {
       m.set(pid, {
         fichaId: row.ficha.id,
         custoUn: row.resultado.custoPorUnidade,
-        margemPct: row.resultado.margemPct,
+        margemPct: row.resultado.margemLiquidaPct ?? row.resultado.margemPct,
         fichaAtiva: row.ficha.ativo !== false,
       });
     }
@@ -765,7 +765,7 @@ function ProdutoDetalhe({
                   <strong>{fmtMoney(precoAtual)}</strong>
                 </span>
                 <span className="rounded-lg border px-3 py-1.5">
-                  <span className="text-muted-foreground">Margem · </span>
+                  <span className="text-muted-foreground">Margem líquida · </span>
                   <strong>{custo.margemPct != null ? `${custo.margemPct.toFixed(1)}%` : "—"}</strong>
                 </span>
                 {!custo.fichaAtiva && (

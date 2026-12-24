@@ -293,6 +293,8 @@ export async function calcularFichaFromRows(
     }
   }
   input.custoHoraMo = mapaHora;
+  const { resolverDeducoesVenda } = await import("./custosDeducoesVendaDb");
+  input.deducoesVenda = (await resolverDeducoesVenda(projetoId)).calculo;
   return calcularCustoProduto(input);
 }
 

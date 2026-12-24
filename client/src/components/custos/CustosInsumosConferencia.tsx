@@ -163,7 +163,7 @@ export function ConferenciaProdutos({
               visiveis.map(({ r, insumo, sugerido, divergente }) => {
                 const ativa = fichaAtiva(r);
                 const precoFicha = precoDaFicha(r);
-                const margem = r.resultado.margemPct;
+                const margem = r.resultado.margemLiquidaPct ?? r.resultado.margemPct;
                 return (
                   <TableRow key={r.ficha.id} className={!ativa ? "opacity-60" : undefined}>
                     <TableCell className="whitespace-normal">

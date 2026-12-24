@@ -970,13 +970,51 @@ function ResultadoCustoCard({ resultado }: { resultado: any }) {
             <p className="text-[10px] text-muted-foreground">Média CA (receita ÷ qtd, mês atual)</p>
           </div>
           <div>
-            <p className="text-muted-foreground text-xs">{rotuloLucroPrejuizo(resultado.margemBruta)} bruto</p>
-            <p className={`font-semibold tabular-nums ${classeLucroPrejuizo(resultado.margemBruta)}`}>
-              {fmtMoney(resultado.margemBruta)}
-              {resultado.margemPct != null ? ` (${resultado.margemPct.toFixed(1)}%)` : ""}
+            <p className="text-muted-foreground text-xs">{rotuloLucroPrejuizo(resultado.margemLiquida)} líquido</p>
+            <p className={`font-semibold tabular-nums ${classeLucroPrejuizo(resultado.margemLiquida)}`}>
+              {fmtMoney(resultado.margemLiquida)}
+              {resultado.margemLiquidaPct != null ? ` (${resultado.margemLiquidaPct.toFixed(1)}%)` : ""}
             </p>
           </div>
         </div>
+        {resultado.deducoesVenda && resultado.precoVendaReferencia != null && resultado.precoVendaReferencia > 0 && (
+          <div className="rounded-lg border bg-background/60 p-3">
+            <p className="text-xs font-medium text-muted-foreground mb-2">Do preço de venda ao lucro líquido</p>
+            <ul className="space-y-1 text-xs tabular-nums">
+              <li className="flex justify-between gap-3">
+                <span className="text-muted-foreground">Preço de venda</span>
+                <span className="font-medium">{fmtMoney(resultado.precoVendaReferencia)}</span>
+              </li>
+              <li className="flex justify-between gap-3">
+                <span className="text-muted-foreground">(−) Custo de produção</span>
+                <span className="font-medium">{fmtMoney(resultado.custoPorUnidade)}</span>
+              </li>
+              <li className="flex justify-between gap-3">
+                <span className="text-muted-foreground">
+                  (−) Imposto ({resultado.deducoesVenda.impostoPct.toLocaleString("pt-BR")}% do preço)
+                </span>
+                <span className="font-medium">{fmtMoney(resultado.impostoPorUnidade)}</span>
+              </li>
+              <li className="flex justify-between gap-3">
+                <span className="text-muted-foreground">(−) Taxa de cobrança (boleto rateado)</span>
+                <span className="font-medium">
+                  {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: 3 }).format(
+                    resultado.taxaPagamentoPorUnidade ?? 0,
+                  )}
+                </span>
+              </li>
+              <li className="flex justify-between gap-3 border-t pt-1 font-semibold">
+                <span>
+                  {rotuloLucroPrejuizo(resultado.margemLiquida)} líquido
+                  {resultado.margemBruta != null && resultado.margemPct != null
+                    ? ` · antes de imposto e taxa: ${fmtMoney(resultado.margemBruta)} (${resultado.margemPct.toFixed(1)}%)`
+                    : ""}
+                </span>
+                <span className={classeLucroPrejuizo(resultado.margemLiquida)}>{fmtMoney(resultado.margemLiquida)}</span>
+              </li>
+            </ul>
+          </div>
+        )}
         {detalhes.length > 0 && (
           <div className="rounded-lg border bg-background/60 p-3">
             <p className="text-xs font-medium text-muted-foreground mb-2">Como o custo foi montado</p>
@@ -997,7 +1035,7 @@ function ResultadoCustoCard({ resultado }: { resultado: any }) {
         {resultado.precosVendaPorMargem?.length > 0 && (
           <div className="rounded-lg border bg-background/60 p-3">
             <p className="text-xs font-medium text-muted-foreground mb-2">
-              Preço final sugerido por margem desejada
+              Preço final sugerido por margem líquida desejada
             </p>
             <div className="grid gap-2 sm:grid-cols-4">
               {resultado.precosVendaPorMargem.map((p: { margemPct: number; precoVenda: number }) => (
@@ -1008,7 +1046,9 @@ function ResultadoCustoCard({ resultado }: { resultado: any }) {
               ))}
             </div>
             <p className="mt-2 text-[11px] text-muted-foreground">
-              Margem calculada sobre o preço final: preço = custo / (1 - margem).
+              {resultado.deducoesVenda
+                ? "Margem líquida sobre o preço final, já descontados imposto e taxa de cobrança: preço = (custo + taxa) / (1 − margem − imposto)."
+                : "Margem calculada sobre o preço final: preço = custo / (1 - margem)."}
             </p>
           </div>
         )}
@@ -3426,11 +3466,11 @@ export function CustosProdutosTab({
                             </p>
                             <p>
                               <span className="text-muted-foreground">
-                                {rotuloLucroPrejuizo(row.resultado.margemBruta)}{" "}
+                                {rotuloLucroPrejuizo(row.resultado.margemLiquida)} líq.{" "}
                               </span>
-                              <span className={classeLucroPrejuizo(row.resultado.margemBruta)}>
-                                {row.resultado.margemPct != null
-                                  ? `${row.resultado.margemPct.toFixed(1)}%`
+                              <span className={classeLucroPrejuizo(row.resultado.margemLiquida)}>
+                                {row.resultado.margemLiquidaPct != null
+                                  ? `${row.resultado.margemLiquidaPct.toFixed(1)}%`
                                   : "—"}
                               </span>
                             </p>
@@ -3559,8 +3599,8 @@ export function CustosProdutosPainelResumo() {
                 <TableCell className="text-right tabular-nums">
                   {fmtMoney(r.resultado.precoVendaReferencia)}
                 </TableCell>
-                <TableCell className={`text-right tabular-nums ${classeLucroPrejuizo(r.resultado.margemBruta)}`}>
-                  {r.resultado.margemPct != null ? `${r.resultado.margemPct.toFixed(1)}%` : "—"}
+                <TableCell className={`text-right tabular-nums ${classeLucroPrejuizo(r.resultado.margemLiquida)}`}>
+                  {r.resultado.margemLiquidaPct != null ? `${r.resultado.margemLiquidaPct.toFixed(1)}%` : "—"}
                 </TableCell>
               </TableRow>
             ))}

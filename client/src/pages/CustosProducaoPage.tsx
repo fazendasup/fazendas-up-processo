@@ -69,6 +69,7 @@ import { CustosProdutosPainelResumo, CustosProdutosTab } from "@/components/cust
 import { CustosProdutoProcessoSection } from "@/components/custos/CustosProdutoProcessoSection";
 import { CustosInsumosTab } from "@/components/custos/CustosInsumosPanel";
 import { CustosMoEquipesPanel } from "@/components/custos/CustosMoEquipesPanel";
+import { CustosDeducoesVendaCard } from "@/components/custos/CustosDeducoesVendaCard";
 import { CustosRentabilidadePanel } from "@/components/custos/CustosRentabilidadePanel";
 import { useProjeto } from "@/contexts/ProjetoContext";
 import { useEffect, useMemo, useState } from "react";
@@ -418,6 +419,7 @@ export default function CustosProducaoPage() {
 
             <TabsContent value="processos" className="space-y-6 mt-4">
               <CustosProdutoProcessoSection />
+              <CustosDeducoesVendaCard />
               <CustosMoEquipesPanel />
             </TabsContent>
 

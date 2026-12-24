@@ -146,7 +146,7 @@ export function CustosInsumosTab() {
       if (!ativa) continue;
       const atual = m.get(insumoId) ?? { pior: null, ativas: 0 };
       atual.ativas += 1;
-      const mg = row.resultado.margemPct;
+      const mg = row.resultado.margemLiquidaPct ?? row.resultado.margemPct;
       if (mg != null && (atual.pior == null || mg < atual.pior)) atual.pior = mg;
       m.set(insumoId, atual);
     }
