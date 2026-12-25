@@ -277,6 +277,8 @@ export async function calcularFichaFromRows(
   const equipes: MoEquipeInput[] = equipesRows.map(mapMoEquipeRowToInput);
   const mapaHora = mapaCustoHoraProcessamento(equipes, modoMo);
   const input = await fichaParaCalculoInput(projetoId, ficha, componentes, etapas);
+  input.perfilProcesso = opts?.processo?.perfilProcesso
+    ?? (ficha.produtoComercialId ? (await processoOverrideFromFichaArmazenada(projetoId, ficha))?.perfilProcesso : undefined);
   if (!opts?.usarEtapasInformadas) {
     const etapasAoVivo = await etapasProcessoAoVivoParaFicha(
       projetoId,

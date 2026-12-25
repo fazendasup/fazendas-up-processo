@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ajustarEtapasAlhoDescascado,
   calcularLavagemReaisKgDeLote,
+  CUSTOS_PRODUTO_PROCESSO_CONFIG_PADRAO,
   etapasProcessoPadraoParaPerfil,
   etapasProcessoPadraoParaProduto,
   inferirCategoriaProdutoCusto,
@@ -17,6 +18,36 @@ import {
 } from "./custosLinhaProcessoIndustrial";
 
 describe("custosProdutoProcessoPadrao", () => {
+  it("sacola mantém a embalagem e a logística sem cobrar seladora, preparo nem etiqueta", () => {
+    const linha = {
+      ...LINHA_PROCESSO_INDUSTRIAL_PADRAO, embalagemMinPorUn: 2,
+      selagemMinPorCiclo: 2, selagemUnPorCiclo: 4, tarifaKwh: 0.86,
+      selagemMaquina: { ...LINHA_PROCESSO_INDUSTRIAL_PADRAO.selagemMaquina, ativo: true, potenciaKw: 2.5 },
+    };
+    const config = {
+      ...CUSTOS_PRODUTO_PROCESSO_CONFIG_PADRAO,
+      linhaProcesso: linha, lavagemReaisKg: 0.1958, corteMinutosUn: 0.5,
+      embalagemOutrosUn: 0.55, embalagemMinutosUn: 2.5, adesivoCustoUn: 0.05,
+    };
+    const calc = calcularLinhaProcessoIndustrial(linha);
+    const etapas = etapasProcessoPadraoParaPerfil("sacola_sem_selagem", "outros", config, calc);
+    expect(etapas.map((e) => e.tipo)).toEqual(["embalagem", "mao_de_obra", "logistica"]);
+    expect(etapas[0].custoPorUnidade).toBe(0.55);
+    expect(etapas[1].minutosPorUnidade).toBe(2);
+    expect(etapas[2].custoPercentual).toBe(10);
+    expect(etapasProcessoPadraoParaPerfil("sacola_sem_selagem", "revenda", config)).toEqual(etapas);
+    const completa = etapasProcessoPadraoParaPerfil("lavagem_corte_embalagem", "outros", config, calc);
+    expect(completa.find((e) => e.nome === "Selagem (máquina/energia)")?.custoPorUnidade).toBe(0.0179);
+    expect(completa.find((e) => e.tipo === "adesivo")?.custoPorUnidade).toBe(0.05);
+  });
+
+  it("não inclui o tempo combinado de embalagem e selagem legado na sacola", () => {
+    const etapas = etapasProcessoPadraoParaPerfil("sacola_sem_selagem", "outros", {
+      ...CUSTOS_PRODUTO_PROCESSO_CONFIG_PADRAO, embalagemMinutosUn: 2.5,
+    });
+    expect(etapas.some((e) => e.tipo === "mao_de_obra")).toBe(false);
+  });
+
   it("infere microverde e perfil sem lavagem", () => {
     expect(inferirCategoriaProdutoCusto("Acelga / Microverdes")).toBe("microverde");
     expect(inferirPerfilProcessoSugerido("Acelga / Microverdes")).toBe("microverde_embalagem");

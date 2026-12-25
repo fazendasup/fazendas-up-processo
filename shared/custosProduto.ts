@@ -182,6 +182,7 @@ export type EtapaCalculoInput = {
 
 export type FichaCalculoInput = {
   tipo: TipoFichaCustoProduto;
+  perfilProcesso?: import("./custosProdutoProcessoPadrao").PerfilProcessoProduto;
   unidadeVenda: UnidadeVendaProduto;
   precoVendaReferencia?: number | null;
   /** Revenda: preço de compra por kg (modo kg). */
@@ -514,9 +515,11 @@ export function calcularCustoProduto(input: FichaCalculoInput): ResultadoCustoPr
   let custoMaterial = 0;
   let kgLiquidoPorUnidade: number | null = null;
 
+  // O insumo pode ser compartilhado com um produto descascado. A sacola só perde na seleção.
+  const sacola = input.perfilProcesso === "sacola_sem_selagem";
   const perdas = [
-    input.perdaLavagemPct ?? 0,
-    input.perdaDescasquePct ?? 0,
+    sacola ? 0 : input.perdaLavagemPct ?? 0,
+    sacola ? 0 : input.perdaDescasquePct ?? 0,
     input.perdaSelecaoPct ?? 0,
   ];
 
@@ -552,7 +555,7 @@ export function calcularCustoProduto(input: FichaCalculoInput): ResultadoCustoPr
       if (input.unidadeVenda === "kg") {
         if (!(preco > 0) || !(kgVendido > 0)) {
           alertas.push("Informe preço de compra (R$/kg) e kg vendido por unidade.");
-        } else if (etapasIndicamProcessamentoIndustrial(input.etapas)) {
+        } else if (sacola || etapasIndicamProcessamentoIndustrial(input.etapas)) {
           const rev = custoMaterialRevenda({
             precoCompraKg: preco,
             kgBrutoPorUnidade: kgVendido,

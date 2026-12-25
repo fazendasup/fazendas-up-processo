@@ -35,6 +35,20 @@ describe("nomeBaseInsumo", () => {
 });
 
 describe("aplicarInsumoNaFicha", () => {
+  it("usa só a seleção na sacola, sem alterar perdas do mesmo alho descascado", () => {
+    const alho = aplicarInsumoNaFicha({
+      ...fichaBase, unidadeVenda: "kg", kgBrutoPorUnidade: 1,
+      etapas: [{ tipo: "embalagem", nome: "Embalagem (insumo)", custoPorUnidadeFinal: 0.55 }],
+    }, {
+      modoCompra: "kg", preco: 24, kgPorUnidadeCompra: null,
+      perdaLavagemPct: 7, perdaDescasquePct: 5, perdaSelecaoPct: 8,
+    });
+    const sacola = calcularCustoProduto({ ...alho, perfilProcesso: "sacola_sem_selagem" });
+    const descascado = calcularCustoProduto({ ...alho, perfilProcesso: "lavagem_corte_embalagem" });
+    expect(sacola.custoMaterial).toBeCloseTo(24 / 0.92, 4);
+    expect(descascado.custoMaterial).toBeCloseTo(24 / (0.93 * 0.95 * 0.92), 4);
+  });
+
   it("preço do insumo substitui o da ficha", () => {
     const out = aplicarInsumoNaFicha(fichaBase, {
       modoCompra: "kg",

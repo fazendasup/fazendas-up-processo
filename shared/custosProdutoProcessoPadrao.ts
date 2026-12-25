@@ -19,6 +19,7 @@ import type { CustoHoraPorRegime, RegimeMoEtapa } from "./custosMoEquipe";
 export const PERFIS_PROCESSO_PRODUTO = [
   "microverde_embalagem",
   "colheita_embalagem",
+  "sacola_sem_selagem",
   "lavagem_embalagem",
   "lavagem_corte_embalagem",
 ] as const;
@@ -27,6 +28,7 @@ export type PerfilProcessoProduto = (typeof PERFIS_PROCESSO_PRODUTO)[number];
 export const LABEL_PERFIL_PROCESSO_PRODUTO: Record<PerfilProcessoProduto, string> = {
   microverde_embalagem: "Microverde — colheita + embalagem (sem lavagem)",
   colheita_embalagem: "Colheita + embalagem (sem lavagem)",
+  sacola_sem_selagem: "Sacola sem selagem",
   lavagem_embalagem: "Lavagem (R$/kg médio) + embalagem",
   lavagem_corte_embalagem: "Lavagem + corte + embalagem",
 };
@@ -35,6 +37,8 @@ export const DESCRICAO_PERFIL_PROCESSO: Record<PerfilProcessoProduto, string> = 
   microverde_embalagem: "Tray/clamshell microverde. Embalagem R$ 0,95. Sem máquina de lavagem.",
   colheita_embalagem:
     "Só colhe e embala (ex.: baby leaf, mix sem lavagem, microverde com nome genérico). Embalagem R$ 0,60.",
+  sacola_sem_selagem:
+    "Pesagem e embalagem em sacola, sem lavagem, descasque, selagem ou etiqueta. Apenas a perda de seleção entra na compra.",
   lavagem_embalagem:
     "Passa na lavagem industrial. Custo da lavagem = R$/kg médio do lote × kg/un deste SKU — não min/un fixo.",
   lavagem_corte_embalagem: "Lavagem por kg + tempo de corte (se houver) + embalagem.",
@@ -366,6 +370,7 @@ function etapasMoPorUn(
   calc: LinhaProcessoIndustrialResult | null | undefined,
   config: CustosProdutoProcessoConfig,
   regime: RegimeMoEtapa,
+  semSelagem = false,
 ): EtapaProcessoPadrao[] {
   const out: EtapaProcessoPadrao[] = [];
   const embMo = minMoLinha(calc, "Embalagem");
@@ -382,6 +387,8 @@ function etapasMoPorUn(
       }),
     );
   }
+  // O tempo agregado legado inclui selagem e não pode ser cobrado na sacola.
+  if (semSelagem) return out;
   if (selMo != null) {
     out.push(
       etapa("mao_de_obra", {
@@ -425,6 +432,17 @@ export function etapasProcessoPadraoParaPerfil(
   config: CustosProdutoProcessoConfig = CUSTOS_PRODUTO_PROCESSO_CONFIG_PADRAO,
   calc?: LinhaProcessoIndustrialResult | null,
 ): EtapaProcessoPadrao[] {
+  if (perfil === "sacola_sem_selagem") {
+    const linha = calc ?? (config.linhaProcesso ? calcularLinhaProcessoIndustrial(config.linhaProcesso) : null);
+    return garantirEtapaLogistica([
+      etapa("embalagem", {
+        nome: "Embalagem (insumo)",
+        custoPorUnidade: config.embalagemOutrosUn,
+        regimeMo: config.regimeMoPadrao,
+      }),
+      ...etapasMoPorUn(linha, config, config.regimeMoPadrao, true),
+    ], config.logisticaPercentualPadrao ?? LOGISTICA_PERCENTUAL_PADRAO);
+  }
   /** Revenda simples (só rótulo + frete): sem lavagem/corte no perfil. */
   if (categoria === "revenda" && !perfilTemProcessamentoIndustrial(perfil)) {
     const etapas: EtapaProcessoPadrao[] = [];

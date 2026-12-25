@@ -212,6 +212,7 @@ function previewProcesso(config: CustosProdutoProcessoConfig) {
   return {
     microverde_embalagem: etapasProcessoPadraoParaPerfil("microverde_embalagem", "microverde", config),
     colheita_embalagem: etapasProcessoPadraoParaPerfil("colheita_embalagem", "outros", config),
+    sacola_sem_selagem: etapasProcessoPadraoParaPerfil("sacola_sem_selagem", "outros", config),
     lavagem_embalagem: etapasProcessoPadraoParaPerfil("lavagem_embalagem", "alface", config),
     lavagem_corte_embalagem: etapasProcessoPadraoParaPerfil(
       "lavagem_corte_embalagem",

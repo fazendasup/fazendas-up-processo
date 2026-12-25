@@ -34,6 +34,7 @@ import {
   DESCRICAO_PERFIL_PROCESSO,
   LABEL_PERFIL_PROCESSO_PRODUTO,
   PERFIS_PROCESSO_PRODUTO,
+  ajustarEtapasAlhoDescascado,
   avisosMapeamentoProduto,
   etapasProcessoDeModelo,
   inferirPerfilDeEtapas,
@@ -379,8 +380,14 @@ function etapasFormDeModelo(
   perfil: PerfilProcessoProduto,
   categoria: CategoriaProdutoCusto,
   mapaHora: import("@shared/custosMoEquipe").CustoHoraPorRegime | null,
+  nomeProduto: string,
+  kgPorUnidade: number | null,
 ): EtapaForm[] {
-  return etapasProcessoDeModelo(perfil, categoria, modelo, mapaHora).map(etapaPadraoToForm);
+  return ajustarEtapasAlhoDescascado(
+    etapasProcessoDeModelo(perfil, categoria, modelo, mapaHora),
+    nomeProduto,
+    kgPorUnidade,
+  ).map(etapaPadraoToForm);
 }
 
 function etapasFormEquivalentes(a: EtapaForm[], b: EtapaForm[]): boolean {
@@ -466,6 +473,8 @@ function inferirEtapasModoManualRow(
     resolved.perfil,
     resolved.categoria,
     mapaHora,
+    row.produtoComercial?.nome ?? row.ficha.nome,
+    Number(row.ficha.kgBrutoPorUnidade) || null,
   );
   return !etapasFormEquivalentes(dbEtapas, modelEtapas);
 }
@@ -1309,6 +1318,12 @@ function FichaEditor({
   const kgVendidoPorUn = parseOpt(form.kgBrutoPorUnidade);
   const categoriaCusto = form.categoria as CategoriaProdutoCusto;
   const isFloresCategoria = categoriaCusto === "flores";
+  const sacola = form.perfilProcesso === "sacola_sem_selagem";
+  const nomeProduto = prodComercialAtual?.nome ?? form.nome;
+  const etapasModelo = useMemo(() => modeloAtivo
+    ? etapasFormDeModelo(modeloAtivo, form.perfilProcesso, categoriaCusto, mapaHora, nomeProduto, kgVendidoPorUn)
+    : null, [modeloAtivo, form.perfilProcesso, categoriaCusto, mapaHora, nomeProduto, kgVendidoPorUn]);
+  const minutosPreparo = etapasModelo?.find((e) => e.tipo === "descasque_corte")?.minutosPorUnidade;
 
   const avisosModelo = useMemo(() => {
     if (!configModelo) return [];
@@ -1342,31 +1357,12 @@ function FichaEditor({
   }, [form.produtoComercialId, produtosComercialQuery.data, setForm]);
 
   useEffect(() => {
-    if (form.etapasModoManual || !modeloAtivo) return;
-    const next = etapasFormDeModelo(modeloAtivo, form.perfilProcesso, categoriaCusto, mapaHora);
+    if (form.etapasModoManual || !etapasModelo) return;
     setForm((f) => {
       if (f.etapasModoManual) return f;
-      const same =
-        f.etapas.length === next.length &&
-        f.etapas.every(
-          (e, i) =>
-            e.tipo === next[i]?.tipo &&
-            e.custoPorKgProcessado === next[i]?.custoPorKgProcessado &&
-            e.custoPorUnidade === next[i]?.custoPorUnidade &&
-            e.minutosPorUnidade === next[i]?.minutosPorUnidade,
-        );
-      return same ? f : { ...f, etapas: next };
+      return etapasFormEquivalentes(f.etapas, etapasModelo) ? f : { ...f, etapas: etapasModelo };
     });
-  }, [
-    form.etapasModoManual,
-    form.processoModeloId,
-    form.perfilProcesso,
-    form.categoria,
-    modeloAtivo,
-    mapaHora,
-    categoriaCusto,
-    setForm,
-  ]);
+  }, [form.etapasModoManual, etapasModelo, setForm]);
 
   const updateComp = (idx: number, patch: Partial<ComponenteForm>) => {
     setForm((f) => {
@@ -1870,6 +1866,13 @@ function FichaEditor({
                       );
                     })()}
                   </div>
+                ) : sacola ? (
+                  <div className="space-y-2 md:col-span-2">
+                    <Label htmlFor="perda-selecao-sacola">Perda de seleção (%)</Label>
+                    <Input id="perda-selecao-sacola" inputMode="decimal" value={form.perdaSelecaoPct}
+                      onChange={(e) => setForm((f) => ({ ...f, perdaSelecaoPct: e.target.value }))} />
+                    <p className="text-xs text-muted-foreground">A sacola não inclui perdas de lavagem ou descasque do insumo.</p>
+                  </div>
                 ) : form.etapas.some((e) => e.tipo === "lavagem" || e.tipo === "descasque_corte") ? (
                   <>
                     <div className="space-y-2">
@@ -1949,7 +1952,7 @@ function FichaEditor({
                       : "Peso pronto que o cliente recebe — também usado para lavagem (R$/kg × kg)."}
                   </p>
                 </div>
-                {isFloresCategoria ? (
+                {isFloresCategoria || sacola ? (
                   <div className="space-y-2 md:col-span-2">
                     <Label>Desperdício na seleção (%)</Label>
                     <Input
@@ -1993,8 +1996,8 @@ function FichaEditor({
                     kgPorUnidadeCompra: parseOpt(form.kgPorUnidadeCompra),
                     unidadesMpPorUnidade: parseOpt(form.unidadesMpPorUnidade),
                     perdasPct: [
-                      parseOpt(form.perdaLavagemPct) ?? 0,
-                      parseOpt(form.perdaDescasquePct) ?? 0,
+                      sacola ? 0 : parseOpt(form.perdaLavagemPct) ?? 0,
+                      sacola ? 0 : parseOpt(form.perdaDescasquePct) ?? 0,
                       parseOpt(form.perdaSelecaoPct) ?? 0,
                     ],
                   });
@@ -2208,6 +2211,7 @@ function FichaEditor({
                         }
                         if (
                           modelo?.familia === "legumes" &&
+                          f.perfilProcesso !== "sacola_sem_selagem" &&
                           !perfilUsaLavagemKg(f.perfilProcesso)
                         ) {
                           patch.perfilProcesso = "lavagem_corte_embalagem";
@@ -2269,15 +2273,16 @@ function FichaEditor({
                 <div className="rounded-lg border bg-muted/30 p-3 text-xs space-y-1">
                   <p>
                     <strong>{modeloAtivo.nome}</strong>
-                    {configModelo.lavagemReaisKg != null && configModelo.lavagemReaisKg > 0
+                    {sacola ? " · somente pesagem e embalagem em sacola"
+                      : configModelo.lavagemReaisKg != null && configModelo.lavagemReaisKg > 0
                       ? ` · lavagem ${fmtMoney(configModelo.lavagemReaisKg)}/kg`
                       : perfilUsaLavagemKg(form.perfilProcesso)
                         ? " · lavagem R$/kg pendente no modelo"
                         : ""}
-                    {configModelo.corteMinutosUn != null && configModelo.corteMinutosUn > 0
-                      ? ` · ${modeloAtivo.familia === "legumes" ? "descasque" : "desfolhagem"} ${configModelo.corteMinutosUn} min/un`
+                    {minutosPreparo
+                      ? ` · ${modeloAtivo.familia === "legumes" ? "descasque" : "desfolhagem"} ${minutosPreparo} min/un`
                       : ""}
-                    {configModelo.embalagemMinutosUn != null && configModelo.embalagemMinutosUn > 0
+                    {!sacola && configModelo.embalagemMinutosUn != null && configModelo.embalagemMinutosUn > 0
                       ? ` · MO emb+sel ${configModelo.embalagemMinutosUn} min/un (detalhado nas etapas)`
                       : ""}
                   </p>
@@ -2303,10 +2308,10 @@ function FichaEditor({
                         variant="outline"
                         disabled={!modeloAtivo}
                         onClick={() => {
-                          if (!modeloAtivo) return;
+                          if (!etapasModelo) return;
                           setForm((f) => ({
                             ...f,
-                            etapas: etapasFormDeModelo(modeloAtivo, f.perfilProcesso, categoriaCusto, mapaHora),
+                            etapas: etapasModelo,
                           }));
                           toast.success("Etapas recarregadas do modelo");
                         }}
@@ -2376,9 +2381,7 @@ function FichaEditor({
                         setForm((f) => ({
                           ...f,
                           etapasModoManual: false,
-                          etapas: modeloAtivo
-                            ? etapasFormDeModelo(modeloAtivo, f.perfilProcesso, categoriaCusto, mapaHora)
-                            : f.etapas,
+                          etapas: etapasModelo ?? f.etapas,
                         }))
                       }
                     >
