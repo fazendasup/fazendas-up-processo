@@ -111,7 +111,7 @@ describe("calcularLinhaProcessoIndustrial", () => {
     expect(umOp.processamentoMoReaisKg).toBeCloseTo(base.processamentoMoReaisKg, 1);
   });
 
-  it("dois operadores na mesma etapa — MO dobra (paralelo)", () => {
+  it("dois operadores na pré-lavagem dobram a vazão e mantêm o custo por kg", () => {
     const base = calcularLinhaProcessoIndustrial({
       ...LINHA_PROCESSO_INDUSTRIAL_PADRAO,
       lavagemMaquina: { ...LINHA_PROCESSO_INDUSTRIAL_PADRAO.lavagemMaquina, ativo: false },
@@ -129,8 +129,11 @@ describe("calcularLinhaProcessoIndustrial", () => {
     });
     const preBase = base.etapas.find((e) => e.nome === "Pré-lavagem")?.moReaisPorKg ?? 0;
     const preDuas = duas.etapas.find((e) => e.nome === "Pré-lavagem")?.moReaisPorKg ?? 0;
-    expect(preDuas).toBeCloseTo(preBase * 2);
-    expect(duas.processamentoMoReaisKg).toBeCloseTo(base.processamentoMoReaisKg + preBase);
+    expect(preDuas).toBeCloseTo(preBase);
+    expect(duas.processamentoMoReaisKg).toBeCloseTo(base.processamentoMoReaisKg);
+    const minBase = base.etapas.find((e) => e.nome === "Pré-lavagem")?.minPorKg ?? 0;
+    const minDuas = duas.etapas.find((e) => e.nome === "Pré-lavagem")?.minPorKg ?? 0;
+    expect(minDuas).toBeCloseTo(minBase / 2, 3);
   });
 
   it("consumíveis entram em pré-lavagem e enxague", () => {
@@ -306,6 +309,47 @@ describe("calcularLinhaProcessoIndustrial", () => {
     expect(r.processamentoMaquinaReaisKg).toBe(0);
     expect(r.processamentoConsumiveisReaisKg).toBe(0);
     expect(r.alertas).toEqual([]);
+  });
+
+  it("mais pessoas na pré-lavagem aumentam a vazão e mantêm o custo por kg", () => {
+    const base = {
+      ...LINHA_PROCESSO_INDUSTRIAL_PADRAO,
+      usarEquipesMo: false,
+      custoHoraMo: 60,
+      preLavagemKgHora: 18,
+      preLavagemEficienciaPct: 100,
+      preLavagemMaquina: { ...LINHA_PROCESSO_INDUSTRIAL_PADRAO.preLavagemMaquina, ativo: false },
+      preLavagemConsumiveisReaisKg: 0,
+      preLavagemOperadorIds: ["1"],
+    };
+    const uma = calcularLinhaProcessoIndustrial(base);
+    const tres = calcularLinhaProcessoIndustrial({
+      ...base,
+      operadores: [
+        ...base.operadores,
+        { id: "2", nome: "Operador 2", regimeMo: "qualquer" },
+        { id: "3", nome: "Operador 3", regimeMo: "qualquer" },
+      ],
+      preLavagemOperadorIds: ["1", "2", "3"],
+    });
+    const moUma = uma.etapas.find((e) => e.nome === "Pré-lavagem")?.moReaisPorKg ?? 0;
+    const moTres = tres.etapas.find((e) => e.nome === "Pré-lavagem")?.moReaisPorKg ?? 0;
+    expect(moUma).toBeGreaterThan(0);
+    expect(moTres).toBeCloseTo(moUma, 4);
+    expect(tres.etapas.find((e) => e.nome === "Pré-lavagem")?.minPorKg).toBeCloseTo(
+      (uma.etapas.find((e) => e.nome === "Pré-lavagem")?.minPorKg ?? 0) / 3,
+      3,
+    );
+  });
+
+  it("legumes usa o rótulo Descasque na etapa por unidade", () => {
+    const r = calcularLinhaProcessoIndustrial({
+      ...LINHA_PROCESSO_INDUSTRIAL_PADRAO,
+      rotuloEtapaCorte: "Descasque",
+      desfolhagemSegPorPe: 30,
+    });
+    expect(r.etapas.some((e) => e.nome === "Descasque")).toBe(true);
+    expect(r.etapas.some((e) => e.nome === "Desfolhagem")).toBe(false);
   });
 
   it("linhaPresetParaFamilia aplica defaults flores com rótulo Seleção", () => {

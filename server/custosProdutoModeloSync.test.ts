@@ -110,6 +110,13 @@ describe("mesclarEtapasComMudancaModelo", () => {
     expect(r[0].custoPorKgProcessado).toBe("0.19");
   });
 
+  it("renomear desfolhagem para descasque atualiza a ficha sem duplicar a etapa", () => {
+    const anteriores = [et("descasque_corte", "Desfolhagem / corte (MO)", { minutosPorUnidade: "0.5" })];
+    const novas = [et("descasque_corte", "Descasque (MO)", { minutosPorUnidade: "0.5" })];
+    const r = mesclarEtapasComMudancaModelo(anteriores, anteriores, novas);
+    expect(r.map((e) => e.nome)).toEqual(["Descasque (MO)"]);
+  });
+
   it("etapa nova no modelo entra antes da logística", () => {
     const atuais = [et("logistica", "Logística", { custoPercentual: "10" })];
     const comDescasque = [et("descasque_corte", "Descasque", { minutosPorUnidade: "2" }), ...novas];

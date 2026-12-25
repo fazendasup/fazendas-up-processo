@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  ajustarEtapasAlhoDescascado,
   calcularLavagemReaisKgDeLote,
   etapasProcessoPadraoParaPerfil,
   etapasProcessoPadraoParaProduto,
@@ -244,6 +245,14 @@ describe("custosProdutoProcessoPadrao", () => {
     expect(etapas.find((e) => e.tipo === "embalagem")?.custoPorUnidade).toBe(0.6);
     expect(etapas.find((e) => e.tipo === "adesivo")?.custoPorUnidade).toBe(0.05);
     expect(etapas.find((e) => e.tipo === "logistica")?.custoPercentual).toBe(10);
+  });
+
+  it("alho descascado usa 5 min por kg; alho com casca não", () => {
+    const etapas = [{ tipo: "descasque_corte", minutosPorUnidade: 0.5 }];
+    expect(ajustarEtapasAlhoDescascado(etapas, "Alho Higienizado 150g", 0.15)[0]?.minutosPorUnidade).toBe(0.75);
+    expect(ajustarEtapasAlhoDescascado(etapas, "Alho Inteiro Descascado e Higienizado Kg", 0.8)[0]?.minutosPorUnidade).toBe(4);
+    expect(ajustarEtapasAlhoDescascado(etapas, "Alho com Casca Kg", 1)[0]?.minutosPorUnidade).toBe(0.5);
+    expect(ajustarEtapasAlhoDescascado(etapas, "Cebola Branca Kg", 1)[0]?.minutosPorUnidade).toBe(0.5);
   });
 
   it("compat etapasProcessoPadraoParaProduto", () => {

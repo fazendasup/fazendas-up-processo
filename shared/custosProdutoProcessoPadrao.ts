@@ -463,8 +463,11 @@ export function etapasProcessoPadraoParaPerfil(
   ) {
     etapas.push(
       etapa("descasque_corte", {
-        nome: "Desfolhagem / corte (MO)",
-        minutosPorUnidade: minMoLinha(calc, "Desfolhagem") ?? config.corteMinutosUn,
+        nome: calc?.etapas.some((e) => e.nome === "Descasque")
+          ? "Descasque (MO)"
+          : "Desfolhagem / corte (MO)",
+        minutosPorUnidade:
+          minMoLinha(calc, "Descasque") ?? minMoLinha(calc, "Desfolhagem") ?? config.corteMinutosUn,
         regimeMo: regime,
       }),
     );
@@ -543,6 +546,34 @@ export function etapasProcessoDeModelo(
   const config = configFromProcessoModelo(derived);
   const calc = calcularLinhaProcessoIndustrial(derived.linhaProcesso, mapaHora);
   return etapasProcessoPadraoParaPerfil(perfil, categoria, config, calc);
+}
+
+/** Debulhar alho: 5 min por kg, informado pela operação. */
+export const ALHO_DESCASCADO_MIN_POR_KG = 5;
+
+export function produtoEhAlhoDescascado(nome: string): boolean {
+  const n = nome
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+  return /\balho\b/.test(n) && !/com casca/.test(n);
+}
+
+/**
+ * Alho descascado não usa os 30 s por unidade dos outros legumes:
+ * o tempo é 5 min por kg × peso da unidade.
+ */
+export function ajustarEtapasAlhoDescascado<T extends { tipo: string; minutosPorUnidade?: number | string | null }>(
+  etapas: T[],
+  nomeProduto: string,
+  kgPorUnidade: number | null | undefined,
+): T[] {
+  if (!produtoEhAlhoDescascado(nomeProduto)) return etapas;
+  if (kgPorUnidade == null || !(kgPorUnidade > 0)) return etapas;
+  const minutos = Math.round(ALHO_DESCASCADO_MIN_POR_KG * kgPorUnidade * 10000) / 10000;
+  return etapas.map((e) =>
+    e.tipo === "descasque_corte" ? { ...e, minutosPorUnidade: minutos } : e,
+  );
 }
 
 /** @deprecated Use etapasProcessoPadraoParaPerfil com mapeamento manual. */

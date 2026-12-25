@@ -3,6 +3,7 @@ import type { RegimeMoEtapa } from "@shared/custosMoEquipe";
 import { mapaCustoHoraProcessamento } from "@shared/custosMoEquipe";
 import type { ProcessoModeloRecord } from "@shared/custosLinhaProcessoIndustrial";
 import {
+  ajustarEtapasAlhoDescascado,
   etapasProcessoDeModelo,
   etapasProcessoPadraoParaPerfil,
   inferirPerfilDeEtapas,
@@ -65,6 +66,9 @@ function numOuNull(v: string | number | null | undefined): number | null {
 }
 
 function chaveEtapa(e: EtapaPersist): string {
+  // Desfolhagem e descasque são a mesma etapa; o nome muda com o processo.
+  if (e.tipo === "descasque_corte") return "descasque_corte";
+  if (e.tipo === "mao_de_obra" && /^(Colheita|Seleção) \(MO\)$/.test(e.nome)) return "mao_de_obra|inicio";
   return `${e.tipo}|${e.nome}`;
 }
 
@@ -221,18 +225,43 @@ export async function etapasProcessoAoVivoParaFicha(
     modeloId = override.processoModeloId ?? defaultModeloId;
   }
 
+  const kgFicha = Number(ficha.kgBrutoPorUnidade);
+  const kg = Number.isFinite(kgFicha) && kgFicha > 0 ? kgFicha : null;
+  const nomeProduto = ficha.produtoComercialId
+    ? (
+        await getComercialPrisma()
+          .produtoComercial.findUnique({
+            where: { id: ficha.produtoComercialId },
+            select: { nome: true },
+          })
+          .catch(() => null)
+      )?.nome ?? ficha.nome
+    : ficha.nome;
+
   if (modeloId == null) {
     const config = await getProcessoConfig(projetoId);
-    return etapasProcessoPadraoParaPerfil(perfil, categoria, config);
+    return ajustarEtapasAlhoDescascado(
+      etapasProcessoPadraoParaPerfil(perfil, categoria, config),
+      nomeProduto,
+      kg,
+    );
   }
 
   const modelo = await modelosDb.getProcessoModeloById(projetoId, modeloId);
   if (!modelo) {
     const config = await getProcessoConfig(projetoId);
-    return etapasProcessoPadraoParaPerfil(perfil, categoria, config);
+    return ajustarEtapasAlhoDescascado(
+      etapasProcessoPadraoParaPerfil(perfil, categoria, config),
+      nomeProduto,
+      kg,
+    );
   }
 
-  return etapasEsperadasParaMapeamento(perfil, categoria, modelo, mapaHora);
+  return ajustarEtapasAlhoDescascado(
+    etapasEsperadasParaMapeamento(perfil, categoria, modelo, mapaHora),
+    nomeProduto,
+    kg,
+  );
 }
 
 /** Detecta se etapas gravadas divergem do modelo ao vivo (modo manual). */
@@ -425,14 +454,27 @@ export async function sincronizarFichasComModeloProcesso(
     }
 
     fichasAlvo += 1;
-    const esperadas = etapasEsperadasParaMapeamento(perfil, categoria, modelo, mapaHora);
+    const kgFicha = Number(ficha.kgBrutoPorUnidade);
+    const kg = Number.isFinite(kgFicha) && kgFicha > 0 ? kgFicha : null;
+    const nomeProduto = ficha.produtoComercialId
+      ? (produtoById.get(ficha.produtoComercialId)?.nome ?? ficha.nome)
+      : ficha.nome;
+    const esperadas = ajustarEtapasAlhoDescascado(
+      etapasEsperadasParaMapeamento(perfil, categoria, modelo, mapaHora),
+      nomeProduto,
+      kg,
+    );
     const antes = rowsToPersist(etapasAtuais);
     const novas = etapasPadraoParaPersist(esperadas);
     const depois = opts.modeloAnterior
       ? mesclarEtapasComMudancaModelo(
           antes,
           etapasPadraoParaPersist(
-            etapasEsperadasParaMapeamento(perfil, categoria, opts.modeloAnterior, mapaHora),
+            ajustarEtapasAlhoDescascado(
+              etapasEsperadasParaMapeamento(perfil, categoria, opts.modeloAnterior, mapaHora),
+              nomeProduto,
+              kg,
+            ),
           ),
           novas,
         )

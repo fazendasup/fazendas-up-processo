@@ -233,7 +233,12 @@ export async function salvarProcessoModelo(
       adesivoCustoUn: input.adesivoCustoUn,
       regimeMoPadrao: input.regimeMoPadrao,
       incluirAdesivo: input.incluirAdesivo,
-      linhaProcesso: normalizarLinhaProcessoInput(input.linhaProcesso),
+      linhaProcesso: normalizarLinhaProcessoInput({
+        ...input.linhaProcesso,
+        rotuloEtapaCorte: input.familia === "legumes" ? "Descasque" : input.linhaProcesso.rotuloEtapaCorte,
+        rotuloEtapaColheita:
+          input.familia === "flores" ? "Seleção" : input.linhaProcesso.rotuloEtapaColheita,
+      }),
     },
     mapaHora,
   );

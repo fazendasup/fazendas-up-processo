@@ -2278,7 +2278,7 @@ function FichaEditor({
                         ? " · lavagem R$/kg pendente no modelo"
                         : ""}
                     {configModelo.corteMinutosUn != null && configModelo.corteMinutosUn > 0
-                      ? ` · desfolhagem ${configModelo.corteMinutosUn} min/un`
+                      ? ` · ${modeloAtivo.familia === "legumes" ? "descasque" : "desfolhagem"} ${configModelo.corteMinutosUn} min/un`
                       : ""}
                     {configModelo.embalagemMinutosUn != null && configModelo.embalagemMinutosUn > 0
                       ? ` · MO emb+sel ${configModelo.embalagemMinutosUn} min/un (detalhado nas etapas)`

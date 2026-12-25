@@ -69,6 +69,8 @@ export type LinhaProcessoIndustrialInput = {
   colheitaOperadorIds: string[];
   /** Rótulo da etapa MO inicial (ex.: «Seleção» em flores comestíveis). */
   rotuloEtapaColheita?: string;
+  /** Rótulo da etapa de preparo por unidade (ex.: «Descasque» em legumes). */
+  rotuloEtapaCorte?: string;
   desfolhagemSegPorPe: number;
   /** Um ou mais operadores em paralelo na etapa (MO soma). */
   desfolhagemOperadorIds: string[];
@@ -563,6 +565,16 @@ function kgHoraEfetivo(nominal: number, eficienciaPct: number): number | null {
   return (nominal * eficienciaPct) / 100;
 }
 
+/**
+ * Vazão da linha quando cada pessoa rende o kg/h cadastrado.
+ * Mais pessoas aumentam o volume; o custo de mão de obra por kg permanece o de uma pessoa.
+ */
+function kgHoraLinhaComPessoas(nominalPorPessoa: number, eficienciaPct: number, pessoas: number): number | null {
+  const porPessoa = kgHoraEfetivo(nominalPorPessoa, eficienciaPct);
+  if (porPessoa == null) return null;
+  return porPessoa * Math.max(1, pessoas);
+}
+
 function etapaPreLavagemHabilitada(input: LinhaProcessoIndustrialInput): boolean {
   return (
     input.preLavagemKgHora > 0 ||
@@ -835,7 +847,7 @@ export function calcularLinhaProcessoIndustrial(
     const moDes = moTotalOperadoresParalelos(input, opsDes, mapaUsado, (h) => moPorMin(h, desMin));
     desfolhagemEtapa = montarEtapaMo(
       {
-        nome: "Desfolhagem",
+        nome: input.rotuloEtapaCorte?.trim() || "Desfolhagem",
         modo: "por_un",
         temMo: true,
         temMaquina: false,
@@ -853,7 +865,12 @@ export function calcularLinhaProcessoIndustrial(
     etapas.push(desfolhagemEtapa);
   }
 
-  const preKgH = kgHoraEfetivo(input.preLavagemKgHora, input.preLavagemEficienciaPct);
+  const opsPreLinha = resolverOperadoresLinha(input, input.preLavagemOperadorIds);
+  const preKgH = kgHoraLinhaComPessoas(
+    input.preLavagemKgHora,
+    input.preLavagemEficienciaPct,
+    opsPreLinha.length,
+  );
   const preMaquinaKg = calcularMaquinaReaisKg(input.preLavagemMaquina, input.tarifaKwh, preKgH);
   if (etapaPreLavagemHabilitada(input)) {
     if (preKgH == null && (input.preLavagemKgHora > 0 || input.preLavagemOperadorIds.length > 0)) {
@@ -862,7 +879,7 @@ export function calcularLinhaProcessoIndustrial(
     if (input.preLavagemMaquina.ativo && input.preLavagemMaquina.modoContinuo && preKgH == null) {
       alertas.push("Pré-lavagem máquina contínua: informe kg/h e eficiência (%) para calcular energia.");
     }
-    const opsPre = resolverOperadoresLinha(input, input.preLavagemOperadorIds);
+    const opsPre = opsPreLinha;
     const temMoPre = preKgH != null;
     const moPre = temMoPre
       ? moTotalOperadoresParalelos(input, opsPre, mapaUsado, (h) =>
@@ -912,13 +929,16 @@ export function calcularLinhaProcessoIndustrial(
     }
   }
 
-  const lavKgH = kgHoraEfetivo(input.lavagemKgHora, input.lavagemEficienciaPct);
+  const opsLavLinha = resolverOperadoresLinha(input, input.lavagemOperadorIds);
+  const lavKgH = input.lavagemUsaMo
+    ? kgHoraLinhaComPessoas(input.lavagemKgHora, input.lavagemEficienciaPct, opsLavLinha.length)
+    : kgHoraEfetivo(input.lavagemKgHora, input.lavagemEficienciaPct);
   const lavMaquinaKg = calcularMaquinaReaisKg(input.lavagemMaquina, input.tarifaKwh, lavKgH);
   if (etapaLavagemMoHabilitada(input)) {
     if (lavKgH == null) {
       alertas.push("Lavagem com operador: informe kg/h e eficiência (%).");
     } else {
-      const opsLav = resolverOperadoresLinha(input, input.lavagemOperadorIds);
+      const opsLav = opsLavLinha;
       const moLav = moTotalOperadoresParalelos(input, opsLav, mapaUsado, (h) =>
         reaisPorKgDeThroughput(h, lavKgH),
       );
@@ -1145,8 +1165,18 @@ export function calcularLinhaProcessoIndustrial(
   const resumoCapacidade = calcularResumoCapacidadeLinha(etapas);
   if (resumoCapacidade.kgHoraMaxMo != null) {
     for (const [nome, kgNominal, efPct] of [
-      ["Pré-lavagem", input.preLavagemKgHora, input.preLavagemEficienciaPct],
-      ["Lavagem", input.lavagemKgHora, input.lavagemEficienciaPct],
+      [
+        "Pré-lavagem",
+        input.preLavagemKgHora * Math.max(1, input.preLavagemOperadorIds.length),
+        input.preLavagemEficienciaPct,
+      ],
+      [
+        "Lavagem",
+        input.lavagemUsaMo
+          ? input.lavagemKgHora * Math.max(1, input.lavagemOperadorIds.length)
+          : input.lavagemKgHora,
+        input.lavagemEficienciaPct,
+      ],
     ] as const) {
       const kgEf = kgHoraEfetivo(kgNominal, efPct);
       if (kgEf != null && kgEf > resumoCapacidade.kgHoraMaxMo * 1.15) {

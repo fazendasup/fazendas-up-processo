@@ -149,6 +149,7 @@ const linhaProcessoInput = z.object({
     consumiveisReaisKg: 0,
   }),
   rotuloEtapaColheita: z.string().max(64).optional(),
+  rotuloEtapaCorte: z.string().max(64).optional(),
 });
 
 const processoModeloInput = z.object({

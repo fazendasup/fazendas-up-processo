@@ -1057,9 +1057,16 @@ export function CustosProcessoModeloWizard() {
                 </>
               ) : (
                 <>
-              <EtapaMoSection title="Desfolhagem" hint="Antes da linha kg — custo por unidade vendida.">
+              <EtapaMoSection
+                title={draft.familia === "legumes" ? "Descasque" : "Desfolhagem"}
+                hint={
+                  draft.familia === "legumes"
+                    ? "Antes da linha kg — custo por unidade vendida. No alho descascado a ficha usa 5 min por kg."
+                    : "Antes da linha kg — custo por unidade vendida."
+                }
+              >
                 <div className="space-y-1">
-                  <Label className="text-xs">Tempo (s/pé)</Label>
+                  <Label className="text-xs">{draft.familia === "legumes" ? "Tempo (s/un)" : "Tempo (s/pé)"}</Label>
                   <DecimalInput
                     value={draft.linha.desfolhagemSegPorPe}
                     onChange={(v) => patchLinha({ desfolhagemSegPorPe: v })}
@@ -1069,10 +1076,10 @@ export function CustosProcessoModeloWizard() {
 
               <EtapaMoSection
                 title="Pré-lavagem"
-                hint="Banheira ou mesa de triagem com água/sanitizante — vazão nominal × eficiência."
+                hint="Cada pessoa rende esta vazão. Mais pessoas aumentam o volume da linha; o custo por kg não muda."
               >
                 <div className="space-y-1">
-                  <Label className="text-xs">Vazão nominal (kg/h)</Label>
+                  <Label className="text-xs">Vazão por pessoa (kg/h)</Label>
                   <DecimalInput
                     value={draft.linha.preLavagemKgHora}
                     fallback={300}
@@ -1638,7 +1645,9 @@ export function CustosProcessoModeloWizard() {
                 ) : (
                   <>
                     <div>
-                      <p className="text-muted-foreground text-xs">Desfolhagem min/un</p>
+                      <p className="text-muted-foreground text-xs">
+                        {draft.familia === "legumes" ? "Descasque" : "Desfolhagem"} min/un
+                      </p>
                       <p className="font-semibold">{linhaCalc.desfolhagemMinPorUn}</p>
                     </div>
                     <div>
