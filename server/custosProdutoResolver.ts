@@ -8,7 +8,7 @@ import {
   temEtapaLogistica,
 } from "@shared/custosProduto";
 import { LOGISTICA_PERCENTUAL_PADRAO } from "@shared/custosProdutoProcessoPadrao";
-import { aplicarInsumoNaFicha } from "@shared/custosInsumo";
+import { aplicarInsumoNaFicha, type AjustesSimulacaoInsumo } from "@shared/custosInsumo";
 import { mapaCustoHoraProcessamento, type MoEquipeInput } from "@shared/custosMoEquipe";
 import type {
   CustoProdutoComponenteRow,
@@ -164,6 +164,7 @@ export async function fichaParaCalculoInput(
   ficha: CustoProdutoFichaRow,
   componentes: CustoProdutoComponenteRow[],
   etapas: CustoProdutoEtapaRow[],
+  simulacao?: AjustesSimulacaoInsumo,
 ): Promise<FichaCalculoInput> {
   const custoVariedade = await mapaCustoPorVariedade(projetoId);
   const fichaCache = new Map<number, number | null>();
@@ -243,7 +244,7 @@ export async function fichaParaCalculoInput(
   if (ficha.insumoId != null) {
     const insumosDb = await import("./custosInsumosDb");
     const insumo = await insumosDb.getInsumoById(projetoId, ficha.insumoId);
-    if (insumo) return aplicarInsumoNaFicha(base, insumosDb.insumoRowToCalculoInput(insumo));
+    if (insumo) return aplicarInsumoNaFicha(base, insumosDb.insumoRowToCalculoInput(insumo), simulacao);
   }
   return base;
 }
@@ -255,6 +256,7 @@ export type ProcessoCalculoOverride = {
 };
 
 export type CalcularFichaOptions = {
+  simulacaoInsumo?: AjustesSimulacaoInsumo;
   /** Usa etapas do formulário/DB; quando false, deriva do modelo industrial + MO ao vivo. */
   usarEtapasInformadas?: boolean;
   /** Preferências do formulário (modelo/perfil/categoria) sobre o mapa comercial ao vivo. */
@@ -276,7 +278,7 @@ export async function calcularFichaFromRows(
   ]);
   const equipes: MoEquipeInput[] = equipesRows.map(mapMoEquipeRowToInput);
   const mapaHora = mapaCustoHoraProcessamento(equipes, modoMo);
-  const input = await fichaParaCalculoInput(projetoId, ficha, componentes, etapas);
+  const input = await fichaParaCalculoInput(projetoId, ficha, componentes, etapas, opts?.simulacaoInsumo);
   input.perfilProcesso = opts?.processo?.perfilProcesso
     ?? (ficha.produtoComercialId ? (await processoOverrideFromFichaArmazenada(projetoId, ficha))?.perfilProcesso : undefined);
   if (!opts?.usarEtapasInformadas) {

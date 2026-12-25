@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import { CAMPOS_PERDA } from "@shared/custosInsumo";
 import { receitaResolvidaDoProduto } from "../custosMixReceitaDb";
 import {
   CATEGORIAS_PRODUTO_CUSTO,
@@ -633,14 +634,22 @@ export const custosProdutoSubRouter = router({
     }),
 
   simularCusto: custosProducaoModuleProcedure
-    .input(fichaInput.omit({ id: true }))
+    .input(fichaInput.omit({ id: true }).safeExtend({
+      simulacaoInsumo: z.object({
+        compra: z.object({ modoCompra: modoCompraMpZ, preco: z.number().positive() }).optional(),
+        perdasZeradas: z.array(z.enum(CAMPOS_PERDA)).max(CAMPOS_PERDA.length).optional(),
+      }).optional(),
+    }))
     .mutation(async ({ ctx, input }) => {
       const pid = projetoIdFromCtx(ctx);
       const payload = fichaPayload(pid, input);
       const fichaFake = fichaFakeFromInput(pid, input, payload);
       const componentes = componentesRowsFromInput(input, 0);
       const etapas = etapasRowsFromInput(input, 0);
-      return calcularFichaFromRows(pid, fichaFake, componentes, etapas, calcularFichaOptsFromInput(input));
+      return calcularFichaFromRows(pid, fichaFake, componentes, etapas, {
+        ...calcularFichaOptsFromInput(input),
+        simulacaoInsumo: input.simulacaoInsumo,
+      });
     }),
 
   processoConfig: custosProducaoModuleProcedure.query(async ({ ctx }) => {

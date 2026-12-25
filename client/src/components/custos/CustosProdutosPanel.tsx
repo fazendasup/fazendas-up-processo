@@ -5,6 +5,7 @@ import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { MargensProduto } from "./MargensProduto";
 import { ReceitaMixInsumos } from "./ReceitaMixInsumos";
+import { CAMPOS_PERDA, perdaEfetiva, type AjustesSimulacaoInsumo, type CampoPerda } from "@shared/custosInsumo";
 import {
   CATEGORIAS_PRODUTO_CUSTO,
   LABEL_CATEGORIA_PRODUTO_CUSTO,
@@ -348,6 +349,9 @@ type FichaForm = {
   modoCompraMp: ModoCompraMp;
   /** Insumo dono do preço de compra (vazio = usa os campos da ficha). */
   insumoId: string;
+  /** Rascunhos exclusivos do simulador: nunca fazem parte de buildPayload. */
+  compraSimulada?: { modoCompra: ModoCompraMp; valores: string[] };
+  perdasZeradas?: Partial<Record<CampoPerda, string>>;
   kgBrutoPorUnidade: string;
   perdaLavagemPct: string;
   perdaDescasquePct: string;
@@ -907,6 +911,8 @@ function nomeFichaCopia(nome: string): string {
 function duplicarFichaForm(form: FichaForm): FichaForm {
   return {
     ...form,
+    compraSimulada: undefined,
+    perdasZeradas: undefined,
     nome: nomeFichaCopia(form.nome),
     ativo: true,
   };
@@ -1256,7 +1262,7 @@ function FichaEditor({
   form: FichaForm;
   setForm: React.Dispatch<React.SetStateAction<FichaForm>>;
   catalogos: any;
-  onSimular: () => void;
+  onSimular: (ajustes?: AjustesSimulacaoInsumo) => void;
   onSalvar: () => void;
   simulando: boolean;
   salvando: boolean;
@@ -1286,7 +1292,61 @@ function FichaEditor({
   const insumoSelecionado = form.insumoId
     ? insumos.find((i) => String(i.id) === form.insumoId) ?? null
     : null;
-  const usaPrecoInsumo = (insumoSelecionado?.preco ?? 0) > 0;
+  const categoriaCusto = form.categoria as CategoriaProdutoCusto;
+  const isFloresCategoria = categoriaCusto === "flores";
+  const insumoComPreco = insumoSelecionado && (insumoSelecionado.preco ?? 0) > 0 ? insumoSelecionado : null;
+  const rascunho = insumoComPreco ? form.compraSimulada : undefined;
+  const modoCompra = rascunho?.modoCompra ?? insumoComPreco?.modoCompra ?? (isFloresCategoria ? "kg" : form.modoCompraMp);
+  const precosKg = insumoComPreco
+    ? rascunho?.valores ?? [fmtDecimalInput(insumoComPreco.preco, 6), "", ""]
+    : form.orcamentosCompraKg;
+  const precoUn = insumoComPreco
+    ? rascunho?.valores[0] ?? fmtDecimalInput(insumoComPreco.preco, 6)
+    : form.custoCompraUn;
+  const precoKg = insumoComPreco
+    ? mediaOrcamentosCompraKg(orcamentosCompraNumsFromSlots(precosKg))
+    : precoCompraKgEfetivoForm(form);
+  const pesoInsumo = insumoSelecionado?.modoCompra === "unidade" ? insumoSelecionado.kgPorUnidadeCompra : null;
+  const pesoCompra = parseOpt(form.kgPorUnidadeCompra) ?? pesoInsumo;
+  const perdasZeradas = CAMPOS_PERDA.filter((campo) => form.perdasZeradas?.[campo] != null);
+  const perda = (campo: CampoPerda) =>
+    perdaEfetiva(parseOpt(form[campo]), insumoSelecionado?.[campo] ?? null, perdasZeradas.includes(campo));
+  const inputPerda = (campo: CampoPerda, id?: string) => {
+    const padrao = insumoSelecionado?.[campo] ?? 0;
+    const herdada = padrao > 0 && parseOpt(form[campo]) === 0;
+    return (
+      <Input
+        id={id}
+        inputMode="decimal"
+        value={form.perdasZeradas?.[campo] ?? (herdada ? "" : form[campo])}
+        placeholder={padrao > 0 ? `${fmtDecimalInput(padrao)} (insumo)` : "0"}
+        onChange={(e) => {
+          const valor = e.target.value;
+          setForm((f) => {
+            const zerar = padrao > 0 && parseOpt(valor) === 0;
+            return {
+              ...f,
+              [campo]: zerar ? f[campo] : valor,
+              perdasZeradas: { ...f.perdasZeradas, [campo]: zerar ? valor : undefined },
+            };
+          });
+        }}
+      />
+    );
+  };
+  const simularCusto = () => {
+    if (usarModoMix || !insumoSelecionado) return onSimular();
+    if (!rascunho && !perdasZeradas.length) return onSimular();
+    const ajustes: AjustesSimulacaoInsumo = { perdasZeradas };
+    if (rascunho) {
+      const preco = modoCompra === "unidade" ? parseOpt(precoUn) : precoKg;
+      if (preco == null || preco <= 0 || rascunho.valores.some((v) => v.trim() && (parseOpt(v) ?? 0) <= 0)) {
+        return toast.error("Informe um preço positivo ou restaure o preço do insumo.");
+      }
+      ajustes.compra = { modoCompra, preco };
+    }
+    onSimular(ajustes);
+  };
   const modelos = modelosQuery.data?.modelos ?? [];
   const mapaHora = modelosQuery.data?.mapaHora ?? null;
 
@@ -1304,8 +1364,6 @@ function FichaEditor({
 
   const lavagemModeloKg = configModelo?.lavagemReaisKg ?? null;
   const kgVendidoPorUn = parseOpt(form.kgBrutoPorUnidade);
-  const categoriaCusto = form.categoria as CategoriaProdutoCusto;
-  const isFloresCategoria = categoriaCusto === "flores";
   const sacola = form.perfilProcesso === "sacola_sem_selagem";
   const nomeProduto = prodComercialAtual?.nome ?? form.nome;
   const etapasModelo = useMemo(() => modeloAtivo
@@ -1319,11 +1377,11 @@ function FichaEditor({
       {
         perfilProcesso: form.perfilProcesso,
         kgPorUnidade: kgVendidoPorUn,
-        modoCompraMp: form.modoCompraMp,
+        modoCompraMp: modoCompra,
       },
       configModelo,
     );
-  }, [configModelo, form.perfilProcesso, form.modoCompraMp, kgVendidoPorUn]);
+  }, [configModelo, form.perfilProcesso, modoCompra, kgVendidoPorUn]);
 
   useEffect(() => {
     if (!form.produtoComercialId || !produtosComercialQuery.data) return;
@@ -1396,6 +1454,8 @@ function FichaEditor({
               setForm((f) => ({
                 ...f,
                 ...patchCategoriaFicha(f, v as CategoriaProdutoCusto),
+                compraSimulada: undefined,
+                perdasZeradas: undefined,
               }))
             }
           >
@@ -1428,6 +1488,8 @@ function FichaEditor({
               setForm((f) => ({
                 ...f,
                 produtoComercialId: id,
+                compraSimulada: undefined,
+                perdasZeradas: undefined,
                 nome: f.nome.trim() || p?.nome?.trim() || "",
                 ...(m
                   ? {
@@ -1606,7 +1668,7 @@ function FichaEditor({
                 <TooltipInfo label="Matéria-prima — específico desta variedade/SKU">
                   {isFloresCategoria
                     ? "Informe o preço por kg, quantos potes saem de 1 kg e o preço de venda do pote. Ex.: R$ 200/kg → 17 potes → venda a R$ 27/pote."
-                    : form.modoCompraMp === "unidade"
+                    : modoCompra === "unidade"
                       ? "Informe o preço por unidade de compra (cabeça, caixa, bandeja…). Consumo e perdas definem quantas unidades de MP entram em cada produto vendido."
                       : "Informe de 1 a 3 orçamentos R$/kg recebidos — o preço de compra será a média. Informe também quanto produto pronto você vende; as perdas calculam a compra bruta."}
                 </TooltipInfo>
@@ -1621,16 +1683,19 @@ function FichaEditor({
           <CardContent className="grid gap-3 md:grid-cols-3">
             <div className="space-y-2 md:col-span-3">
               <Label
-                help={insumoSelecionado
-                  ? "O preço e o modo de compra do insumo têm prioridade, inclusive na simulação. Sem preço positivo no insumo, vale o preço da ficha. Nas perdas, um percentual maior que zero na ficha substitui o padrão do insumo."
+                help={insumoComPreco
+                  ? "O preço vem do insumo. Teste outro preço ou modo de compra sem alterar o cadastro. O peso da ficha tem prioridade. Perdas em branco usam o padrão do insumo; zero explícito vale só na simulação."
                   : "Vincule um insumo para atualizar o preço de todos os produtos ligados a ele pela aba Insumos."}
               >
-                {usaPrecoInsumo ? "Insumo · preço do insumo" : "Insumo · preço da ficha"}
+                {insumoComPreco ? "Insumo · preço do insumo" : "Insumo · preço da ficha"}
               </Label>
               <Select
                 value={form.insumoId || "__nenhum__"}
                 onValueChange={(v) =>
-                  setForm((f) => ({ ...f, insumoId: v === "__nenhum__" ? "" : v }))
+                  setForm((f) => ({
+                    ...f, insumoId: v === "__nenhum__" ? "" : v,
+                    compraSimulada: undefined, perdasZeradas: undefined,
+                  }))
                 }
               >
                 <SelectTrigger className="max-w-md">
@@ -1648,21 +1713,35 @@ function FichaEditor({
                   ))}
                 </SelectContent>
               </Select>
+              {(rascunho || perdasZeradas.length > 0) && (
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-amber-800 dark:text-amber-300">
+                    Só na simulação: {[rascunho && "preço de compra", perdasZeradas.length > 0 && "perdas zeradas"].filter(Boolean).join(" e ")}.
+                  </span>
+                  <Button type="button" variant="outline" size="sm" className="h-7 text-xs"
+                    onClick={() => setForm((f) => ({ ...f, compraSimulada: undefined, perdasZeradas: undefined }))}>
+                    Desfazer ajustes de simulação
+                  </Button>
+                </div>
+              )}
             </div>
-            {!isFloresCategoria ? (
+            {!isFloresCategoria || insumoComPreco?.modoCompra === "unidade" ? (
               <div className="space-y-2 md:col-span-3">
                 <Label
-                  help="Escolha o modo de compra padrão da ficha. Para compras por kg, as perdas por peso só aparecem nas etapas de lavagem ou corte."
+                  help={insumoComPreco
+                    ? "A troca de modo vale apenas para a simulação. Informe o preço na nova unidade."
+                    : "Escolha o modo de compra padrão da ficha. Para compras por kg, as perdas por peso só aparecem nas etapas de lavagem ou corte."}
                 >
                   Modo de compra
                 </Label>
                 <Select
-                  value={form.modoCompraMp}
+                  value={modoCompra}
                   onValueChange={(v) =>
-                    setForm((f) => ({
-                      ...f,
-                      modoCompraMp: v as ModoCompraMp,
-                    }))
+                    setForm((f) => insumoComPreco
+                      ? { ...f, compraSimulada: v === insumoComPreco.modoCompra
+                        ? undefined
+                        : { modoCompra: v as ModoCompraMp, valores: emptyOrcamentosCompraSlots() } }
+                      : { ...f, modoCompraMp: v as ModoCompraMp })
                   }
                 >
                   <SelectTrigger className="max-w-md">
@@ -1682,24 +1761,28 @@ function FichaEditor({
                 Compra: <strong>por kg (a granel)</strong> · Venda: <strong>por pote/unidade</strong>
               </p>
             )}
-            {form.modoCompraMp === "kg" || isFloresCategoria ? (
+            {modoCompra === "kg" ? (
               <>
                 <div className="space-y-2 md:col-span-2">
                   <Label
                     help="Informe de 1 a 3 valores de orçamento de fornecedores — o preço de compra será a média automaticamente."
                   >
-                    {usaPrecoInsumo ? "Orçamentos de reserva (R$/kg)" : "Orçamentos recebidos (R$/kg)"}
+                    {insumoComPreco ? "Preço para simular (R$/kg)" : "Orçamentos recebidos (R$/kg)"}
                   </Label>
                   <div className="grid gap-2 sm:grid-cols-3">
-                    {form.orcamentosCompraKg.map((val, i) => (
+                    {precosKg.map((val, i) => (
                       <Input
                         key={i}
                         inputMode="decimal"
                         placeholder={i === 0 ? "Orçamento 1" : `Orçamento ${i + 1} (opc.)`}
                         value={val}
                         onChange={(e) => {
-                          const next = [...form.orcamentosCompraKg];
+                          const next = [...precosKg];
                           next[i] = e.target.value;
+                          if (insumoComPreco) {
+                            setForm((f) => ({ ...f, compraSimulada: { modoCompra: "kg", valores: next } }));
+                            return;
+                          }
                           setForm((f) => ({
                             ...f,
                             orcamentosCompraKg: next,
@@ -1716,7 +1799,7 @@ function FichaEditor({
                     inputMode="decimal"
                     readOnly
                     className="bg-muted/40"
-                    value={form.precoCompraKg}
+                    value={fmtDecimalInput(precoKg, 4)}
                   />
                 </div>
                 {isFloresCategoria ? (
@@ -1800,20 +1883,15 @@ function FichaEditor({
                     >
                       Desperdício na seleção (%)
                     </Label>
-                    <Input
-                      inputMode="decimal"
-                      value={form.perdaSelecaoPct}
-                      onChange={(e) => setForm((f) => ({ ...f, perdaSelecaoPct: e.target.value }))}
-                    />
+                    {inputPerda("perdaSelecaoPct")}
                     {(() => {
-                      const precoKg = precoCompraKgEfetivoForm(form);
                       const kgPote = parseOpt(form.kgBrutoPorUnidade);
                       const precoVenda = parseOpt(form.precoVendaReferencia);
                       if (precoKg == null || kgPote == null || precoKg <= 0 || kgPote <= 0) return null;
                       const rev = custoMaterialRevenda({
                         precoCompraKg: precoKg,
                         kgBrutoPorUnidade: kgPote,
-                        perdasPct: [0, 0, parseOpt(form.perdaSelecaoPct) ?? 0],
+                        perdasPct: [0, 0, perda("perdaSelecaoPct")],
                       });
                       if (rev.custo <= 0) return null;
                       const rend = rendimentoUnidadesPorKg(kgPote);
@@ -1827,7 +1905,7 @@ function FichaEditor({
                               <>
                                 {" "}
                                 ({fmtMoney(precoKg)}/kg ÷ {fmtDecimalInput(rend, 1)} potes
-                                {parseOpt(form.perdaSelecaoPct) ? ", c/ desperdício" : ""})
+                                {perda("perdaSelecaoPct") ? ", c/ desperdício" : ""})
                               </>
                             ) : null}
                           </p>
@@ -1859,34 +1937,21 @@ function FichaEditor({
                     >
                       Perda de seleção (%)
                     </Label>
-                    <Input id="perda-selecao-sacola" inputMode="decimal" value={form.perdaSelecaoPct}
-                      onChange={(e) => setForm((f) => ({ ...f, perdaSelecaoPct: e.target.value }))} />
+                    {inputPerda("perdaSelecaoPct", "perda-selecao-sacola")}
                   </div>
                 ) : form.etapas.some((e) => e.tipo === "lavagem" || e.tipo === "descasque_corte") ? (
                   <>
                     <div className="space-y-2">
                       <Label>Perda lavagem (%)</Label>
-                      <Input
-                        inputMode="decimal"
-                        value={form.perdaLavagemPct}
-                        onChange={(e) => setForm((f) => ({ ...f, perdaLavagemPct: e.target.value }))}
-                      />
+                      {inputPerda("perdaLavagemPct")}
                     </div>
                     <div className="space-y-2">
                       <Label>Perda descasque/corte (%)</Label>
-                      <Input
-                        inputMode="decimal"
-                        value={form.perdaDescasquePct}
-                        onChange={(e) => setForm((f) => ({ ...f, perdaDescasquePct: e.target.value }))}
-                      />
+                      {inputPerda("perdaDescasquePct")}
                     </div>
                     <div className="space-y-2">
                       <Label>Perda seleção (%)</Label>
-                      <Input
-                        inputMode="decimal"
-                        value={form.perdaSelecaoPct}
-                        onChange={(e) => setForm((f) => ({ ...f, perdaSelecaoPct: e.target.value }))}
-                      />
+                      {inputPerda("perdaSelecaoPct")}
                     </div>
                   </>
                 ) : null}
@@ -1894,26 +1959,34 @@ function FichaEditor({
             ) : (
               <>
                 <div className="space-y-2">
-                  <Label help={usaPrecoInsumo
-                    ? "Este valor só entra no cálculo se o insumo ficar sem preço ou se você selecionar “Sem insumo”."
+                  <Label htmlFor="ficha-preco-un" help={insumoComPreco
+                    ? "Altere para testar outro preço por unidade. Ao salvar, a ficha continua usando o preço do insumo."
                     : "Informe o custo de uma unidade comprada. Ex.: R$ 3,00 por cabeça de alface."}>
-                    {usaPrecoInsumo ? "Preço de reserva (R$/un)" : "Preço de compra (R$/un)"}
+                    {insumoComPreco ? "Preço para simular (R$/un)" : "Preço de compra (R$/un)"}
                   </Label>
                   <Input
+                    id="ficha-preco-un"
                     inputMode="decimal"
-                    value={form.custoCompraUn}
-                    onChange={(e) => setForm((f) => ({ ...f, custoCompraUn: e.target.value }))}
+                    value={precoUn}
+                    onChange={(e) => {
+                      const valor = e.target.value;
+                      setForm((f) => insumoComPreco
+                        ? { ...f, compraSimulada: { modoCompra: "unidade", valores: [valor] } }
+                        : { ...f, custoCompraUn: valor });
+                    }}
                   />
                 </div>
                 <div className="space-y-2">
                   <Label
-                    help="Quanto pesa cada cabeça/caixa comprada. Com o peso vendido, o sistema calcula quantas unidades de MP entram no produto (preço × consumo) — não multiplica o preço sozinho."
+                    htmlFor="ficha-peso-compra"
+                    help="Informe o peso de cada cabeça ou caixa em kg. O peso da ficha tem prioridade. Deixe em branco para usar o peso do insumo, se cadastrado."
                   >
                     Peso médio da unidade de compra (kg)
                   </Label>
                   <Input
+                    id="ficha-peso-compra"
                     inputMode="decimal"
-                    placeholder="Ex.: 0,35 kg por cabeça"
+                    placeholder={pesoInsumo ? `${fmtDecimalInput(pesoInsumo)} (insumo)` : "Ex.: 0,35 kg por cabeça"}
                     value={form.kgPorUnidadeCompra}
                     onChange={(e) => setForm((f) => ({ ...f, kgPorUnidadeCompra: e.target.value }))}
                   />
@@ -1940,54 +2013,38 @@ function FichaEditor({
                 {isFloresCategoria || sacola ? (
                   <div className="space-y-2 md:col-span-2">
                     <Label>Desperdício na seleção (%)</Label>
-                    <Input
-                      inputMode="decimal"
-                      value={form.perdaSelecaoPct}
-                      onChange={(e) => setForm((f) => ({ ...f, perdaSelecaoPct: e.target.value }))}
-                    />
+                    {inputPerda("perdaSelecaoPct")}
                   </div>
                 ) : form.etapas.some((e) => e.tipo === "lavagem" || e.tipo === "descasque_corte") ||
-                parseOpt(form.kgPorUnidadeCompra) != null ? (
+                pesoCompra != null ? (
                   <>
                     <div className="space-y-2">
                       <Label>Perda lavagem (%)</Label>
-                      <Input
-                        inputMode="decimal"
-                        value={form.perdaLavagemPct}
-                        onChange={(e) => setForm((f) => ({ ...f, perdaLavagemPct: e.target.value }))}
-                      />
+                      {inputPerda("perdaLavagemPct")}
                     </div>
                     <div className="space-y-2">
                       <Label>Perda descasque/corte (%)</Label>
-                      <Input
-                        inputMode="decimal"
-                        value={form.perdaDescasquePct}
-                        onChange={(e) => setForm((f) => ({ ...f, perdaDescasquePct: e.target.value }))}
-                      />
+                      {inputPerda("perdaDescasquePct")}
                     </div>
                     <div className="space-y-2">
                       <Label>Perda seleção (%)</Label>
-                      <Input
-                        inputMode="decimal"
-                        value={form.perdaSelecaoPct}
-                        onChange={(e) => setForm((f) => ({ ...f, perdaSelecaoPct: e.target.value }))}
-                      />
+                      {inputPerda("perdaSelecaoPct")}
                     </div>
                   </>
                 ) : null}
                 {(() => {
                   const prev = unidadesMpConsumidasRevenda({
                     kgPorUnidadeVendida: parseOpt(form.kgBrutoPorUnidade),
-                    kgPorUnidadeCompra: parseOpt(form.kgPorUnidadeCompra),
+                    kgPorUnidadeCompra: pesoCompra,
                     unidadesMpPorUnidade: parseOpt(form.unidadesMpPorUnidade),
                     perdasPct: [
-                      sacola ? 0 : parseOpt(form.perdaLavagemPct) ?? 0,
-                      sacola ? 0 : parseOpt(form.perdaDescasquePct) ?? 0,
-                      parseOpt(form.perdaSelecaoPct) ?? 0,
+                      sacola ? 0 : perda("perdaLavagemPct"),
+                      sacola ? 0 : perda("perdaDescasquePct"),
+                      perda("perdaSelecaoPct"),
                     ],
                   });
                   if (prev.unidades <= 0) return null;
-                  const preco = parseOpt(form.custoCompraUn);
+                  const preco = parseOpt(precoUn);
                   return (
                     <p className="text-xs text-emerald-800 dark:text-emerald-300 md:col-span-3">
                       Consumo estimado:{" "}
@@ -2416,10 +2473,10 @@ function FichaEditor({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" disabled={simulando} onClick={onSimular}>
+        <Button variant="outline" disabled={simulando || salvando} onClick={simularCusto}>
           {simulando ? "Simulando..." : "Simular custo"}
         </Button>
-        <Button disabled={salvando} onClick={onSalvar}>
+        <Button disabled={salvando || simulando} onClick={onSalvar}>
           {salvando ? "Salvando..." : editingId ? "Atualizar ficha" : "Salvar ficha"}
         </Button>
       </div>
@@ -2503,23 +2560,9 @@ export function CustosProdutosTab({
     const modoServidor =
       row.ficha.precoVendaReferenciaModo === "manual" ? "manual" : "automatico";
     setForm((f) => {
-      let changed = false;
-      const next = { ...f };
-      if (f.precoVendaReferenciaModo !== modoServidor) {
-        next.precoVendaReferenciaModo = modoServidor;
-        changed = true;
-      }
-      if (
-        modoServidor === "automatico" &&
-        f.precoVendaReferenciaModo === "automatico"
-      ) {
-        const preco = fmtDecimalInput(row.ficha.precoVendaReferencia, 2);
-        if (f.precoVendaReferencia !== preco) {
-          next.precoVendaReferencia = preco;
-          changed = true;
-        }
-      }
-      return changed ? next : f;
+      if (modoServidor !== "automatico" || f.precoVendaReferenciaModo !== "automatico") return f;
+      const preco = fmtDecimalInput(row.ficha.precoVendaReferencia, 2);
+      return f.precoVendaReferencia === preco ? f : { ...f, precoVendaReferencia: preco };
     });
     if (simResultFichaId.current !== editingId) {
       simResultFichaId.current = editingId;
@@ -2531,9 +2574,15 @@ export function CustosProdutosTab({
     onSuccess: (r) => setSimResult(r),
     onError: (e) => toast.error(parseTrpcErrorMessage(e.message)),
   });
+  const simularFicha = (simulacaoInsumo?: AjustesSimulacaoInsumo) => {
+    const p = buildPayload(form, undefined, produtosParaNome);
+    if (!p.nome) return toast.error("Informe o nome do produto ou vincule um SKU do Conta Azul.");
+    simular.mutate({ ...p, simulacaoInsumo });
+  };
   const salvar = trpc.custosProducao.produtos.salvarFicha.useMutation({
     onSuccess: async (r) => {
       toast.success("Ficha salva");
+      setForm((f) => ({ ...f, compraSimulada: undefined, perdasZeradas: undefined }));
       setSimResult(r.resultado);
       await utils.custosProducao.produtos.listarFichas.invalidate();
       await utils.custosProducao.produtos.listarVendasSemFicha.invalidate();
@@ -2909,14 +2958,7 @@ export function CustosProdutosTab({
               editingId={editingId}
               simulando={simular.isPending}
               salvando={salvar.isPending}
-              onSimular={() => {
-                const p = buildPayload(form, undefined, produtosParaNome);
-                if (!p.nome) {
-                  toast.error("Informe o nome do produto ou vincule um SKU do Conta Azul.");
-                  return;
-                }
-                simular.mutate(p as any);
-              }}
+              onSimular={simularFicha}
               onSalvar={() => {
                 const p = buildPayload(form, editingId ?? undefined, produtosParaNome);
                 if (!p.nome) return toast.error("Informe o nome do produto ou vincule um SKU do Conta Azul.");
@@ -3527,14 +3569,7 @@ export function CustosProdutosTab({
         editingId={editingId}
         simulando={simular.isPending}
         salvando={salvar.isPending}
-        onSimular={() => {
-          const p = buildPayload(form, undefined, produtosParaNome);
-          if (!p.nome) {
-            toast.error("Informe o nome do produto ou vincule um SKU do Conta Azul.");
-            return;
-          }
-          simular.mutate(p as any);
-        }}
+        onSimular={simularFicha}
         onSalvar={() => {
           const p = buildPayload(form, editingId ?? undefined, produtosParaNome);
           if (!p.nome) return toast.error("Informe o nome do produto ou vincule um SKU do Conta Azul.");

@@ -35,6 +35,50 @@ describe("nomeBaseInsumo", () => {
 });
 
 describe("aplicarInsumoNaFicha", () => {
+  const alface = {
+    ...fichaBase, tipo: "manual", modoCompraMp: "unidade", custoCompraUn: 3.5,
+    kgBrutoPorUnidade: 0.1, kgPorUnidadeCompra: 0.2, precoVendaReferencia: 8.89,
+  } satisfies FichaCalculoInput;
+  const insumo = {
+    modoCompra: "unidade", preco: 4, kgPorUnidadeCompra: 0.1,
+    perdaLavagemPct: 5, perdaDescasquePct: 5, perdaSelecaoPct: 5,
+  } as const;
+
+  it("usa o peso do insumo apenas na ausência de peso na ficha e recalcula custo e teto de compra", () => {
+    const herdado = aplicarInsumoNaFicha({ ...alface, kgPorUnidadeCompra: null }, insumo);
+    const personalizado = aplicarInsumoNaFicha(alface, insumo);
+    expect(herdado.kgPorUnidadeCompra).toBe(0.1);
+    expect(personalizado.kgPorUnidadeCompra).toBe(0.2);
+    expect(personalizado.custoCompraUn).toBe(4);
+    const antes = calcularCustoProduto(herdado);
+    const depois = calcularCustoProduto(personalizado);
+    expect(antes.custoMaterial).toBeCloseTo(4 / 0.95 ** 3, 4);
+    expect(depois.custoMaterial).toBeCloseTo(2 / 0.95 ** 3, 4);
+    expect(depois.precosVendaPorMargem[0].precoCompraMaximo)
+      .toBeGreaterThan(antes.precosVendaPorMargem[0].precoCompraMaximo!);
+  });
+
+  it("simula preço e perdas sem alterar o insumo nem o preço de reserva da ficha", () => {
+    const simulado = aplicarInsumoNaFicha(alface, insumo, {
+      compra: { modoCompra: "unidade", preco: 6 },
+      perdasZeradas: ["perdaLavagemPct"],
+    });
+    expect(calcularCustoProduto(simulado).custoMaterial).toBeCloseTo(3 / 0.95 ** 2, 4);
+    expect(alface.custoCompraUn).toBe(3.5);
+    expect(insumo.kgPorUnidadeCompra).toBe(0.1);
+    expect(aplicarInsumoNaFicha(alface, insumo)).toMatchObject({
+      custoCompraUn: 4, kgPorUnidadeCompra: 0.2, perdaLavagemPct: 5,
+    });
+  });
+
+  it("aceita preço por kg temporário sem reaproveitar o preço por unidade", () => {
+    const simulado = aplicarInsumoNaFicha(alface, insumo, {
+      compra: { modoCompra: "kg", preco: 12 },
+    });
+    expect(calcularCustoProduto(simulado).custoMaterial).toBeCloseTo(1.2 / 0.95 ** 3, 4);
+    expect(aplicarInsumoNaFicha(alface, insumo).modoCompraMp).toBe("unidade");
+  });
+
   it("usa só a seleção na sacola, sem alterar perdas do mesmo alho descascado", () => {
     const alho = aplicarInsumoNaFicha({
       ...fichaBase, unidadeVenda: "kg", kgBrutoPorUnidade: 1,

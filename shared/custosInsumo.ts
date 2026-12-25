@@ -11,6 +11,13 @@ export type InsumoCalculoInput = {
   perdaSelecaoPct: number | null;
 };
 
+export const CAMPOS_PERDA = ["perdaLavagemPct", "perdaDescasquePct", "perdaSelecaoPct"] as const;
+export type CampoPerda = (typeof CAMPOS_PERDA)[number];
+export type AjustesSimulacaoInsumo = {
+  compra?: { modoCompra: ModoCompraMp; preco: number };
+  perdasZeradas?: CampoPerda[];
+};
+
 /** Dias sem atualização a partir dos quais o preço é considerado desatualizado. */
 export const INSUMO_DIAS_PRECO_DESATUALIZADO = 14;
 
@@ -18,35 +25,36 @@ function positivo(v: number | null | undefined): v is number {
   return v != null && Number.isFinite(v) && v > 0;
 }
 
-/** Perda da ficha vale quando > 0; senão usa a padrão do insumo. */
-function perdaEfetiva(ficha: number | undefined, insumo: number | null): number {
+/** Zero salvo herda o padrão; zero digitado na simulação pode ser explícito. */
+export function perdaEfetiva(ficha: number | null | undefined, insumo: number | null, zerar = false): number {
+  if (zerar) return 0;
   if (positivo(ficha)) return ficha;
   if (insumo != null && Number.isFinite(insumo) && insumo >= 0) return insumo;
   return ficha ?? 0;
 }
 
 /**
- * Aplica o insumo (dono do preço de compra e das perdas padrão) sobre a entrada de cálculo da ficha.
- * Sem preço no insumo, mantém o preço da própria ficha (fallback) — só as perdas padrão são aplicadas.
+ * Preço e modo vêm do insumo; o peso da ficha tem prioridade sobre o peso padrão.
+ * Os ajustes temporários são enviados apenas pelo simulador, nunca ao salvar a ficha.
  */
 export function aplicarInsumoNaFicha(
   input: FichaCalculoInput,
   insumo: InsumoCalculoInput,
+  simulacao?: AjustesSimulacaoInsumo,
 ): FichaCalculoInput {
-  const out: FichaCalculoInput = {
-    ...input,
-    perdaLavagemPct: perdaEfetiva(input.perdaLavagemPct, insumo.perdaLavagemPct),
-    perdaDescasquePct: perdaEfetiva(input.perdaDescasquePct, insumo.perdaDescasquePct),
-    perdaSelecaoPct: perdaEfetiva(input.perdaSelecaoPct, insumo.perdaSelecaoPct),
-  };
-  if (!positivo(insumo.preco)) return out;
-
-  out.modoCompraMp = insumo.modoCompra;
-  if (insumo.modoCompra === "unidade") {
-    out.custoCompraUn = insumo.preco;
-    if (positivo(insumo.kgPorUnidadeCompra)) out.kgPorUnidadeCompra = insumo.kgPorUnidadeCompra;
-  } else {
-    out.precoCompraKg = insumo.preco;
+  const out = { ...input };
+  for (const campo of CAMPOS_PERDA) {
+    out[campo] = perdaEfetiva(input[campo], insumo[campo], simulacao?.perdasZeradas?.includes(campo));
+  }
+  const compra = simulacao?.compra ?? insumo;
+  if (positivo(compra.preco)) {
+    out.modoCompraMp = compra.modoCompra;
+    if (compra.modoCompra === "unidade") out.custoCompraUn = compra.preco;
+    else out.precoCompraKg = compra.preco;
+  }
+  if (out.modoCompraMp === "unidade" && insumo.modoCompra === "unidade" &&
+      !positivo(input.kgPorUnidadeCompra) && positivo(insumo.kgPorUnidadeCompra)) {
+    out.kgPorUnidadeCompra = insumo.kgPorUnidadeCompra;
   }
   return out;
 }
