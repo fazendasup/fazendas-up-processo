@@ -47,8 +47,11 @@ import * as processoDb from "../custosProdutoProcessoDb";
 import * as modelosDb from "../custosProdutoProcessoModelosDb";
 import * as mapDb from "../custosProdutoComercialMapDb";
 import {
+  etapasDbEquivalemAoModelo,
+  etapasDoVinculo,
   repararMapeamentoComercialProdutos,
   resolverMapeamentoEfetivo,
+  salvarVinculosAlterados,
 } from "../custosProdutoModeloSync";
 import { getComercialPrisma } from "../comercial/db";
 import type {
@@ -186,9 +189,9 @@ const mapeamentoInput = z.object({
   produtoComercialId: z.string().min(1).max(64),
   categoriaCusto: categoriaZ,
   perfilProcesso: perfilZ,
-  kgPorUnidade: z.number().positive().nullable().optional(),
-  modoCompraMp: modoCompraMpZ.optional().default("kg"),
-  processoModeloId: z.number().int().positive().nullable().optional(),
+  kgPorUnidade: z.number().positive().nullable(),
+  modoCompraMp: modoCompraMpZ,
+  processoModeloId: z.number().int().positive().nullable(),
 });
 
 function etapasPadraoParaDb(etapas: EtapaProcessoPadrao[]) {
@@ -614,7 +617,7 @@ export const custosProdutoSubRouter = router({
       const idsAtivar: number[] = [];
       let ignoradas = 0;
       for (const ficha of fichas) {
-        const jaAtiva = ficha.ativo !== false && ficha.ativo !== 0;
+        const jaAtiva = Boolean(ficha.ativo);
         if (jaAtiva) continue;
         const resultado = await calcularFichaCompleta(pid, ficha);
         if ((resultado.alertas?.length ?? 0) > 0) {
@@ -704,11 +707,15 @@ export const custosProdutoSubRouter = router({
       const pid = projetoIdFromCtx(ctx);
       const mapaHora = await mapaHoraProjeto(pid);
       const modeloAnterior = input.id ? await modelosDb.getProcessoModeloById(pid, input.id) : null;
+      const padraoAnterior = input.isDefault && !modeloAnterior?.isDefault
+        ? await modelosDb.getDefaultProcessoModelo(pid)
+        : null;
       const saved = await modelosDb.salvarProcessoModelo(
         pid,
         {
           id: input.id,
           nome: input.nome,
+          slug: input.nome,
           descricao: input.descricao ?? null,
           familia: input.familia as FamiliaProcessoModelo,
           isDefault: input.isDefault,
@@ -727,6 +734,7 @@ export const custosProdutoSubRouter = router({
         processoModeloId: saved.id,
         isDefault: saved.isDefault,
         modeloAnterior,
+        padraoAnterior,
       });
       return {
         modelo: saved,
@@ -739,7 +747,11 @@ export const custosProdutoSubRouter = router({
   excluirProcessoModelo: commercialEditorCustosProducaoProjectProcedure
     .input(z.object({ id: z.number().int().positive() }))
     .mutation(async ({ ctx, input }) => {
-      await modelosDb.excluirProcessoModelo(projetoIdFromCtx(ctx), input.id);
+      const pid = projetoIdFromCtx(ctx);
+      if ((await mapDb.listComercialMap(pid)).some((m) => m.processoModeloId === input.id)) {
+        throw new TRPCError({ code: "CONFLICT", message: "Transfira os produtos vinculados antes de excluir o processo." });
+      }
+      await modelosDb.excluirProcessoModelo(pid, input.id);
       return { success: true };
     }),
 
@@ -747,11 +759,16 @@ export const custosProdutoSubRouter = router({
     .input(z.object({ id: z.number().int().positive() }))
     .mutation(async ({ ctx, input }) => {
       const pid = projetoIdFromCtx(ctx);
+      const padraoAnterior = await modelosDb.getDefaultProcessoModelo(pid);
+      const modeloAnterior = await modelosDb.getProcessoModeloById(pid, input.id);
+      if (!modeloAnterior) throw new TRPCError({ code: "NOT_FOUND", message: "Modelo não encontrado." });
       const saved = await modelosDb.definirProcessoModeloPadrao(pid, input.id);
       const { sincronizarFichasComModeloProcesso } = await import("../custosProdutoModeloSync");
       const fichasSync = await sincronizarFichasComModeloProcesso(pid, {
         processoModeloId: saved.id,
         isDefault: true,
+        modeloAnterior,
+        padraoAnterior,
       });
       return { modelo: saved, fichasSync };
     }),
@@ -770,6 +787,7 @@ export const custosProdutoSubRouter = router({
         adesivoCustoUn: input.adesivoCustoUn ?? null,
         regimeMoPadrao: input.regimeMoPadrao,
         incluirAdesivo: input.incluirAdesivo,
+        logisticaPercentualPadrao: input.logisticaPercentualPadrao,
         linhaProcesso: input.linhaProcesso ?? null,
       });
       const { sincronizarFichasComProcessoConfig } = await import("../custosProdutoModeloSync");
@@ -779,14 +797,20 @@ export const custosProdutoSubRouter = router({
 
   listarProdutosComercial: custosProducaoModuleProcedure.query(async ({ ctx }) => {
     const pid = projetoIdFromCtx(ctx);
-    const [fichas, mapRows] = await Promise.all([
+    const [fichas, mapRows, modelos, mapaHora] = await Promise.all([
       custosProdutoDb.listCustosProdutoFichas(pid),
       mapDb.listComercialMap(pid),
+      modelosDb.listProcessoModelos(pid),
+      mapaHoraProjeto(pid),
     ]);
     const map = new Map(mapRows.map((m) => [m.produtoComercialId, m]));
-    const comFicha = new Set(
-      fichas.filter((f) => f.produtoComercialId).map((f) => f.produtoComercialId as string),
-    );
+    const porProduto = new Map(fichas.map((f) => [f.produtoComercialId, f]));
+    const porFicha = new Map<number, CustoProdutoEtapaRow[]>();
+    for (const e of await custosProdutoDb.listEtapasByFichaIds(fichas.map((f) => f.id))) {
+      const etapas = porFicha.get(e.fichaId) ?? [];
+      etapas.push(e);
+      porFicha.set(e.fichaId, etapas);
+    }
     try {
       const prisma = getComercialPrisma();
       const produtos = await prisma.produtoComercial.findMany({
@@ -796,58 +820,35 @@ export const custosProdutoSubRouter = router({
       });
       return produtos.map((p) => {
         const mapeamento = resolverMapeamentoProduto(p.id, p.nome, p.categoria, map);
+        const ficha = porProduto.get(p.id);
+        const esperadas = ficha && etapasDoVinculo(mapeamento, modelos, mapaHora, p.nome, ficha.kgBrutoPorUnidade);
         return {
           id: p.id,
           nome: p.nome,
           sku: p.sku,
           precoBase: p.precoBase != null ? Number(p.precoBase) : null,
           categoria: p.categoria,
-          semFicha: !comFicha.has(p.id),
-          fichaId: fichas.find((f) => f.produtoComercialId === p.id)?.id ?? null,
+          semFicha: !ficha,
+          fichaId: ficha?.id ?? null,
+          fichaAtiva: ficha?.ativo ?? false,
+          etapasDivergentes: ficha && esperadas
+            ? !etapasDbEquivalemAoModelo(porFicha.get(ficha.id) ?? [], esperadas)
+            : null,
           mapeamento,
           perfilSugerido: inferirPerfilProcessoSugerido(p.nome, p.categoria),
           categoriaSugerida: inferirCategoriaProdutoCusto(p.nome, p.categoria),
         };
       });
-    } catch {
-      return [];
+    } catch (cause) {
+      throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Não foi possível conferir os produtos e as fichas.", cause });
     }
   }),
 
   salvarMapeamentos: commercialEditorCustosProducaoProjectProcedure
-    .input(z.object({ itens: z.array(mapeamentoInput).min(1) }))
+    .input(z.object({ itens: z.array(z.object({ anterior: mapeamentoInput, novo: mapeamentoInput })).min(1) }))
     .mutation(async ({ ctx, input }) => {
-      const pid = projetoIdFromCtx(ctx);
-      await mapDb.upsertComercialMap(
-        pid,
-        input.itens.map((i) => ({
-          produtoComercialId: i.produtoComercialId,
-          categoriaCusto: i.categoriaCusto,
-          perfilProcesso: i.perfilProcesso,
-          kgPorUnidade: i.kgPorUnidade ?? null,
-          modoCompraMp: (i.modoCompraMp ?? "kg") as ModoCompraMp,
-          processoModeloId: i.processoModeloId ?? null,
-        })),
-      );
-
-      const { sincronizarFichasComModeloProcesso } = await import("../custosProdutoModeloSync");
-      const defaultModelo = await modelosDb.getDefaultProcessoModelo(pid);
-      const modelosSync = new Map<number, boolean>();
-      for (const i of input.itens) {
-        const modeloId = i.processoModeloId ?? defaultModelo?.id;
-        if (modeloId == null) continue;
-        const isDefault =
-          i.processoModeloId == null || defaultModelo?.id === i.processoModeloId;
-        modelosSync.set(modeloId, modelosSync.get(modeloId) || isDefault);
-      }
-
-      let atualizadas = 0;
-      for (const [processoModeloId, isDefault] of modelosSync) {
-        const r = await sincronizarFichasComModeloProcesso(pid, { processoModeloId, isDefault });
-        atualizadas += r.atualizadas;
-      }
-
-      return { success: true, total: input.itens.length, fichasSync: { atualizadas } };
+      const result = await salvarVinculosAlterados(projetoIdFromCtx(ctx), input.itens);
+      return { success: true, ...result };
     }),
 
   produtosSemFicha: custosProducaoModuleProcedure.query(async ({ ctx }) => {
@@ -914,7 +915,8 @@ export const custosProdutoSubRouter = router({
   gerarFichasContaAzul: commercialEditorCustosProducaoProjectProcedure
     .input(
       z.object({
-        produtoIds: z.array(z.string().min(1)).optional(),
+        produtoIds: z.array(z.string().min(1)).min(1).optional(),
+        somenteAusentes: z.boolean().optional(),
         sobrescreverEtapas: z.boolean().optional(),
       }),
     )
@@ -937,7 +939,7 @@ export const custosProdutoSubRouter = router({
       );
       const alvo =
         input.produtoIds && input.produtoIds.length > 0
-          ? produtos.filter((p) => input.produtoIds!.includes(p.id))
+          ? produtos.filter((p) => input.produtoIds!.includes(p.id) && (!input.somenteAusentes || !fichaPorProduto.has(p.id)))
           : produtos.filter((p) => !fichaPorProduto.has(p.id));
 
       let inseridos = 0;

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   calcularLinhaProcessoIndustrial,
+  LINHA_ETAPA_CAMPO_OPERADOR,
+  resumoCustoProcesso,
   calcularMaquinaReaisKg,
   calcularMaquinaReaisUn,
   LINHA_PROCESSO_FLORES_PADRAO,
@@ -9,6 +11,26 @@ import {
   linhaPresetParaFamilia,
   modeloComumDeLinhaProcesso,
 } from "./custosLinhaProcessoIndustrial";
+
+describe("resumo do processo por unidade", () => {
+  it.each([
+    [LINHA_PROCESSO_MICROVERDES_PADRAO, 4, 0.69, 1.8587],
+    [LINHA_PROCESSO_FLORES_PADRAO, 5, 0.60, 2.0359],
+  ] as const)("não duplica mão de obra de embalagem integrada", (linha, tempo, pote, total) => {
+    const calc = calcularLinhaProcessoIndustrial({
+      ...linha, usarEquipesMo: false, custoHoraMo: 16.0308, colheitaMinPorUn: tempo, embalagemMinPorUn: 0,
+    });
+    expect(calc.etapas).toHaveLength(1);
+    expect(resumoCustoProcesso(calc, linha.kgPorUnidadeRef, pote, 0.1)?.total).toBeCloseTo(total, 4);
+  });
+
+  it("converte a linha molhada por peso e só inclui a seladora uma vez", () => {
+    const calc = calcularLinhaProcessoIndustrial(LINHA_PROCESSO_INDUSTRIAL_PADRAO);
+    expect(resumoCustoProcesso(calc, 0, 0.55, 0.11)).toBeNull();
+    const resumo = resumoCustoProcesso(calc, 0.12, 0.55, 0.11);
+    expect(resumo?.total).toBeCloseTo(calc.processamentoLinhaMolhadaReaisKg * 0.12 + calc.processamentoReaisUn + 0.66, 4);
+  });
+});
 
 describe("calcularMaquinaReaisKg", () => {
   it("modo contínuo usa horas (não minutos) — evita inflar energia ~60×", () => {
@@ -349,6 +371,7 @@ describe("calcularLinhaProcessoIndustrial", () => {
       desfolhagemSegPorPe: 30,
     });
     expect(r.etapas.some((e) => e.nome === "Descasque")).toBe(true);
+    expect(LINHA_ETAPA_CAMPO_OPERADOR.Descasque).toBe("desfolhagemOperadorIds");
     expect(r.etapas.some((e) => e.nome === "Desfolhagem")).toBe(false);
   });
 

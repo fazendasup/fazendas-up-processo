@@ -6,7 +6,7 @@ import {
   type PerfilProcessoProduto,
   PERFIS_PROCESSO_PRODUTO,
 } from "@shared/custosProdutoProcessoPadrao";
-import { custosProdutosComercialMap } from "../drizzle/schema";
+import { custosProdutosComercialMap, type CustoProdutoComercialMapRow } from "../drizzle/schema";
 import { getDb } from "./db";
 
 function num(v: unknown): number | null {
@@ -53,7 +53,11 @@ export async function listComercialMap(projetoId: number): Promise<MapeamentoPro
     .select()
     .from(custosProdutosComercialMap)
     .where(eq(custosProdutosComercialMap.projetoId, projetoId));
-  return rows.map((r) => ({
+  return rows.map(mapeamentoDaLinha);
+}
+
+export function mapeamentoDaLinha(r: CustoProdutoComercialMapRow): MapeamentoProdutoComercial {
+  return {
     produtoComercialId: r.produtoComercialId,
     categoriaCusto: r.categoriaCusto as CategoriaProdutoCusto,
     perfilProcesso: (PERFIS_PROCESSO_PRODUTO.includes(r.perfilProcesso as PerfilProcessoProduto)
@@ -62,7 +66,17 @@ export async function listComercialMap(projetoId: number): Promise<MapeamentoPro
     kgPorUnidade: num(r.kgPorUnidade),
     modoCompraMp: (r.modoCompraMp ?? "kg") as ModoCompraMp,
     processoModeloId: r.processoModeloId ?? null,
-  }));
+  };
+}
+
+export function valoresMapeamento(item: MapeamentoProdutoComercial) {
+  return {
+    categoriaCusto: item.categoriaCusto,
+    perfilProcesso: item.perfilProcesso,
+    kgPorUnidade: item.kgPorUnidade != null ? String(item.kgPorUnidade) : null,
+    modoCompraMp: item.modoCompraMp ?? "kg",
+    processoModeloId: item.processoModeloId ?? null,
+  };
 }
 
 export async function upsertComercialMap(
@@ -73,26 +87,11 @@ export async function upsertComercialMap(
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   for (const item of itens) {
+    const valores = valoresMapeamento(item);
     await db
       .insert(custosProdutosComercialMap)
-      .values({
-        projetoId,
-        produtoComercialId: item.produtoComercialId,
-        categoriaCusto: item.categoriaCusto,
-        perfilProcesso: item.perfilProcesso,
-        kgPorUnidade: item.kgPorUnidade != null ? String(item.kgPorUnidade) : null,
-        modoCompraMp: item.modoCompraMp ?? "kg",
-        processoModeloId: item.processoModeloId ?? null,
-      })
-      .onDuplicateKeyUpdate({
-        set: {
-          categoriaCusto: item.categoriaCusto,
-          perfilProcesso: item.perfilProcesso,
-          kgPorUnidade: item.kgPorUnidade != null ? String(item.kgPorUnidade) : null,
-          modoCompraMp: item.modoCompraMp ?? "kg",
-          processoModeloId: item.processoModeloId ?? null,
-        },
-      });
+      .values({ projetoId, produtoComercialId: item.produtoComercialId, ...valores })
+      .onDuplicateKeyUpdate({ set: valores });
   }
 }
 

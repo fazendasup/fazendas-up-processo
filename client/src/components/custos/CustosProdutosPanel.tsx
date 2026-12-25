@@ -2221,15 +2221,12 @@ function FichaEditor({
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="__padrao__">
-                        Padrão do projeto
-                        {modelos.find((m) => m.isDefault)
-                          ? ` (${modelos.find((m) => m.isDefault)!.nome})`
-                          : ""}
+                        Seguir padrão do projeto
                       </SelectItem>
                       {modelos.map((m) => (
                         <SelectItem key={m.id} value={String(m.id)}>
-                          {m.nome}
-                          {m.isDefault ? " · padrão" : ""}
+                          {m.nome.replace(/\s*\(padrão\)$/i, "")}
+                          {m.isDefault ? " · fixo" : ""}
                         </SelectItem>
                       ))}
                     </SelectContent>

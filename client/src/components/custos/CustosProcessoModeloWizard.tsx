@@ -34,12 +34,6 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
-  CATEGORIAS_PRODUTO_CUSTO,
-  LABEL_CATEGORIA_PRODUTO_CUSTO,
-  LABEL_ETAPA_PROCESSO,
-  LABEL_MODO_COMPRA_MP,
-  MODOS_COMPRA_MP,
-  FLORES_KG_POR_POTE_PADRAO,
   kgLiquidoPorUnidadeDeRendimentoKg,
   rendimentoUnidadesPorKg,
   type CategoriaProdutoCusto,
@@ -52,7 +46,7 @@ import {
   familiaUsaRotaColheitaEmbalagem,
   FAMILIAS_PROCESSO_MODELO,
   LABEL_FAMILIA_PROCESSO_MODELO,
-  linhaPresetParaFamilia,
+  resumoCustoProcesso,
   LINHA_ETAPA_CAMPO_OPERADOR,
   LINHA_PROCESSO_INDUSTRIAL_PADRAO,
   LINHA_PROCESSO_FLORES_PADRAO,
@@ -67,10 +61,10 @@ import {
   type ProcessoModeloRecord,
 } from "@shared/custosLinhaProcessoIndustrial";
 import {
-  DESCRICAO_PERFIL_PROCESSO,
   LABEL_PERFIL_PROCESSO_PRODUTO,
+  mesmoVinculoDeCusto,
+  type MapeamentoProdutoComercial,
   PERFIS_PROCESSO_PRODUTO,
-  perfilUsaLavagemKg,
   type PerfilProcessoProduto,
 } from "@shared/custosProdutoProcessoPadrao";
 import {
@@ -90,7 +84,6 @@ import {
   Factory,
   Plus,
   Save,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 
@@ -128,14 +121,17 @@ const STEPS = [
   { id: "base", title: "Base", desc: "Equipes MO, tarifa kWh e volume de referência" },
   { id: "mo", title: "Mão de obra", desc: "Operadores, tempos e consumíveis por etapa" },
   { id: "maquina", title: "Máquinas", desc: "Energia, depreciação e consumíveis" },
-  { id: "insumos", title: "Insumos", desc: "Embalagem, adesivo e regime padrão" },
-  { id: "resultado", title: "Resultado", desc: "Conferir custo MO + máquina gerado" },
+  { id: "insumos", title: "Insumos", desc: "Embalagem, etiqueta e regime padrão" },
+  { id: "resultado", title: "Resultado", desc: "Custo do processamento com embalagem e etiqueta" },
   { id: "produtos", title: "Produtos", desc: "Vincular SKUs e gerar fichas" },
 ] as const;
 
 type StepId = (typeof STEPS)[number]["id"];
 
 type LinhaMap = {
+  original: MapeamentoProdutoComercial;
+  fichaAtiva: boolean;
+  etapasDivergentes: boolean | null;
   produtoComercialId: string;
   nome: string;
   semFicha: boolean;
@@ -146,6 +142,27 @@ type LinhaMap = {
   processoModeloId: string;
   perfilSugerido: PerfilProcessoProduto;
 };
+
+function vinculoDaLinha(l: LinhaMap): MapeamentoProdutoComercial {
+  return {
+    produtoComercialId: l.produtoComercialId,
+    categoriaCusto: l.categoriaCusto,
+    perfilProcesso: l.perfilProcesso,
+    kgPorUnidade: parseOptDecimal(l.kgPorUnidade),
+    modoCompraMp: l.modoCompraMp,
+    processoModeloId: l.processoModeloId ? Number(l.processoModeloId) : null,
+  };
+}
+
+function linhaInicial(familia: FamiliaProcessoModelo): LinhaProcessoIndustrialInput {
+  if (familia === "microverdes") {
+    return { ...LINHA_PROCESSO_MICROVERDES_PADRAO, colheitaMinPorUn: 4, embalagemMinPorUn: 0 };
+  }
+  if (familia === "flores") {
+    return { ...LINHA_PROCESSO_FLORES_PADRAO, colheitaMinPorUn: 5, embalagemMinPorUn: 0 };
+  }
+  return { ...LINHA_PROCESSO_INDUSTRIAL_PADRAO, rotuloEtapaCorte: familia === "legumes" ? "Descasque" : undefined };
+}
 
 type ModeloDraft = {
   id?: number;
@@ -263,25 +280,20 @@ function modeloToDraft(m: ProcessoModeloRecord): ModeloDraft {
   };
 }
 
-function draftVazio(nome = "Novo modelo", familia: FamiliaProcessoModelo = "folhosas"): ModeloDraft {
-  const linha =
-    familia === "microverdes"
-      ? { ...LINHA_PROCESSO_MICROVERDES_PADRAO }
-      : familia === "flores"
-        ? { ...LINHA_PROCESSO_FLORES_PADRAO }
-        : { ...LINHA_PROCESSO_INDUSTRIAL_PADRAO };
+function draftVazio(nome = "", familia: FamiliaProcessoModelo = "folhosas"): ModeloDraft {
+  const simples = familiaUsaRotaColheitaEmbalagem(familia);
   return {
     nome,
     descricao: "",
     familia,
     isDefault: false,
     kgReferenciaMes: "",
-    embalagemMicroverdeUn: "0.95",
+    embalagemMicroverdeUn: "0.69",
     embalagemOutrosUn: "0.60",
-    adesivoCustoUn: "",
+    adesivoCustoUn: simples ? "0.10" : "",
     regimeMoPadrao: "qualquer",
-    incluirAdesivo: familia !== "microverdes",
-    linha,
+    incluirAdesivo: true,
+    linha: linhaInicial(familia),
   };
 }
 
@@ -293,7 +305,7 @@ function draftToPayload(d: ModeloDraft) {
     familia: d.familia,
     isDefault: d.isDefault,
     kgReferenciaMes: parseOptDecimal(d.kgReferenciaMes),
-    embalagemMicroverdeUn: parseOptDecimal(d.embalagemMicroverdeUn) ?? 0.95,
+    embalagemMicroverdeUn: parseOptDecimal(d.embalagemMicroverdeUn) ?? 0.69,
     embalagemOutrosUn: parseOptDecimal(d.embalagemOutrosUn) ?? 0.6,
     adesivoCustoUn: parseOptDecimal(d.adesivoCustoUn),
     regimeMoPadrao: d.regimeMoPadrao,
@@ -436,23 +448,24 @@ export function CustosProcessoModeloWizard() {
 
   const [stepIdx, setStepIdx] = useState(0);
   const [draft, setDraft] = useState<ModeloDraft>(() => draftVazio());
-  const [linhas, setLinhas] = useState<LinhaMap[]>([]);
-  const [filtroSemFicha, setFiltroSemFicha] = useState(true);
+  const [novoModelo, setNovoModelo] = useState(false);
+  const [edicoes, setEdicoes] = useState<Record<string, LinhaMap>>({});
+  const [filtro, setFiltro] = useState("modelo");
+  const [busca, setBusca] = useState("");
 
   const mapaHora = modelosQuery.data?.mapaHora ?? null;
   const modelos = modelosQuery.data?.modelos ?? [];
 
+  const padrao = modelos.find((m) => m.isDefault) ?? modelos[0];
   useEffect(() => {
-    if (modelos.length > 0 && draft.id == null && draft.nome === "Novo modelo") {
-      const padrao = modelos.find((m) => m.isDefault) ?? modelos[0];
-      setDraft(modeloToDraft(padrao));
-    }
-  }, [modelos, draft.id, draft.nome]);
+    if (padrao && !novoModelo && draft.id == null) setDraft(modeloToDraft(padrao));
+  }, [padrao, novoModelo, draft.id]);
 
-  useEffect(() => {
-    if (!produtosQuery.data) return;
-    setLinhas(
-      produtosQuery.data.map((p) => ({
+  const linhas = useMemo<LinhaMap[]>(() =>
+      (produtosQuery.data ?? []).map((p) => edicoes[p.id] ?? ({
+        original: p.mapeamento,
+        fichaAtiva: p.fichaAtiva,
+        etapasDivergentes: p.etapasDivergentes,
         produtoComercialId: p.id,
         nome: p.nome,
         semFicha: p.semFicha,
@@ -463,9 +476,12 @@ export function CustosProcessoModeloWizard() {
         processoModeloId:
           p.mapeamento.processoModeloId != null ? String(p.mapeamento.processoModeloId) : "",
         perfilSugerido: p.perfilSugerido,
-      })),
-    );
-  }, [produtosQuery.data]);
+      })), [produtosQuery.data, edicoes]);
+
+  function editar(l: LinhaMap, patch: Partial<LinhaMap>) {
+    const atual = { ...l, ...patch };
+    setEdicoes((prev) => ({ ...prev, [l.produtoComercialId]: atual }));
+  }
 
   const linhaCalc = useMemo(
     () => calcularLinhaProcessoIndustrial(normalizarLinhaProcessoInput(draft.linha), mapaHora),
@@ -474,7 +490,12 @@ export function CustosProcessoModeloWizard() {
 
   const isMicroverdes = draft.familia === "microverdes";
   const isFlores = draft.familia === "flores";
+  const isLegumes = draft.familia === "legumes";
   const isRotaColheitaEmbalagem = familiaUsaRotaColheitaEmbalagem(draft.familia);
+  const integrada = isRotaColheitaEmbalagem && draft.linha.embalagemMinPorUn === 0;
+  const embalagem = parseOptDecimal(isMicroverdes ? draft.embalagemMicroverdeUn : draft.embalagemOutrosUn);
+  const etiqueta = draft.incluirAdesivo ? parseOptDecimal(draft.adesivoCustoUn) : 0;
+  const insumosValidos = embalagem != null && embalagem >= 0 && etiqueta != null && etiqueta >= 0;
   const steps = useMemo(
     () => (isRotaColheitaEmbalagem ? STEPS.filter((s) => s.id !== "maquina") : [...STEPS]),
     [isRotaColheitaEmbalagem],
@@ -490,7 +511,9 @@ export function CustosProcessoModeloWizard() {
           : `Modelo «${data.modelo.nome}» salvo`,
       );
       setDraft(modeloToDraft(data.modelo));
+      setNovoModelo(false);
       void utils.custosProducao.produtos.listarProcessoModelos.invalidate();
+      void utils.custosProducao.produtos.listarProdutosComercial.invalidate();
       void utils.custosProducao.produtos.processoConfig.invalidate();
       void utils.custosProducao.produtos.listarFichas.invalidate();
     },
@@ -501,7 +524,9 @@ export function CustosProcessoModeloWizard() {
     onSuccess: () => {
       toast.success("Modelo excluído");
       setDraft(draftVazio());
+      setNovoModelo(false);
       void utils.custosProducao.produtos.listarProcessoModelos.invalidate();
+      void utils.custosProducao.produtos.listarProdutosComercial.invalidate();
     },
     onError: (e) => toast.error(e.message),
   });
@@ -514,8 +539,9 @@ export function CustosProcessoModeloWizard() {
           ? `Classificação salva (${d.total} produto(s)) — ${n} ficha(s) atualizada(s)`
           : `Classificação salva (${d.total} produto(s))`,
       );
-      await utils.custosProducao.produtos.listarFichas.invalidate();
       await utils.custosProducao.produtos.listarProdutosComercial.invalidate();
+      setEdicoes({});
+      await utils.custosProducao.produtos.listarFichas.invalidate(undefined, { refetchType: "none" });
     },
     onError: (e) => toast.error(e.message),
   });
@@ -589,14 +615,27 @@ export function CustosProcessoModeloWizard() {
   const step = steps[stepIdx] ?? steps[0]!;
   const progress = ((stepIdx + 1) / steps.length) * 100;
 
-  const linhasVisiveis = filtroSemFicha ? linhas.filter((l) => l.semFicha) : linhas;
+  const vinculada = (l: LinhaMap) =>
+    draft.id != null && (l.original.processoModeloId ?? padrao?.id) === draft.id;
+  const pesoIncorreto = (l: LinhaMap) => !!l.kgPorUnidade.trim() && !(Number(parseOptDecimal(l.kgPorUnidade)) > 0);
+  const alteradas = linhas.filter((l) => pesoIncorreto(l) || !mesmoVinculoDeCusto(l.original, vinculoDaLinha(l)));
+  const pesoInvalido = alteradas.some(pesoIncorreto);
+  const linhasVisiveis = linhas.filter((l) => {
+    if (filtro === "modelo" && !vinculada(l)) return false;
+    if (filtro === "sem" && !l.semFicha) return false;
+    if (filtro === "diferentes" && (!vinculada(l) || !l.etapasDivergentes)) return false;
+    if (filtro === "editadas" && !alteradas.includes(l)) return false;
+    return l.nome.toLocaleLowerCase("pt-BR").includes(busca.trim().toLocaleLowerCase("pt-BR"));
+  });
+  const semFichaVisiveis = linhasVisiveis.filter((l) => l.semFicha);
+  const ocultas = alteradas.filter((l) => !linhasVisiveis.includes(l)).length;
 
   function snapshotAuditoria() {
     return montarExportAuditoriaModelo({
       draft,
       mapaHora,
       calc: linhaCalc,
-      produtos: linhas,
+      produtos: linhas.filter(vinculada),
     });
   }
 
@@ -616,19 +655,13 @@ export function CustosProcessoModeloWizard() {
     }
   }
 
+  if (modelosQuery.isLoading) return <p className="text-sm">Carregando processos…</p>;
+  if (modelosQuery.isError) return (
+    <p role="alert">Não foi possível carregar os processos. <Button variant="link" onClick={() => void modelosQuery.refetch()}>Tentar novamente</Button></p>
+  );
+
   return (
     <div className="space-y-4">
-      <Alert>
-        <Sparkles className="h-4 w-4" />
-        <AlertTitle>Assistente de custo de processo</AlertTitle>
-        <AlertDescription>
-          Cadastre <strong>um modelo por tipo de linha</strong> (folhosas, legumes, flores…). Cada etapa pode ser{" "}
-          <strong>só MO</strong>, <strong>MO + máquina</strong> ou <strong>só máquina</strong> (lavagem
-          automática). MO usa R$/h das <strong>Equipes MO</strong> (CLT/PJ) quando disponível. Para revisar o
-          preenchimento, use <strong>Exportar JSON</strong> ou <strong>Copiar</strong> e envie no chat.
-        </AlertDescription>
-      </Alert>
-
       <Card>
         <CardHeader className="pb-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -643,7 +676,7 @@ export function CustosProcessoModeloWizard() {
               <Badge variant="outline">{draft.nome || "Sem nome"}</Badge>
               <Button type="button" variant="outline" size="sm" onClick={() => void copiarJsonAuditoria()}>
                 <Copy className="h-3.5 w-3.5 mr-1" />
-                Copiar
+                Copiar JSON
               </Button>
               <Button type="button" variant="secondary" size="sm" onClick={exportarJsonAuditoria}>
                 <Download className="h-3.5 w-3.5 mr-1" />
@@ -658,7 +691,8 @@ export function CustosProcessoModeloWizard() {
                 key={s.id}
                 type="button"
                 onClick={() => setStepIdx(i)}
-                className={`text-[10px] px-2 py-0.5 rounded-full border ${
+                aria-current={i === stepIdx ? "step" : undefined}
+                className={`text-xs px-2.5 py-1.5 rounded-md border hover:border-primary ${
                   i === stepIdx ? "bg-primary text-primary-foreground" : "text-muted-foreground"
                 }`}
               >
@@ -676,49 +710,29 @@ export function CustosProcessoModeloWizard() {
                     key={m.id}
                     variant={draft.id === m.id ? "default" : "outline"}
                     size="sm"
-                    onClick={() => setDraft(modeloToDraft(m))}
+                    onClick={() => { setNovoModelo(false); setDraft(modeloToDraft(m)); setFiltro("modelo"); setBusca(""); }}
                   >
-                    {m.nome}
+                    {m.nome.replace(/\s*\(padrão\)$/i, "")}
                     {m.isDefault ? " · padrão" : ""}
                   </Button>
                 ))}
                 <Button
                   variant="secondary"
                   size="sm"
-                  onClick={() => {
-                    setStepIdx(0);
-                    setDraft(draftVazio("Microverdes", "microverdes"));
-                  }}
+                  onClick={() => { setNovoModelo(true); setDraft(draftVazio()); }}
                 >
-                  <Plus className="h-3 w-3 mr-1" /> Microverdes
+                  <Plus className="h-3 w-3 mr-1" /> Novo processo
                 </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => {
-                    setStepIdx(0);
-                    setDraft(draftVazio("Flores comestíveis", "flores"));
-                  }}
-                >
-                  <Plus className="h-3 w-3 mr-1" /> Flores
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setDraft(draftVazio("Legumes", "legumes"))}
-                >
-                  <Plus className="h-3 w-3 mr-1" /> Folhosas/Legumes
-                </Button>
-                {draft.id ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setDraft({ ...draft, id: undefined, nome: `${draft.nome} (cópia)` })}
-                  >
-                    <Copy className="h-3 w-3 mr-1" /> Duplicar
-                  </Button>
-                ) : null}
               </div>
+              {draft.id && produtosQuery.data ? (
+                <Button variant="link" className="h-auto p-0 text-sm" onClick={() => {
+                  setFiltro("modelo");
+                  setBusca("");
+                  setStepIdx(steps.findIndex((s) => s.id === "produtos"));
+                }}>
+                  Ver produtos deste processo ({linhas.filter(vinculada).length})
+                </Button>
+              ) : null}
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1">
                   <Label>Nome do modelo</Label>
@@ -728,24 +742,15 @@ export function CustosProcessoModeloWizard() {
                   <Label>Família</Label>
                   <Select
                     value={draft.familia}
+                    disabled={draft.id != null}
                     onValueChange={(v) => {
                       const familia = v as FamiliaProcessoModelo;
-                      const eraRotaSimples = familiaUsaRotaColheitaEmbalagem(draft.familia);
+                      if (familia === draft.familia) return;
                       setDraft((d) => ({
-                        ...d,
-                        familia,
-                        incluirAdesivo: familia === "microverdes" ? false : d.incluirAdesivo,
-                        linha: linhaPresetParaFamilia(familia, d.linha),
+                        ...draftVazio(d.nome, familia),
+                        id: d.id, descricao: d.descricao, isDefault: d.isDefault,
+                        kgReferenciaMes: d.kgReferenciaMes,
                       }));
-                      setStepIdx((idx) => {
-                        if (familiaUsaRotaColheitaEmbalagem(familia) && !eraRotaSimples && idx > 2) {
-                          return idx - 1;
-                        }
-                        if (!familiaUsaRotaColheitaEmbalagem(familia) && eraRotaSimples && idx >= 3) {
-                          return idx + 1;
-                        }
-                        return idx;
-                      });
                     }}
                   >
                     <SelectTrigger>
@@ -771,9 +776,10 @@ export function CustosProcessoModeloWizard() {
                 <div className="flex items-center gap-2 sm:col-span-2">
                   <Switch
                     checked={draft.isDefault}
+                    disabled={draft.id != null && draft.id === padrao?.id && padrao.isDefault}
                     onCheckedChange={(v) => setDraft({ ...draft, isDefault: v })}
                   />
-                  <Label className="font-normal">Modelo padrão do projeto (fallback sem vínculo)</Label>
+                  <Label className="font-normal">Usar como padrão para produtos sem modelo fixo</Label>
                 </div>
               </div>
               {isMicroverdes ? (
@@ -875,14 +881,14 @@ export function CustosProcessoModeloWizard() {
                       total no Resultado; o kg real de cada SKU fica no passo Produtos / ficha.
                     </p>
                   </div>
-                  <div className="space-y-1">
+                  {!isLegumes && <div className="space-y-1">
                     <Label>Pés/un vendida (ref. desfolhagem)</Label>
                     <DecimalInput
                       value={draft.linha.pesPorUnidadeRef}
                       fallback={1}
                       onChange={(v) => patchLinha({ pesPorUnidadeRef: v })}
                     />
-                  </div>
+                  </div>}
                 </>
               ) : (
                 <>
@@ -1016,7 +1022,7 @@ export function CustosProcessoModeloWizard() {
               {isRotaColheitaEmbalagem ? (
                 <>
                   <EtapaMoSection
-                    title={isFlores ? "Seleção" : "Colheita"}
+                    title={`${isFlores ? "Seleção" : "Colheita"}${integrada ? " e embalagem" : ""}`}
                     hint={
                       isFlores
                         ? "Triagem e montagem do mix — minutos por unidade vendida (pote, maço ou pacote)."
@@ -1024,10 +1030,10 @@ export function CustosProcessoModeloWizard() {
                     }
                   >
                     <div className="space-y-1">
-                      <Label className="text-xs">{isFlores ? "Seleção (min/un)" : "Colheita (min/un)"}</Label>
+                      <Label className="text-xs">{integrada ? "Tempo total (min/un)" : "Tempo inicial (min/un)"}</Label>
                       <DecimalInput
                         value={draft.linha.colheitaMinPorUn}
-                        fallback={isFlores ? 2 : 1.5}
+                        fallback={isFlores ? 5 : 4}
                         onChange={(v) =>
                           patchLinha({
                             colheitaMinPorUn: v,
@@ -1037,8 +1043,8 @@ export function CustosProcessoModeloWizard() {
                       />
                     </div>
                   </EtapaMoSection>
-                  <EtapaMoSection
-                    title="Embalagem"
+                  {!integrada && <EtapaMoSection
+                    title="Embalagem separada"
                     hint={
                       isFlores
                         ? "Montagem do pote ou pacote — minutos por unidade vendida."
@@ -1049,11 +1055,11 @@ export function CustosProcessoModeloWizard() {
                       <Label className="text-xs">Embalagem (min/un)</Label>
                       <DecimalInput
                         value={draft.linha.embalagemMinPorUn}
-                        fallback={isFlores ? 1.5 : 1}
+                        fallback={0}
                         onChange={(v) => patchLinha({ embalagemMinPorUn: v })}
                       />
                     </div>
-                  </EtapaMoSection>
+                  </EtapaMoSection>}
                 </>
               ) : (
                 <>
@@ -1076,7 +1082,7 @@ export function CustosProcessoModeloWizard() {
 
               <EtapaMoSection
                 title="Pré-lavagem"
-                hint="Cada pessoa rende esta vazão. Mais pessoas aumentam o volume da linha; o custo por kg não muda."
+                hint="Vazão por pessoa × operadores × eficiência. A capacidade das máquinas é independente."
               >
                 <div className="space-y-1">
                   <Label className="text-xs">Vazão por pessoa (kg/h)</Label>
@@ -1260,8 +1266,8 @@ export function CustosProcessoModeloWizard() {
                               {e.custoHoraUsado != null ? fmtMoney(e.custoHoraUsado) : "—"}
                             </TableCell>
                             <TableCell className="text-xs tabular-nums">
-                              {e.reaisPorUn != null
-                                ? `${fmtMoney(e.reaisPorUn)}/un`
+                              {e.moReaisPorUn != null
+                                ? `${fmtMoney(e.moReaisPorUn)}/un`
                                 : e.moReaisPorKg != null
                                   ? `${fmtMoney(e.moReaisPorKg)}/kg`
                                   : "—"}
@@ -1281,7 +1287,7 @@ export function CustosProcessoModeloWizard() {
                 label="Pré-lavagem (bomba/tanque — energia contínua)"
                 maquina={draft.linha.preLavagemMaquina}
                 showContinuo
-                kgHoraHint={`Usa ~${((draft.linha.preLavagemKgHora * draft.linha.preLavagemEficienciaPct) / 100).toFixed(0)} kg/h efetivos da pré-lavagem`}
+                kgHoraHint={`${(draft.linha.preLavagemKgHora * draft.linha.preLavagemOperadorIds.length * draft.linha.preLavagemEficienciaPct / 100).toLocaleString("pt-BR")} kg/h efetivos na pré-lavagem`}
                 onChange={(m) =>
                   patchLinha({
                     preLavagemMaquina: { ...m, modoContinuo: true },
@@ -1292,7 +1298,7 @@ export function CustosProcessoModeloWizard() {
                 label="Lavagem industrial (automática ou complemento)"
                 maquina={draft.linha.lavagemMaquina}
                 showContinuo
-                kgHoraHint={`~${((draft.linha.lavagemKgHora * draft.linha.lavagemEficienciaPct) / 100).toFixed(0)} kg/h efetivos`}
+                kgHoraHint={`${(draft.linha.lavagemKgHora * (draft.linha.lavagemUsaMo ? draft.linha.lavagemOperadorIds.length : 1) * draft.linha.lavagemEficienciaPct / 100).toLocaleString("pt-BR")} kg/h efetivos`}
                 onChange={(m) => patchLinha({ lavagemMaquina: m })}
               />
               <div className="flex flex-wrap gap-2 items-end">
@@ -1340,11 +1346,12 @@ export function CustosProcessoModeloWizard() {
 
           {step.id === "insumos" ? (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div className={`space-y-1 ${isMicroverdes ? "sm:col-span-2" : ""}`}>
-                <Label>Embalagem microverdes (R$/un)</Label>
+              <div className="space-y-1">
+                <Label>{isMicroverdes ? "Pote de microverdes" : isFlores ? "Embalagem de flores" : "Embalagem"} (R$/un)</Label>
                 <Input
-                  value={draft.embalagemMicroverdeUn}
-                  onChange={(e) => setDraft({ ...draft, embalagemMicroverdeUn: e.target.value })}
+                  inputMode="decimal"
+                  value={isMicroverdes ? draft.embalagemMicroverdeUn : draft.embalagemOutrosUn}
+                  onChange={(e) => setDraft({ ...draft, [isMicroverdes ? "embalagemMicroverdeUn" : "embalagemOutrosUn"]: e.target.value })}
                 />
                 {isMicroverdes ? (
                   <p className="text-[11px] text-muted-foreground">
@@ -1352,24 +1359,13 @@ export function CustosProcessoModeloWizard() {
                   </p>
                 ) : null}
               </div>
-              {!isRotaColheitaEmbalagem ? (
-                <>
-                  <div className="space-y-1">
-                    <Label>Embalagem demais (R$/un)</Label>
-                    <Input
-                      value={draft.embalagemOutrosUn}
-                      onChange={(e) => setDraft({ ...draft, embalagemOutrosUn: e.target.value })}
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label>Adesivo (R$/un)</Label>
-                    <Input
-                      value={draft.adesivoCustoUn}
-                      onChange={(e) => setDraft({ ...draft, adesivoCustoUn: e.target.value })}
-                    />
-                  </div>
-                </>
-              ) : null}
+              <div className="space-y-1">
+                <Label htmlFor="custo-etiqueta">Etiqueta (R$/un)</Label>
+                <Input id="custo-etiqueta" inputMode="decimal" disabled={!draft.incluirAdesivo}
+                  value={draft.adesivoCustoUn}
+                  onChange={(e) => setDraft({ ...draft, adesivoCustoUn: e.target.value })}
+                />
+              </div>
               <div className="space-y-1">
                 <Label>Regime MO padrão (fichas)</Label>
                 <Select
@@ -1388,168 +1384,68 @@ export function CustosProcessoModeloWizard() {
                   </SelectContent>
                 </Select>
               </div>
-              {!isRotaColheitaEmbalagem ? (
-                <div className="flex items-center gap-2 sm:col-span-2">
+                <div className="flex items-center gap-2">
                   <Switch
+                    id="incluir-etiqueta"
                     checked={draft.incluirAdesivo}
                     onCheckedChange={(v) => setDraft({ ...draft, incluirAdesivo: v })}
                   />
-                  <Label className="font-normal text-sm">Incluir adesivo nas fichas</Label>
+                  <Label htmlFor="incluir-etiqueta" className="font-normal text-sm">Incluir etiqueta</Label>
                 </div>
-              ) : null}
+              {!insumosValidos && <p role="alert" className="col-span-full text-sm text-destructive">Informe os custos dos materiais habilitados. Use zero se não houver custo.</p>}
             </div>
           ) : null}
 
           {step.id === "resultado" ? (
             <div className="space-y-4">
-              <Alert>
-                <Download className="h-4 w-4" />
-                <AlertTitle>Auditoria do preenchimento</AlertTitle>
-                <AlertDescription>
-                  Exporte o JSON (botões no topo) e envie no chat para conferirmos tempos, kg/h, máquinas,
-                  operadores e o R$/kg que vai para a ficha.
-                </AlertDescription>
-              </Alert>
               {(() => {
-                const molhadaKg = linhaCalc.processamentoLinhaMolhadaReaisKg;
-                const moPorUn = linhaCalc.processamentoReaisUn;
-                const kgRef =
-                  draft.linha.kgPorUnidadeRef > 0 ? draft.linha.kgPorUnidadeRef : null;
-                const exemplosKg = kgRef != null ? [kgRef] : [0.12, 0.24];
+                const kg = draft.linha.kgPorUnidadeRef;
+                const resumo = resumoCustoProcesso(linhaCalc, kg, embalagem ?? 0, etiqueta ?? 0);
+                if (!insumosValidos) {
+                  return <p className="text-sm text-destructive">Confira os valores de embalagem e etiqueta em Insumos.</p>;
+                }
+                if (!resumo) {
+                  return (
+                    <Alert>
+                      <AlertTitle>Falta o peso de referência para calcular o total</AlertTitle>
+                      <AlertDescription>
+                        Lavagem: {fmtMoney(linhaCalc.processamentoLinhaMolhadaReaisKg)}/kg.
+                        Demais etapas e materiais: {fmtMoney(linhaCalc.processamentoReaisUn + (embalagem ?? 0) + (etiqueta ?? 0))}/un.
+                        Informe kg por unidade em Base para somar os valores.
+                      </AlertDescription>
+                    </Alert>
+                  );
+                }
+                const itens = [
+                  ["Mão de obra", resumo.maoDeObra],
+                  ["Máquinas", resumo.maquinas],
+                  ["Consumíveis", resumo.consumiveis],
+                  ["Embalagem", resumo.embalagem],
+                  ["Etiqueta", resumo.etiqueta],
+                ] as const;
                 return (
-                  <>
-                    {!isRotaColheitaEmbalagem ? (
-                      <Card className="border-emerald-600/40 bg-emerald-50/40 dark:bg-emerald-950/20">
-                        <CardHeader className="pb-2">
-                          <CardTitle className="text-sm">
-                            Custo total do processo (sem insumos de embalagem)
-                          </CardTitle>
-                          <CardDescription>
-                            MO + máquina + consumíveis de lavagem. Não inclui pote, filme nem adesivo
-                            (isso entra na ficha à parte).
-                          </CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-3">
-                          <div className="grid gap-3 sm:grid-cols-2">
-                            <div>
-                              <p className="text-xs text-muted-foreground">Linha molhada (pré → secagem)</p>
-                              <p className="text-2xl font-semibold tabular-nums text-emerald-800 dark:text-emerald-300">
-                                {fmtMoney(molhadaKg)}
-                                <span className="text-sm font-normal">/kg</span>
-                              </p>
-                              <p className="text-[11px] text-muted-foreground mt-0.5">
-                                → campo lavagem na ficha
-                              </p>
-                            </div>
-                            <div>
-                              <p className="text-xs text-muted-foreground">
-                                Por unidade (desfolha + emb. + selagem MO/máquina)
-                              </p>
-                              <p className="text-2xl font-semibold tabular-nums text-emerald-800 dark:text-emerald-300">
-                                {fmtMoney(moPorUn)}
-                                <span className="text-sm font-normal">/un</span>
-                              </p>
-                              <p className="text-[11px] text-muted-foreground mt-0.5">
-                                → minutos de MO na ficha ({linhaCalc.embalagemSelagemMinPorUn}
-                                min emb+sel
-                                {linhaCalc.desfolhagemMinPorUn > 0
-                                  ? ` + ${linhaCalc.desfolhagemMinPorUn} min desfolha`
-                                  : ""}
-                                )
-                              </p>
-                            </div>
-                          </div>
-                          <div className="rounded-md border bg-background/80 p-3 space-y-2">
-                            <p className="text-xs font-medium">Total processo no pote</p>
-                            {exemplosKg.map((kg) => {
-                              const totalUn = molhadaKg * kg + moPorUn;
-                              const totalKg = molhadaKg + moPorUn / kg;
-                              return (
-                                <div
-                                  key={kg}
-                                  className="flex flex-wrap items-baseline justify-between gap-2 text-sm"
-                                >
-                                  <span className="text-muted-foreground">
-                                    {kgRef != null ? "Ref. do modelo" : "Ex."}{" "}
-                                    {(kg * 1000).toLocaleString("pt-BR")} g
-                                  </span>
-                                  <span className="font-semibold tabular-nums">
-                                    {fmtMoney(totalUn)}/un
-                                    <span className="text-muted-foreground font-normal">
-                                      {" "}
-                                      · {fmtMoney(totalKg)}/kg
-                                    </span>
-                                  </span>
-                                </div>
-                              );
-                            })}
-                            {kgRef == null ? (
-                              <p className="text-[11px] text-amber-700">
-                                Informe kg/un no passo Base (ex. 0,12) para fixar um único total; os
-                                exemplos 120 g / 240 g usam a MO de unidade atual (inclui desfolha se
-                                houver).
-                              </p>
-                            ) : null}
-                          </div>
-                          <div className="grid gap-2 sm:grid-cols-3 text-xs text-muted-foreground">
-                            <p>
-                              MO linha:{" "}
-                              {fmtMoney(
-                                linhaCalc.etapas
-                                  .filter((e) => e.modo === "por_kg")
-                                  .reduce((s, e) => s + (e.moReaisPorKg ?? 0), 0),
-                              )}
-                              /kg
-                            </p>
-                            <p>Máquina: {fmtMoney(linhaCalc.processamentoMaquinaReaisKg)}/kg</p>
-                            <p>Consumíveis: {fmtMoney(linhaCalc.processamentoConsumiveisReaisKg)}/kg</p>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    ) : (
-                      <div className={`grid gap-3 sm:grid-cols-2 ${isMicroverdes ? "lg:grid-cols-2" : "lg:grid-cols-3"}`}>
-                        <Card>
-                          <CardHeader className="pb-1">
-                            <CardTitle className="text-xs text-muted-foreground">Processamento MO</CardTitle>
-                          </CardHeader>
-                          <CardContent className="text-lg font-semibold tabular-nums">
-                            {fmtMoney(linhaCalc.processamentoMoReaisUn)}/un
-                            {kgRef != null ? (
-                              <p className="text-xs font-normal text-muted-foreground mt-1">
-                                ≈ {fmtMoney(linhaCalc.processamentoMoReaisKg)}/kg
-                                {isFlores
-                                  ? ` (ref. ${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(rendimentoUnidadesPorKg(kgRef) ?? 0)} potes/kg)`
-                                  : ` (ref. ${kgRef} kg/un)`}
-                              </p>
-                            ) : null}
-                          </CardContent>
-                        </Card>
-                        <Card>
-                          <CardHeader className="pb-1">
-                            <CardTitle className="text-xs text-muted-foreground">
-                              {isFlores
-                                ? "MO seleção + embalagem → ficha"
-                                : "MO colheita + embalagem → ficha"}
-                            </CardTitle>
-                          </CardHeader>
-                          <CardContent className="text-lg font-semibold tabular-nums text-emerald-700">
-                            {fmtMoney(linhaCalc.processamentoReaisUn)}/un
-                            {kgRef != null ? (
-                              <p className="text-xs font-normal text-emerald-800/80 mt-1">
-                                ≈ {fmtMoney(linhaCalc.processamentoReaisKg)}/kg
-                              </p>
-                            ) : (
-                              <p className="text-xs font-normal text-amber-700 mt-1">
-                                {isFlores
-                                  ? "Informe rendimento (potes/kg) no passo Base para ver R$/kg"
-                                  : "Informe kg/un no passo Base para ver R$/kg"}
-                              </p>
-                            )}
-                          </CardContent>
-                        </Card>
-                      </div>
-                    )}
-                  </>
+                  <section className="space-y-4 rounded-lg border bg-muted/20 p-4">
+                    <div>
+                      <p className="text-sm font-medium">Processo completo por unidade{kg > 0 ? " · " + (kg * 1000).toLocaleString("pt-BR") + " g" : ""}</p>
+                      <p className="text-2xl font-semibold tabular-nums text-emerald-800 dark:text-emerald-300">{fmtMoney(resumo.total)}</p>
+                      {linhaCalc.processamentoLinhaMolhadaReaisKg > 0 && (
+                        <p className="text-xs text-muted-foreground">Inclui lavagem a {fmtMoney(linhaCalc.processamentoLinhaMolhadaReaisKg)}/kg.</p>
+                      )}
+                    </div>
+                    <dl className="flex flex-wrap gap-x-8 gap-y-3 border-t pt-3">
+                      {itens.map(([nome, valor]) => (
+                        (!isRotaColheitaEmbalagem || valor > 0) &&
+                        <div key={nome}>
+                          <dt className="text-xs text-muted-foreground">{nome}</dt>
+                          <dd className="text-sm font-semibold tabular-nums">{fmtMoney(valor)}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <p className="text-xs text-muted-foreground">
+                      Referência do modelo, sem matéria-prima, logística ou deduções de venda.
+                      A ficha considera o peso, o perfil e os ajustes de cada produto.
+                    </p>
+                  </section>
                 );
               })()}
               {linhaCalc.resumoCapacidade.kgHoraMaxMo != null ? (
@@ -1575,7 +1471,7 @@ export function CustosProcessoModeloWizard() {
                   </div>
                 </div>
               ) : null}
-              <div className="overflow-x-auto rounded-lg border">
+              {!isRotaColheitaEmbalagem && <div className="overflow-x-auto rounded-lg border">
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -1627,20 +1523,20 @@ export function CustosProcessoModeloWizard() {
                     ))}
                   </TableBody>
                 </Table>
-              </div>
+              </div>}
               <div className="grid gap-2 sm:grid-cols-3 text-sm">
                 {isRotaColheitaEmbalagem ? (
                   <>
                     <div>
                       <p className="text-muted-foreground text-xs">
-                        {isFlores ? "Seleção min/un" : "Colheita min/un"}
+                        {isFlores ? "Seleção" : "Colheita"}{integrada ? " e embalagem" : ""} (min/un)
                       </p>
                       <p className="font-semibold">{draft.linha.colheitaMinPorUn}</p>
                     </div>
-                    <div>
+                    {!integrada && <div>
                       <p className="text-muted-foreground text-xs">Embalagem min/un</p>
                       <p className="font-semibold">{draft.linha.embalagemMinPorUn}</p>
-                    </div>
+                    </div>}
                   </>
                 ) : (
                   <>
@@ -1668,165 +1564,116 @@ export function CustosProcessoModeloWizard() {
           ) : null}
 
           {step.id === "produtos" ? (
-            <div className="space-y-3">
+            <fieldset disabled={salvarMap.isPending || gerar.isPending} className="min-w-0 space-y-3">
               <div className="flex flex-wrap items-center gap-3">
-                <Switch checked={filtroSemFicha} onCheckedChange={setFiltroSemFicha} />
-                <Label className="font-normal text-sm">Só produtos sem ficha</Label>
+                <Select value={filtro} onValueChange={setFiltro}>
+                  <SelectTrigger className="w-full sm:w-64" aria-label="Filtrar vínculos"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="modelo">Deste processo ({linhas.filter(vinculada).length})</SelectItem>
+                    <SelectItem value="diferentes">Etapas diferentes neste processo</SelectItem>
+                    <SelectItem value="todos">Todos os produtos ({linhas.length})</SelectItem>
+                    <SelectItem value="sem">Sem ficha no catálogo</SelectItem>
+                    <SelectItem value="editadas">Alterações pendentes ({alteradas.length})</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Input value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar produto"
+                  placeholder="Buscar produto" className="sm:max-w-xs" />
               </div>
-              <div className="overflow-x-auto rounded-lg border max-h-[360px]">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Produto</TableHead>
-                      <TableHead>Modelo</TableHead>
-                      <TableHead>Perfil</TableHead>
-                      <TableHead>{isFlores ? "potes/kg" : "kg/un"}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {linhasVisiveis.map((l) => (
-                      <TableRow key={l.produtoComercialId}>
-                        <TableCell className="text-sm max-w-[180px] truncate">{l.nome}</TableCell>
-                        <TableCell>
-                          <Select
-                            value={l.processoModeloId || "__padrao__"}
-                            onValueChange={(v) => {
-                              const processoModeloId = v === "__padrao__" ? "" : v;
-                              const modeloSel =
-                                processoModeloId !== ""
-                                  ? modelos.find((m) => String(m.id) === processoModeloId)
-                                  : null;
-                              const vinculaMicroverdes =
-                                isMicroverdes &&
-                                (processoModeloId === String(draft.id) ||
-                                  modeloSel?.familia === "microverdes");
-                              const vinculaFlores =
-                                isFlores &&
-                                (processoModeloId === String(draft.id) ||
-                                  modeloSel?.familia === "flores");
-                              const kgFlores =
-                                draft.linha.kgPorUnidadeRef > 0
-                                  ? draft.linha.kgPorUnidadeRef
-                                  : FLORES_KG_POR_POTE_PADRAO;
-                              setLinhas((prev) =>
-                                prev.map((x) =>
-                                  x.produtoComercialId === l.produtoComercialId
-                                    ? {
-                                        ...x,
-                                        processoModeloId,
-                                        categoriaCusto: vinculaFlores
-                                          ? "flores"
-                                          : x.categoriaCusto,
-                                        perfilProcesso: vinculaMicroverdes
-                                          ? "microverde_embalagem"
-                                          : vinculaFlores
-                                            ? "colheita_embalagem"
-                                            : x.perfilProcesso,
-                                        modoCompraMp: vinculaFlores ? "kg" : x.modoCompraMp,
-                                        kgPorUnidade:
-                                          vinculaMicroverdes && !x.kgPorUnidade.trim()
-                                            ? "0.03"
-                                            : vinculaFlores && !x.kgPorUnidade.trim()
-                                              ? String(kgFlores)
-                                              : x.kgPorUnidade,
-                                      }
-                                    : x,
-                                ),
-                              );
-                            }}
-                          >
-                            <SelectTrigger className="h-8 text-xs">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="__padrao__">Padrão do projeto</SelectItem>
-                              {modelos.map((m) => (
-                                <SelectItem key={m.id} value={String(m.id)}>
-                                  {m.nome}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </TableCell>
-                        <TableCell>
-                          <Select
-                            value={l.perfilProcesso}
-                            onValueChange={(v) =>
-                              setLinhas((prev) =>
-                                prev.map((x) =>
-                                  x.produtoComercialId === l.produtoComercialId
-                                    ? { ...x, perfilProcesso: v as PerfilProcessoProduto }
-                                    : x,
-                                ),
-                              )
-                            }
-                          >
-                            <SelectTrigger className="h-8 text-xs">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {PERFIS_PROCESSO_PRODUTO.map((p) => (
-                                <SelectItem key={p} value={p}>
-                                  {LABEL_PERFIL_PROCESSO_PRODUTO[p]}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </TableCell>
-                        <TableCell>
-                          {isFlores ? (
-                            <Input
-                              className="h-8 w-20"
-                              inputMode="decimal"
-                              placeholder="17"
-                              value={(() => {
-                                const kg = parseOptDecimal(l.kgPorUnidade);
-                                const rend = kg != null && kg > 0 ? rendimentoUnidadesPorKg(kg) : null;
-                                return rend != null ? String(rend) : l.kgPorUnidade;
-                              })()}
-                              onChange={(e) => {
-                                const rend = parseOptDecimal(e.target.value);
-                                const kg =
-                                  rend != null && rend > 0
-                                    ? String(kgLiquidoPorUnidadeDeRendimentoKg(rend) ?? "")
-                                    : e.target.value;
-                                setLinhas((prev) =>
-                                  prev.map((x) =>
-                                    x.produtoComercialId === l.produtoComercialId
-                                      ? {
-                                          ...x,
-                                          kgPorUnidade: kg,
-                                          categoriaCusto: "flores",
-                                          modoCompraMp: "kg",
-                                        }
-                                      : x,
-                                  ),
-                                );
-                              }}
-                            />
-                          ) : (
-                            <Input
-                              className="h-8 w-20"
-                              inputMode="decimal"
-                              value={l.kgPorUnidade}
-                              onChange={(e) =>
-                                setLinhas((prev) =>
-                                  prev.map((x) =>
-                                    x.produtoComercialId === l.produtoComercialId
-                                      ? { ...x, kgPorUnidade: e.target.value }
-                                      : x,
-                                  ),
-                                )
-                              }
-                            />
-                          )}
-                        </TableCell>
+              <p className="text-xs text-muted-foreground">
+                O status compara as etapas gravadas com o modelo vigente. Diferenças podem ser ajustes manuais.
+                O peso do vínculo vale para novas fichas e não altera o peso de fichas existentes.
+              </p>
+              {produtosQuery.isLoading ? <p>Carregando produtos…</p> : produtosQuery.isError ? (
+                <p role="alert">Não foi possível carregar os produtos. <Button variant="link" onClick={() => void produtosQuery.refetch()}>Tentar novamente</Button></p>
+              ) : !linhasVisiveis.length ? (
+                <p className="text-sm text-muted-foreground">Nenhum produto neste filtro.</p>
+              ) : (
+                <div className="overflow-auto rounded-lg border max-h-[420px]">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Produto e ficha</TableHead>
+                        <TableHead>Modelo</TableHead>
+                        <TableHead>Perfil</TableHead>
+                        <TableHead>kg/un</TableHead>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </div>
+                    </TableHeader>
+                    <TableBody>
+                      {linhasVisiveis.map((l) => {
+                        const modelo = l.processoModeloId ? modelos.find((m) => m.id === Number(l.processoModeloId)) : padrao;
+                        const simples = modelo && familiaUsaRotaColheitaEmbalagem(modelo.familia);
+                        const kg = parseOptDecimal(l.kgPorUnidade);
+                        return (
+                          <TableRow key={l.produtoComercialId}>
+                            <TableCell className="whitespace-normal min-w-[180px]">
+                              <p className="font-medium">{l.nome}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {l.semFicha ? "Sem ficha" : l.fichaAtiva ? "Ficha ativa" : "Ficha inativa"}
+                                {!l.semFicha && (l.etapasDivergentes == null ? " · Sem modelo" : l.etapasDivergentes ? " · Etapas diferentes" : " · Segue o modelo")}
+                              </p>
+                              {alteradas.includes(l) && <Badge variant="outline">Alterado</Badge>}
+                            </TableCell>
+                            <TableCell>
+                              <Select value={l.processoModeloId || "__padrao__"} onValueChange={(v) => {
+                                const id = v === "__padrao__" ? "" : v;
+                                const alvo = id ? modelos.find((m) => m.id === Number(id)) : padrao;
+                                const patch: Partial<LinhaMap> = { processoModeloId: id };
+                                if (alvo?.familia === "flores") {
+                                  patch.categoriaCusto = "flores";
+                                  patch.perfilProcesso = "colheita_embalagem";
+                                  patch.modoCompraMp = "kg";
+                                } else if (alvo?.familia === "microverdes") {
+                                  patch.categoriaCusto = l.categoriaCusto === "mix" ? "mix" : "microverde";
+                                  patch.perfilProcesso = "microverde_embalagem";
+                                } else {
+                                  if (l.categoriaCusto === "flores" || l.categoriaCusto === "microverde") patch.categoriaCusto = "outros";
+                                  if (l.perfilProcesso === "microverde_embalagem") patch.perfilProcesso = "colheita_embalagem";
+                                }
+                                editar(l, patch);
+                              }}>
+                                <SelectTrigger className="h-9 min-w-40 text-xs" aria-label={"Modelo de " + l.nome}><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="__padrao__">Seguir padrão do projeto</SelectItem>
+                                  {modelos.map((m) => (
+                                    <SelectItem key={m.id} value={String(m.id)}>{m.nome.replace(/\s*\(padrão\)$/i, "")}{m.isDefault ? " · fixo" : ""}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </TableCell>
+                            <TableCell>
+                              {simples ? (
+                                <span className="text-xs">{modelo.familia === "flores" ? "Seleção e embalagem" : "Colheita e embalagem"}</span>
+                              ) : (
+                                <Select value={l.perfilProcesso} onValueChange={(v) => editar(l, { perfilProcesso: v as PerfilProcessoProduto })}>
+                                  <SelectTrigger className="h-9 min-w-48 text-xs" aria-label={"Perfil de " + l.nome}><SelectValue /></SelectTrigger>
+                                  <SelectContent>
+                                    {PERFIS_PROCESSO_PRODUTO.filter((p) => p !== "microverde_embalagem" || p === l.perfilProcesso).map((p) => (
+                                      <SelectItem key={p} value={p}>{LABEL_PERFIL_PROCESSO_PRODUTO[p]}</SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              <Input className="h-9 w-24" inputMode="decimal" aria-label={"kg/un de " + l.nome}
+                                value={l.kgPorUnidade} onChange={(e) => editar(l, { kgPorUnidade: e.target.value })}
+                                aria-invalid={pesoIncorreto(l)} />
+                              {modelo?.familia === "flores" && kg != null && kg > 0 && (
+                                <span className="text-xs text-muted-foreground">{(1 / kg).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} potes/kg</span>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+              {pesoInvalido && <p role="alert" className="text-sm text-destructive">Informe um peso positivo ou deixe o campo vazio.</p>}
+              {ocultas > 0 && <Button variant="link" onClick={() => { setFiltro("editadas"); setBusca(""); }}>
+                Revisar alterações ocultas pelo filtro ({ocultas})
+              </Button>}
+            </fieldset>
           ) : null}
 
           <div className="flex flex-wrap justify-between gap-2 pt-2 border-t">
@@ -1838,10 +1685,11 @@ export function CustosProcessoModeloWizard() {
               <ChevronLeft className="h-4 w-4 mr-1" /> Anterior
             </Button>
             <div className="flex flex-wrap gap-2">
-              {draft.id && !draft.isDefault ? (
+              {step.id === "modelo" && draft.id && !draft.isDefault ? (
                 <Button
                   variant="destructive"
                   size="sm"
+                  disabled={excluirModelo.isPending || salvarModelo.isPending || !!alteradas.length}
                   onClick={() => {
                     if (window.confirm(`Excluir «${draft.nome}»?`)) {
                       excluirModelo.mutate({ id: draft.id! });
@@ -1851,44 +1699,37 @@ export function CustosProcessoModeloWizard() {
                   <Trash2 className="h-3 w-3 mr-1" /> Excluir
                 </Button>
               ) : null}
-              <Button
+              {step.id !== "produtos" && <Button
                 variant="secondary"
-                onClick={() => salvarModelo.mutate(draftToPayload(draft))}
-                disabled={salvarModelo.isPending || !draft.nome.trim()}
+                onClick={() => {
+                  if (draft.isDefault && padrao && padrao.id !== draft.id &&
+                    !window.confirm(`Trocar o padrão de ${padrao.nome} para ${draft.nome}? Isso afeta os produtos sem modelo fixo.`)) return;
+                  salvarModelo.mutate(draftToPayload(draft));
+                }}
+                disabled={salvarModelo.isPending || excluirModelo.isPending || !draft.nome.trim() || !insumosValidos || !!alteradas.length}
               >
                 <Save className="h-4 w-4 mr-1" />
                 Salvar modelo
-              </Button>
+              </Button>}
               {step.id === "produtos" ? (
                 <>
+                  {Object.keys(edicoes).length > 0 && (
+                    <Button variant="ghost" disabled={salvarMap.isPending} onClick={() => setEdicoes({})}>Descartar edições</Button>
+                  )}
                   <Button
-                    variant="outline"
-                    onClick={() =>
-                      salvarMap.mutate({
-                        itens: linhas.map((l) => ({
-                          produtoComercialId: l.produtoComercialId,
-                          categoriaCusto: l.categoriaCusto,
-                          perfilProcesso: l.perfilProcesso,
-                          kgPorUnidade: parseOptDecimal(l.kgPorUnidade),
-                          modoCompraMp: l.modoCompraMp,
-                          processoModeloId: l.processoModeloId
-                            ? Number(l.processoModeloId)
-                            : null,
-                        })),
-                      })
-                    }
+                    disabled={!alteradas.length || !!ocultas || pesoInvalido || salvarMap.isPending || gerar.isPending || !produtosQuery.isSuccess}
+                    onClick={() => salvarMap.mutate({
+                      itens: alteradas.map((l) => ({ anterior: l.original, novo: vinculoDaLinha(l) })),
+                    })}
                   >
-                    Salvar vínculos
+                    {salvarMap.isPending ? "Salvando…" : "Salvar vínculos (" + alteradas.length + ")"}
                   </Button>
-                  <Button
-                    onClick={() => {
-                      const ids = linhasVisiveis.map((l) => l.produtoComercialId);
-                      gerar.mutate({ produtoIds: ids.length ? ids : undefined });
-                    }}
-                    disabled={gerar.isPending}
-                  >
-                    <Cog className="h-4 w-4 mr-1" /> Gerar fichas
-                  </Button>
+                  {semFichaVisiveis.length > 0 && (
+                    <Button variant="outline" disabled={gerar.isPending || salvarMap.isPending || !!alteradas.length || pesoInvalido}
+                      onClick={() => gerar.mutate({ somenteAusentes: true, produtoIds: semFichaVisiveis.map((l) => l.produtoComercialId) })}>
+                      <Cog className="h-4 w-4 mr-1" /> Gerar fichas ausentes ({semFichaVisiveis.length})
+                    </Button>
+                  )}
                 </>
               ) : stepIdx < steps.length - 1 ? (
                 <Button onClick={() => setStepIdx((i) => Math.min(steps.length - 1, i + 1))}>

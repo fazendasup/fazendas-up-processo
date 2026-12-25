@@ -1,3 +1,7 @@
+import { and, eq } from "drizzle-orm";
+import { TRPCError } from "@trpc/server";
+import { custosProdutosComercialMap, custosProdutosEtapas, custosProdutosFichas } from "../drizzle/schema";
+import { getDb } from "./db";
 import type { CategoriaProdutoCusto, TipoEtapaProcesso } from "@shared/custosProduto";
 import type { RegimeMoEtapa } from "@shared/custosMoEquipe";
 import { mapaCustoHoraProcessamento } from "@shared/custosMoEquipe";
@@ -8,6 +12,8 @@ import {
   etapasProcessoPadraoParaPerfil,
   inferirPerfilDeEtapas,
   mapeamentoEfetivoParaCalculo,
+  mesmaRotaDeCusto,
+  mesmoVinculoDeCusto,
   perfilTemProcessamentoIndustrial,
   sugerirMapeamentoProduto,
   type CustosProdutoProcessoConfig,
@@ -37,11 +43,11 @@ function etapaSignature(etapas: EtapaPersist[]): string {
     etapas.map((e) => ({
       t: e.tipo,
       n: e.nome,
-      u: e.custoPorUnidade,
-      kg: e.custoPorKgProcessado,
-      p: e.custoPercentual,
-      m: e.minutosPorUnidade,
-      r: e.regimeMo,
+      u: numOuNull(e.custoPorUnidade),
+      kg: numOuNull(e.custoPorKgProcessado, 8),
+      p: numOuNull(e.custoPercentual, 4),
+      m: numOuNull(e.minutosPorUnidade, 4),
+      r: e.regimeMo ?? "qualquer",
     })),
   );
 }
@@ -59,10 +65,12 @@ function etapasPadraoParaPersist(etapas: EtapaProcessoPadrao[]): EtapaPersist[] 
   }));
 }
 
-function numOuNull(v: string | number | null | undefined): number | null {
+/** Compara na precisão DECIMAL de cada coluna de custos_produtos_etapas. */
+function numOuNull(v: string | number | null | undefined, casas = 6): number | null {
   if (v == null || v === "") return null;
   const n = Number(v);
-  return Number.isFinite(n) ? Math.round(n * 1e6) / 1e6 : null;
+  const escala = 10 ** casas;
+  return Number.isFinite(n) ? Math.round(n * escala) / escala : null;
 }
 
 function chaveEtapa(e: EtapaPersist): string {
@@ -76,9 +84,9 @@ function valoresEtapaIguais(a: EtapaPersist, b: EtapaPersist): boolean {
   return (
     chaveEtapa(a) === chaveEtapa(b) &&
     numOuNull(a.custoPorUnidade) === numOuNull(b.custoPorUnidade) &&
-    numOuNull(a.custoPorKgProcessado) === numOuNull(b.custoPorKgProcessado) &&
-    numOuNull(a.custoPercentual) === numOuNull(b.custoPercentual) &&
-    numOuNull(a.minutosPorUnidade) === numOuNull(b.minutosPorUnidade) &&
+    numOuNull(a.custoPorKgProcessado, 8) === numOuNull(b.custoPorKgProcessado, 8) &&
+    numOuNull(a.custoPercentual, 4) === numOuNull(b.custoPercentual, 4) &&
+    numOuNull(a.minutosPorUnidade, 4) === numOuNull(b.minutosPorUnidade, 4) &&
     (a.regimeMo ?? "qualquer") === (b.regimeMo ?? "qualquer")
   );
 }
@@ -184,9 +192,9 @@ export async function etapasProcessoAoVivoParaFicha(
   let perfil: PerfilProcessoProduto;
   let categoria: CategoriaProdutoCusto;
   let modeloId: number | null;
+  let nomeProduto = ficha.nome;
 
   if (ficha.produtoComercialId) {
-    let prodNome = ficha.nome;
     let prodCat: string | null = null;
     try {
       const prisma = getComercialPrisma();
@@ -195,13 +203,13 @@ export async function etapasProcessoAoVivoParaFicha(
         select: { nome: true, categoria: true },
       });
       if (p) {
-        prodNome = p.nome;
+        nomeProduto = p.nome;
         prodCat = p.categoria;
       }
     } catch {
       /* comercial opcional */
     }
-    const m = resolverMapeamentoEfetivo(ficha.produtoComercialId, prodNome, prodCat, map);
+    const m = resolverMapeamentoEfetivo(ficha.produtoComercialId, nomeProduto, prodCat, map);
     perfil = m.perfilProcesso;
     categoria = m.categoriaCusto;
     modeloId = modeloIdDoMapeamento(m, defaultModeloId);
@@ -227,16 +235,6 @@ export async function etapasProcessoAoVivoParaFicha(
 
   const kgFicha = Number(ficha.kgBrutoPorUnidade);
   const kg = Number.isFinite(kgFicha) && kgFicha > 0 ? kgFicha : null;
-  const nomeProduto = ficha.produtoComercialId
-    ? (
-        await getComercialPrisma()
-          .produtoComercial.findUnique({
-            where: { id: ficha.produtoComercialId },
-            select: { nome: true },
-          })
-          .catch(() => null)
-      )?.nome ?? ficha.nome
-    : ficha.nome;
 
   if (modeloId == null) {
     const config = await getProcessoConfig(projetoId);
@@ -362,6 +360,112 @@ export function etapasDbEquivalemAoModelo(
   return etapaSignature(rowsToPersist(etapasDb)) === etapaSignature(etapasPadraoParaPersist(esperadas));
 }
 
+/** Resolve o modelo e a exceção de peso da mesma forma na conferência e na troca de vínculo. */
+export function etapasDoVinculo(
+  mapa: MapeamentoProdutoComercial,
+  modelos: ProcessoModeloRecord[],
+  mapaHora: ReturnType<typeof mapaCustoHoraProcessamento>,
+  nome: string,
+  kgFicha: string | null,
+) {
+  const modelo = mapa.processoModeloId == null
+    ? modelos.find((m) => m.isDefault) ?? modelos[0]
+    : modelos.find((m) => m.id === mapa.processoModeloId);
+  if (!modelo) return null;
+  return ajustarEtapasAlhoDescascado(
+    etapasEsperadasParaMapeamento(mapa.perfilProcesso, mapa.categoriaCusto, modelo, mapaHora),
+    nome,
+    Number(kgFicha) || null,
+  );
+}
+
+export function etapasParaTrocaDeVinculo(
+  etapas: CustoProdutoEtapaRow[],
+  anteriores: EtapaProcessoPadrao[],
+  novas: EtapaProcessoPadrao[],
+) {
+  const atuais = rowsToPersist(etapas);
+  const destino = etapasPadraoParaPersist(novas);
+  // Uma ficha padrão recebe a ordem exata do destino (lavagem antes da embalagem).
+  const depois = etapasDbEquivalemAoModelo(etapas, anteriores)
+    ? destino
+    : mesclarEtapasComMudancaModelo(atuais, etapasPadraoParaPersist(anteriores), destino);
+  return etapaSignature(atuais) === etapaSignature(depois) ? null : depois;
+}
+
+/** Salvar vínculos não é uma ressincronização geral. Não toca nos componentes nem em outros produtos. */
+export async function salvarVinculosAlterados(
+  projetoId: number,
+  itens: { anterior: MapeamentoProdutoComercial; novo: MapeamentoProdutoComercial }[],
+) {
+  if (itens.some(({ anterior, novo }) => anterior.produtoComercialId !== novo.produtoComercialId)) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "O produto do vínculo não pode ser trocado." });
+  }
+  const alterados = itens
+    .filter(({ anterior, novo }) => !mesmoVinculoDeCusto(anterior, novo))
+    .sort((a, b) => a.novo.produtoComercialId.localeCompare(b.novo.produtoComercialId));
+  if (!alterados.length) return { total: 0, fichasSync: { atualizadas: 0 } };
+  const db = await getDb();
+  if (!db) throw new Error("Banco indisponível");
+  const ids = alterados.map(({ novo }) => novo.produtoComercialId);
+  const [modelos, mapaHora, produtos] = await Promise.all([
+    modelosDb.listProcessoModelos(projetoId),
+    mapaHoraProjeto(projetoId),
+    getComercialPrisma().produtoComercial.findMany({
+      where: { id: { in: ids }, ativo: true },
+      select: { id: true, nome: true, categoria: true },
+    }),
+    mapDb.ensureCustosProdutoComercialMapTable(),
+    custosProdutoDb.ensureCustosProdutosTables(),
+  ]);
+  const porId = new Map(produtos.map((p) => [p.id, p]));
+  if (porId.size !== ids.length) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "Produto inativo, inexistente ou repetido. Recarregue a lista." });
+  }
+  return db.transaction(async (tx) => {
+    let atualizadas = 0;
+    for (const { anterior, novo } of alterados) {
+      const id = novo.produtoComercialId;
+      const produto = porId.get(id)!;
+      const [row] = await tx.select().from(custosProdutosComercialMap).where(and(
+        eq(custosProdutosComercialMap.projetoId, projetoId),
+        eq(custosProdutosComercialMap.produtoComercialId, id),
+      )).for("update");
+      const salvo = row ? mapDb.mapeamentoDaLinha(row) : sugerirMapeamentoProduto(id, produto.nome, produto.categoria);
+      if (!mesmoVinculoDeCusto(salvo, anterior)) {
+        throw new TRPCError({ code: "CONFLICT", message: `O vínculo de ${produto.nome} mudou. Recarregue antes de salvar.` });
+      }
+      if (novo.processoModeloId != null && !modelos.some((m) => m.id === novo.processoModeloId)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Modelo não encontrado neste projeto." });
+      }
+      const valores = mapDb.valoresMapeamento(novo);
+      await tx.insert(custosProdutosComercialMap)
+        .values({ projetoId, produtoComercialId: id, ...valores })
+        .onDuplicateKeyUpdate({ set: valores });
+      if (mesmaRotaDeCusto(salvo, novo)) continue;
+      const fichas = await tx.select().from(custosProdutosFichas).where(and(
+        eq(custosProdutosFichas.projetoId, projetoId),
+        eq(custosProdutosFichas.produtoComercialId, id),
+      )).for("update");
+      for (const ficha of fichas) {
+        const origem = etapasDoVinculo(salvo, modelos, mapaHora, produto.nome, ficha.kgBrutoPorUnidade);
+        const destino = etapasDoVinculo(novo, modelos, mapaHora, produto.nome, ficha.kgBrutoPorUnidade);
+        if (!origem || !destino) {
+          throw new TRPCError({ code: "CONFLICT", message: `Revise o modelo de ${produto.nome} antes de salvar.` });
+        }
+        const filtro = eq(custosProdutosEtapas.fichaId, ficha.id);
+        const atuais = await tx.select().from(custosProdutosEtapas).where(filtro).for("update");
+        const etapas = etapasParaTrocaDeVinculo(atuais, origem, destino);
+        if (!etapas) continue;
+        await tx.delete(custosProdutosEtapas).where(filtro);
+        if (etapas.length) await tx.insert(custosProdutosEtapas).values(etapas.map((e) => ({ ...e, fichaId: ficha.id })));
+        atualizadas++;
+      }
+    }
+    return { total: alterados.length, fichasSync: { atualizadas } };
+  });
+}
+
 function modeloIdDoMapeamento(
   m: MapeamentoProdutoComercial,
   defaultModeloId: number | null,
@@ -382,6 +486,8 @@ export async function sincronizarFichasComModeloProcesso(
     isDefault: boolean;
     /** Versão do modelo antes de salvar: preserva etapas ajustadas à mão nas fichas. */
     modeloAnterior?: ProcessoModeloRecord | null;
+    /** Para quem herda o padrão, a origem pode ser outro modelo. */
+    padraoAnterior?: ProcessoModeloRecord | null;
   },
 ): Promise<SyncModeloFichasResult> {
   await custosProdutoDb.ensureCustosProdutosTables();
@@ -434,6 +540,7 @@ export async function sincronizarFichasComModeloProcesso(
     const etapasAtuais = etapByFicha.get(ficha.id) ?? [];
     let perfil: PerfilProcessoProduto;
     let categoria: CategoriaProdutoCusto;
+    let anterior = opts.padraoAnterior ?? opts.modeloAnterior;
 
     if (ficha.produtoComercialId) {
       const prod = produtoById.get(ficha.produtoComercialId);
@@ -444,6 +551,7 @@ export async function sincronizarFichasComModeloProcesso(
         map,
       );
       if (modeloIdDoMapeamento(m, defaultModeloId) !== opts.processoModeloId) continue;
+      if (m.processoModeloId != null) anterior = opts.modeloAnterior;
       perfil = m.perfilProcesso;
       categoria = m.categoriaCusto;
     } else if (opts.isDefault) {
@@ -464,23 +572,18 @@ export async function sincronizarFichasComModeloProcesso(
       nomeProduto,
       kg,
     );
-    const antes = rowsToPersist(etapasAtuais);
-    const novas = etapasPadraoParaPersist(esperadas);
-    const depois = opts.modeloAnterior
-      ? mesclarEtapasComMudancaModelo(
-          antes,
-          etapasPadraoParaPersist(
-            ajustarEtapasAlhoDescascado(
-              etapasEsperadasParaMapeamento(perfil, categoria, opts.modeloAnterior, mapaHora),
-              nomeProduto,
-              kg,
-            ),
+    const depois = anterior
+      ? etapasParaTrocaDeVinculo(
+          etapasAtuais,
+          ajustarEtapasAlhoDescascado(
+            etapasEsperadasParaMapeamento(perfil, categoria, anterior, mapaHora),
+            nomeProduto,
+            kg,
           ),
-          novas,
+          esperadas,
         )
-      : novas;
-
-    if (etapaSignature(antes) === etapaSignature(depois)) continue;
+      : etapasDbEquivalemAoModelo(etapasAtuais, esperadas) ? null : etapasPadraoParaPersist(esperadas);
+    if (!depois) continue;
 
     const componentes = (compByFicha.get(ficha.id) ?? []).map(componenteToInsert);
     await custosProdutoDb.replaceComponentesEtapas(ficha.id, componentes, depois);

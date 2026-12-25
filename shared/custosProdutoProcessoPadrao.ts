@@ -97,6 +97,16 @@ export type MapeamentoProdutoComercial = {
   processoModeloId: number | null;
 };
 
+export function mesmaRotaDeCusto(a: MapeamentoProdutoComercial, b: MapeamentoProdutoComercial) {
+  return a.processoModeloId === b.processoModeloId &&
+    a.categoriaCusto === b.categoriaCusto && a.perfilProcesso === b.perfilProcesso;
+}
+
+export function mesmoVinculoDeCusto(a: MapeamentoProdutoComercial, b: MapeamentoProdutoComercial) {
+  return a.produtoComercialId === b.produtoComercialId && mesmaRotaDeCusto(a, b) &&
+    a.kgPorUnidade === b.kgPorUnidade && a.modoCompraMp === b.modoCompraMp;
+}
+
 export function perfilUsaLavagemKg(perfil: PerfilProcessoProduto): boolean {
   return perfil === "lavagem_embalagem" || perfil === "lavagem_corte_embalagem";
 }

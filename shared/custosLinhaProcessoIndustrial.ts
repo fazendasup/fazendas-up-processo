@@ -266,6 +266,7 @@ export const LINHA_ETAPA_CAMPO_OPERADOR: Record<
   Colheita: "colheitaOperadorIds",
   Seleção: "colheitaOperadorIds",
   Desfolhagem: "desfolhagemOperadorIds",
+  Descasque: "desfolhagemOperadorIds",
   "Pré-lavagem": "preLavagemOperadorIds",
   Lavagem: "lavagemOperadorIds",
   Enxague: "enxagueOperadorIds",
@@ -731,7 +732,7 @@ function moTotalOperadoresParalelos(
   return {
     mo: round4(total),
     custoHoraUsado: horas.every((h) => h === horas[0]) ? horas[0]! : null,
-    regimeMo: regimes.size === 1 ? [...regimes][0]! : null,
+    regimeMo: regimes.size === 1 ? operadores[0]!.regimeMo : null,
   };
 }
 
@@ -836,6 +837,7 @@ export function calcularLinhaProcessoIndustrial(
     minPorUn: 0,
     moReaisPorKg: null,
     maquinaReaisPorKg: null,
+    maquinaReaisPorUn: null,
     consumiveisReaisPorKg: null,
     moReaisPorUn: null,
     reaisPorKg: null,
@@ -1098,7 +1100,7 @@ export function calcularLinhaProcessoIndustrial(
     moEmb,
     "Manual",
   );
-  etapas.push(embalagemEtapa);
+  if (input.embalagemMinPorUn > 0) etapas.push(embalagemEtapa);
 
   let selagemEtapa: EtapaLinhaBreakdown = {
     nome: "Selagem",
@@ -1163,22 +1165,14 @@ export function calcularLinhaProcessoIndustrial(
   }
 
   const resumoCapacidade = calcularResumoCapacidadeLinha(etapas);
+  if (preKgH != null && lavKgH != null && preKgH > lavKgH) {
+    alertas.push(`Pré-lavagem: ${round4(preKgH)} kg/h. A lavagem limita a passagem a ${round4(lavKgH)} kg/h.`);
+  }
   if (resumoCapacidade.kgHoraMaxMo != null) {
-    for (const [nome, kgNominal, efPct] of [
-      [
-        "Pré-lavagem",
-        input.preLavagemKgHora * Math.max(1, input.preLavagemOperadorIds.length),
-        input.preLavagemEficienciaPct,
-      ],
-      [
-        "Lavagem",
-        input.lavagemUsaMo
-          ? input.lavagemKgHora * Math.max(1, input.lavagemOperadorIds.length)
-          : input.lavagemKgHora,
-        input.lavagemEficienciaPct,
-      ],
+    for (const [nome, kgEf] of [
+      ["Pré-lavagem", preKgH],
+      ["Lavagem", lavKgH],
     ] as const) {
-      const kgEf = kgHoraEfetivo(kgNominal, efPct);
       if (kgEf != null && kgEf > resumoCapacidade.kgHoraMaxMo * 1.15) {
         alertas.push(
           `${nome} (~${round4(kgEf)} kg/h) pode exceder a capacidade de ${resumoCapacidade.operadorGargalo} (~${resumoCapacidade.kgHoraMaxMo} kg/h).`,
@@ -1242,6 +1236,26 @@ export function calcularLinhaProcessoIndustrial(
     resumoCapacidade,
     mapaHoraUsado: mapaUsado,
     alertas,
+  };
+}
+
+/** Rota completa de referência. Não soma valores por kg a valores unitários sem converter o peso. */
+export function resumoCustoProcesso(
+  calc: LinhaProcessoIndustrialResult,
+  kgPorUnidade: number,
+  embalagem: number,
+  etiqueta: number,
+) {
+  const kg = calc.processamentoLinhaMolhadaReaisKg > 0 ? kgPorUnidade : 0;
+  if (calc.processamentoLinhaMolhadaReaisKg > 0 && !(kg > 0)) return null;
+  const moKg = calc.etapas.reduce((n, e) => n + (e.moReaisPorKg ?? 0), 0);
+  const maquinaUn = calc.etapas.reduce((n, e) => n + (e.maquinaReaisPorUn ?? 0), 0);
+  const maoDeObra = calc.processamentoMoReaisUn + moKg * kg;
+  const maquinas = maquinaUn + calc.processamentoMaquinaReaisKg * kg;
+  const consumiveis = calc.processamentoConsumiveisReaisKg * kg;
+  return {
+    maoDeObra, maquinas, consumiveis, embalagem, etiqueta,
+    total: maoDeObra + maquinas + consumiveis + embalagem + etiqueta,
   };
 }
 
