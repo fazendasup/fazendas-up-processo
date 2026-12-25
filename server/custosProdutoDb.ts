@@ -1,4 +1,5 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { TRPCError } from "@trpc/server";
 import {
   custosProdutosComponentes,
   custosProdutosEtapas,
@@ -11,7 +12,20 @@ import {
   type InsertCustoProdutoFicha,
 } from "../drizzle/schema";
 import { getDb } from "./db";
-import { sql } from "drizzle-orm";
+
+function fichasDoCatalogo(projetoId: number) {
+  return and(eq(custosProdutosFichas.projetoId, projetoId), isNull(custosProdutosFichas.consolidadaEmFichaId));
+}
+
+function tratarConflitoProduto(err: unknown): never {
+  const causa = (err as { cause?: { code?: string; message?: string } })?.cause ?? err;
+  if (causa instanceof Error && /Duplicate entry.*uq_ficha_projeto_produto/i.test(causa.message)) {
+    throw new TRPCError({ code: "CONFLICT", message: "Este produto já tem uma ficha. Abra a ficha existente para editá-la." });
+  }
+  throw err;
+}
+
+let catalogoVerificado = false;
 
 function isMysqlDuplicateColumnError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
@@ -29,6 +43,7 @@ export async function ensureCustosProdutosTables(): Promise<void> {
   \`categoria\` varchar(32) NOT NULL DEFAULT 'outros',
   \`nome\` varchar(200) NOT NULL,
   \`produtoComercialId\` varchar(64) NULL,
+  \`consolidadaEmFichaId\` int NULL,
   \`unidadeVenda\` varchar(32) NOT NULL DEFAULT 'unidade',
   \`precoVendaReferencia\` decimal(14,2) NULL,
   \`precoCompraKg\` decimal(18,8) NULL,
@@ -45,6 +60,7 @@ export async function ensureCustosProdutosTables(): Promise<void> {
   \`createdAt\` timestamp NOT NULL DEFAULT (now()),
   \`updatedAt\` timestamp NOT NULL DEFAULT (now()) ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT \`custos_produtos_fichas_id\` PRIMARY KEY(\`id\`),
+  UNIQUE KEY \`uq_ficha_projeto_produto\` (\`projetoId\`, \`produtoComercialId\`),
   KEY \`idx_custos_prod_fichas_proj\` (\`projetoId\`)
 )`,
     `CREATE TABLE IF NOT EXISTS \`custos_produtos_componentes\` (
@@ -127,6 +143,21 @@ export async function ensureCustosProdutosTables(): Promise<void> {
       }
     }
   }
+  if (!catalogoVerificado) {
+    // O MySQL aceita várias fichas sem SKU (NULL), mas apenas uma por produto no projeto.
+    for (const [ddl, permitido] of [
+      ["ALTER TABLE custos_produtos_fichas ADD COLUMN consolidadaEmFichaId int NULL", "ER_DUP_FIELDNAME"],
+      ["ALTER TABLE custos_produtos_fichas ADD UNIQUE INDEX uq_ficha_projeto_produto (projetoId, produtoComercialId)", "ER_DUP_KEYNAME"],
+    ] as const) {
+      try {
+        await db.execute(sql.raw(ddl));
+      } catch (err) {
+        const mysql = err as { code?: string; cause?: { code?: string } };
+        if ((mysql.cause?.code ?? mysql.code) !== permitido) throw err;
+      }
+    }
+    catalogoVerificado = true;
+  }
   try {
     await db.execute(
       sql.raw("ALTER TABLE `custos_produtos_etapas` ADD COLUMN `custoPercentual` decimal(8,4) NULL"),
@@ -166,7 +197,7 @@ export async function listCustosProdutoFichas(projetoId: number): Promise<CustoP
   return db
     .select()
     .from(custosProdutosFichas)
-    .where(eq(custosProdutosFichas.projetoId, projetoId))
+    .where(fichasDoCatalogo(projetoId))
     .orderBy(asc(custosProdutosFichas.ordem), asc(custosProdutosFichas.nome));
 }
 
@@ -180,7 +211,7 @@ export async function getCustoProdutoFichaById(
   const rows = await db
     .select()
     .from(custosProdutosFichas)
-    .where(and(eq(custosProdutosFichas.projetoId, projetoId), eq(custosProdutosFichas.id, id)))
+    .where(and(fichasDoCatalogo(projetoId), eq(custosProdutosFichas.id, id)))
     .limit(1);
   return rows[0];
 }
@@ -211,8 +242,20 @@ export async function insertCustoProdutoFicha(data: InsertCustoProdutoFicha): Pr
   await ensureCustosProdutosTables();
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  const res = await db.insert(custosProdutosFichas).values(data);
+  const res = await db.insert(custosProdutosFichas).values(data).catch(tratarConflitoProduto);
   return Number(res[0].insertId);
+}
+
+export async function atualizarNomeFichaVinculada(
+  projetoId: number, id: number, produtoComercialId: string, nome: string,
+) {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.update(custosProdutosFichas).set({ nome }).where(and(
+    fichasDoCatalogo(projetoId),
+    eq(custosProdutosFichas.id, id),
+    eq(custosProdutosFichas.produtoComercialId, produtoComercialId),
+  ));
 }
 
 export async function updateCustoProdutoFicha(
@@ -225,7 +268,8 @@ export async function updateCustoProdutoFicha(
   await db
     .update(custosProdutosFichas)
     .set(data)
-    .where(and(eq(custosProdutosFichas.projetoId, projetoId), eq(custosProdutosFichas.id, id)));
+    .where(and(fichasDoCatalogo(projetoId), eq(custosProdutosFichas.id, id)))
+    .catch(tratarConflitoProduto);
 }
 
 export async function setAtivoTodasFichas(projetoId: number, ativo: boolean): Promise<void> {
@@ -235,7 +279,7 @@ export async function setAtivoTodasFichas(projetoId: number, ativo: boolean): Pr
   await db
     .update(custosProdutosFichas)
     .set({ ativo })
-    .where(eq(custosProdutosFichas.projetoId, projetoId));
+    .where(fichasDoCatalogo(projetoId));
 }
 
 export async function setAtivoFichasPorIds(
@@ -250,10 +294,13 @@ export async function setAtivoFichasPorIds(
   await db
     .update(custosProdutosFichas)
     .set({ ativo })
-    .where(and(eq(custosProdutosFichas.projetoId, projetoId), inArray(custosProdutosFichas.id, ids)));
+    .where(and(fichasDoCatalogo(projetoId), inArray(custosProdutosFichas.id, ids)));
 }
 
 export async function deleteCustoProdutoFicha(projetoId: number, id: number): Promise<void> {
+  if (!(await getCustoProdutoFichaById(projetoId, id))) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Ficha ausente ou já consolidada." });
+  }
   const db = await getDb();
   if (!db) throw new Error("Database not available");
   await db.delete(custosProdutosComponentes).where(eq(custosProdutosComponentes.fichaId, id));

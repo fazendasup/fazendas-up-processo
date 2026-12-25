@@ -911,6 +911,7 @@ function nomeFichaCopia(nome: string): string {
 function duplicarFichaForm(form: FichaForm): FichaForm {
   return {
     ...form,
+    produtoComercialId: "",
     compraSimulada: undefined,
     perdasZeradas: undefined,
     nome: nomeFichaCopia(form.nome),
@@ -1472,10 +1473,14 @@ function FichaEditor({
           </Select>
         </div>
         <div className="space-y-2 md:col-span-2">
-          <Label help="Se ficar em branco, a simulação e o cadastro usam o nome do SKU vinculado.">
+          <Label help="Fichas vinculadas usam o nome do catálogo comercial. Para uma ficha avulsa, informe o nome aqui.">
             Nome do produto (obrigatório)
           </Label>
-          <Input value={form.nome} onChange={(e) => setForm((f) => ({ ...f, nome: e.target.value }))} />
+          <Input
+            readOnly={!!form.produtoComercialId}
+            value={prodComercialAtual?.nome ?? form.nome}
+            onChange={(e) => setForm((f) => ({ ...f, nome: e.target.value }))}
+          />
         </div>
         <div className="space-y-2">
           <Label>Produto comercial (opcional)</Label>
@@ -1490,7 +1495,7 @@ function FichaEditor({
                 produtoComercialId: id,
                 compraSimulada: undefined,
                 perdasZeradas: undefined,
-                nome: f.nome.trim() || p?.nome?.trim() || "",
+                nome: p?.nome?.trim() || f.nome.trim(),
                 ...(m
                   ? {
                       ...patchCategoriaFicha(f, m.categoriaCusto as CategoriaProdutoCusto),

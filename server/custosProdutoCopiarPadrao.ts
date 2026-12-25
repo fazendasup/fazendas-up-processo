@@ -320,6 +320,7 @@ export async function copiarPadraoFichaCustos(
   const todasFichas = await dbConn.select().from(custosProdutosFichas);
   const porProjeto = new Map<number, CustoProdutoFichaRow[]>();
   for (const f of todasFichas) {
+    if (f.consolidadaEmFichaId != null) continue;
     const list = porProjeto.get(f.projetoId) ?? [];
     list.push(f);
     porProjeto.set(f.projetoId, list);
@@ -333,7 +334,7 @@ export async function copiarPadraoFichaCustos(
   let origemEncontradaComo: string | undefined;
   const variedadeCache = new Map<number, Awaited<ReturnType<typeof db.getAllVariedades>>>();
 
-  for (const [projetoId, fichas] of porProjeto) {
+  for (const [projetoId, fichas] of Array.from(porProjeto.entries())) {
     const origem = findOrigemCoentro(fichas);
     if (!origem) continue;
     origemEncontrada = true;

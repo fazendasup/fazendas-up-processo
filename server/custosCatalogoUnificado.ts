@@ -1,11 +1,10 @@
-import { chaveInsumo, ehMixReceita } from "@shared/custosInsumo";
+import { ehMixReceita } from "@shared/custosInsumo";
 import { gramasTotaisReceita, insumoAutoParaProduto } from "@shared/custosMixReceita";
 import { mapaCustoHoraProcessamento } from "@shared/custosMoEquipe";
 import type { TipoEtapaProcesso } from "@shared/custosProduto";
 import {
   etapasProcessoDeModelo,
   etapasProcessoPadraoParaPerfil,
-  produtoIndicaProcessamentoIndustrial,
   type EtapaProcessoPadrao,
 } from "@shared/custosProdutoProcessoPadrao";
 import type { InsertCustoProdutoEtapa } from "../drizzle/schema";
@@ -50,6 +49,33 @@ function extrairKgDoNome(nome: string): number | null {
   return null;
 }
 
+/** Compara a apresentação completa. A chave do insumo descartaria corte, peso e canal. */
+function apresentacao(nome: string) {
+  return nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/(\d),(\d)/g, "$1.$2")
+    .replace(/(\d)\s+(kg|g|gr)\b/g, "$1$2")
+    .replace(/[^a-z0-9.]+/g, " ").trim();
+}
+
+type FichaAvulsa = { nome: string; unidadeVenda: string; kgBrutoPorUnidade: string | null };
+
+export function fichaCompativelUnica<T extends FichaAvulsa>(
+  nome: string, fichas: T[], nomesComerciais: string[],
+): T | undefined {
+  const chave = apresentacao(nome);
+  const kg = extrairKgDoNome(nome);
+  const porKg = kg == null && /\bkg\b/i.test(nome);
+  if (!chave || nomesComerciais.filter(n => apresentacao(n) === chave).length !== 1) return;
+  const candidatas = fichas.filter(f => {
+    const avulsa = apresentacao(f.nome);
+    if (porKg && (f.unidadeVenda !== "kg" || (f.kgBrutoPorUnidade != null && Number(f.kgBrutoPorUnidade) !== 1))) return false;
+    if (kg != null && f.kgBrutoPorUnidade != null && Number(f.kgBrutoPorUnidade) !== kg) return false;
+    if (avulsa === chave) return true;
+    return porKg && `${avulsa} kg` === chave && !nomesComerciais.some(n => apresentacao(n) === avulsa);
+  });
+  return candidatas.length === 1 ? candidatas[0] : undefined;
+}
+
 function etapasPadraoParaDb(etapas: EtapaProcessoPadrao[]): Omit<InsertCustoProdutoEtapa, "fichaId">[] {
   return etapas.map((e, idx) => ({
     tipo: e.tipo as TipoEtapaProcesso,
@@ -89,7 +115,7 @@ async function sincronizarCatalogoComFichasCustoUnico(
   try {
     const prisma = getComercialPrisma();
     const rows = await prisma.produtoComercial.findMany({
-      where: { ativo: true, importadoOperacao: true },
+      where: { ativo: true, importadoOperacao: true, contaAzulProdutoId: { not: null } },
       select: {
         id: true,
         nome: true,
@@ -134,6 +160,15 @@ async function sincronizarCatalogoComFichasCustoUnico(
   let criadas = 0;
   let nomesAtualizados = 0;
 
+  // O ID é estável mesmo após uma alteração de nome no Conta Azul.
+  for (const p of produtos) {
+    const ficha = fichaPorProduto.get(p.id);
+    if (!ficha || !p.nome.trim() || ficha.nome === p.nome.trim()) continue;
+    await custosProdutoDb.atualizarNomeFichaVinculada(projetoId, ficha.id, p.id, p.nome.trim());
+    nomesAtualizados++;
+  }
+
+  const nomesComerciais = produtos.map(p => p.nome);
   const faltantes = produtos.filter((p) => !fichaPorProduto.has(p.id));
   if (faltantes.length > 0) {
     const [equipesRows, modoMo] = await Promise.all([
@@ -146,30 +181,20 @@ async function sincronizarCatalogoComFichasCustoUnico(
       const nomeLimpo = limparCodigoParenteses(p.nome);
       const temGramasNoNome = /\d+\s*(?:g|gr)\b/i.test(nomeLimpo);
 
-      // 1) Tenta adotar ficha órfã criada manualmente antes da importação do Conta Azul
-      if (!temGramasNoNome) {
-        const chaveProd = chaveInsumo(nomeLimpo, p.categoria);
-        const procProd = produtoIndicaProcessamentoIndustrial(nomeLimpo);
-        const candidata = orfas.find((f) => {
-          if (orfasUsadas.has(f.id)) return false;
-          if (/\d+\s*(?:g|gr)\b/i.test(f.nome)) return false;
-          return (
-            chaveInsumo(f.nome, f.categoria) === chaveProd &&
-            produtoIndicaProcessamentoIndustrial(f.nome) === procProd
-          );
+      const candidata = fichaCompativelUnica(
+        p.nome, orfas.filter(f => !orfasUsadas.has(f.id)), nomesComerciais,
+      );
+      if (candidata) {
+        orfasUsadas.add(candidata.id);
+        await custosProdutoDb.updateCustoProdutoFicha(projetoId, candidata.id, {
+          produtoComercialId: p.id,
+          nome: p.nome.trim(),
+          ...(candidata.precoVendaReferencia == null && p.precoBase != null
+            ? { precoVendaReferencia: String(p.precoBase) }
+            : {}),
         });
-        if (candidata) {
-          orfasUsadas.add(candidata.id);
-          await custosProdutoDb.updateCustoProdutoFicha(projetoId, candidata.id, {
-            produtoComercialId: p.id,
-            nome: p.nome.trim(),
-            ...(candidata.precoVendaReferencia == null && p.precoBase != null
-              ? { precoVendaReferencia: String(p.precoBase) }
-              : {}),
-          });
-          adotadas += 1;
-          continue;
-        }
+        adotadas += 1;
+        continue;
       }
 
       // 2) Cria ficha automática já integrada ao catálogo, insumo e receita

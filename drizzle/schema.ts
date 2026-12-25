@@ -1202,6 +1202,8 @@ export type InsertCustoProdutoComercialMap = typeof custosProdutosComercialMap.$
 export const custosProdutosFichas = mysqlTable("custos_produtos_fichas", {
   id: int("id").autoincrement().primaryKey(),
   projetoId: int("projetoId").notNull(),
+  /** Ficha legada preservada para histórico, fora do catálogo operacional. */
+  consolidadaEmFichaId: int("consolidadaEmFichaId"),
   tipo: mysqlEnum("tipo", ["producao_propria", "revenda_processada", "mix", "manual"])
     .notNull()
     .default("manual"),
@@ -1235,7 +1237,9 @@ export const custosProdutosFichas = mysqlTable("custos_produtos_fichas", {
   ativo: boolean("ativo").notNull().default(true),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-});
+}, (t) => ({
+  produtoPorProjeto: uniqueIndex("uq_ficha_projeto_produto").on(t.projetoId, t.produtoComercialId),
+}));
 
 /** Insumo comprado (vegetal, folha…): dono único do preço de compra e perdas padrão. */
 export const custosInsumos = mysqlTable("custos_insumos", {

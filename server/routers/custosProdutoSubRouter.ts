@@ -432,6 +432,7 @@ function fichaFakeFromInput(
   return {
     id: 0,
     projetoId: payload.projetoId,
+    consolidadaEmFichaId: null,
     tipo: payload.tipo ?? input.tipo,
     categoria: payload.categoria ?? input.categoria,
     nome: payload.nome,
@@ -545,6 +546,17 @@ export const custosProdutoSubRouter = router({
         throw new TRPCError({ code: "BAD_REQUEST", message: erroMp });
       }
       const payload = fichaPayload(pid, input);
+      if (input.id && !(await custosProdutoDb.getCustoProdutoFichaById(pid, input.id))) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Ficha ausente ou já consolidada. Atualize a lista." });
+      }
+      if (input.produtoComercialId) {
+        const produto = await getComercialPrisma().produtoComercial.findUnique({
+          where: { id: input.produtoComercialId },
+          select: { nome: true, contaAzulProdutoId: true },
+        });
+        if (!produto) throw new TRPCError({ code: "NOT_FOUND", message: "Produto comercial não encontrado." });
+        if (produto.contaAzulProdutoId) payload.nome = produto.nome.trim();
+      }
       const calcOpts = calcularFichaOptsFromInput(input);
       let fichaId = input.id;
       if (fichaId) {
