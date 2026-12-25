@@ -226,6 +226,8 @@ export type DetalheCustoLinha = {
 export type PrecoVendaMargem = {
   margemPct: number;
   precoVenda: number;
+  /** Na base de referenciaCompra. Zero = não cabe uma compra de R$ 0,01. */
+  precoCompraMaximo: number | null;
 };
 
 export type ResultadoCustoProduto = {
@@ -250,6 +252,8 @@ export type ResultadoCustoProduto = {
   margemLiquida: number | null;
   margemLiquidaPct: number | null;
   deducoesVenda: DeducoesVendaCalculo | null;
+  /** Em mixes e produção própria o teto é do material total por venda, não de um ingrediente. */
+  referenciaCompra: { base: ModoCompraMp | "material"; precoAtual: number } | null;
   /** Preço para atingir a margem líquida indicada (já considera imposto e taxa). */
   precosVendaPorMargem: PrecoVendaMargem[];
   alertas: string[];
@@ -467,10 +471,11 @@ export function custoEtapasProcesso(
   kgLiquidoPorUnidade: number | null,
   custoBase = 0,
   custoHoraMo?: CustoHoraPorRegime | null,
-): { custo: number; detalhes: DetalheCustoLinha[]; alertas: string[] } {
+): { custo: number; fatorMaterial: number; detalhes: DetalheCustoLinha[]; alertas: string[] } {
   const detalhes: DetalheCustoLinha[] = [];
   const alertas: string[] = [];
   let custo = 0;
+  let fatorMaterial = 1;
   for (const e of etapas) {
     const fixo = toNum(e.custoPorUnidadeFinal) ?? 0;
     const porKg = toNum(e.custoPorKgProcessado) ?? 0;
@@ -498,6 +503,8 @@ export function custoEtapasProcesso(
     const linha = fixo + variavel + percentual + moTempo;
     if (linha > 0) {
       custo += linha;
+      // Cada percentual incide sobre o subtotal, inclusive os percentuais anteriores.
+      fatorMaterial *= 1 + pct / 100;
       const suffix =
         moTempo > 0 && minutos > 0
           ? ` (${minutos} min${e.regimeMo && e.regimeMo !== "qualquer" ? ` · ${e.regimeMo.toUpperCase()}` : ""})`
@@ -505,7 +512,22 @@ export function custoEtapasProcesso(
       detalhes.push({ grupo: "processo", label: `${e.nome}${suffix}`, valor: linha });
     }
   }
-  return { custo, detalhes, alertas };
+  return { custo, fatorMaterial, detalhes, alertas };
+}
+
+/** Mantém a venda e o processo, variando só o preço de compra (com perdas e logística). */
+function tetoCompra(
+  precoCompra: number,
+  custoMaterialPorVenda: number,
+  fatorMaterial: number,
+  lucroAtual: number,
+  lucroAlvo: number,
+): number {
+  // O consumo efetivo já reflete rendimento, perdas e conversão da unidade vendida.
+  const consumo = custoMaterialPorVenda / precoCompra;
+  const limite = precoCompra + (lucroAtual - lucroAlvo) / (consumo * fatorMaterial);
+  // Não arredondar para cima: um centavo a mais pode derrubar a margem abaixo da meta.
+  return Math.max(0, Math.floor(limite * 100 + 1e-8) / 100);
 }
 
 /** Calcula custo total de uma ficha de produto. */
@@ -653,6 +675,21 @@ export function calcularCustoProduto(input: FichaCalculoInput): ResultadoCustoPr
     preco != null && preco > 0 && custoComDeducoes != null ? preco - custoComDeducoes : margemBruta;
   const margemLiquidaPct =
     margemLiquida != null && preco != null && preco > 0 ? (margemLiquida / preco) * 100 : null;
+  const baseVenda = input.unidadeVenda === "kg" && kgLiquidoPorUnidade && kgLiquidoPorUnidade > 0
+    ? kgLiquidoPorUnidade
+    : 1;
+  const materialPorVenda = custoMaterial / baseVenda;
+  const baseCompra = input.tipo === "mix" || input.tipo === "producao_propria" || input.componentes.length > 0
+    ? "material"
+    : input.modoCompraMp ?? "kg";
+  const precoAtual = baseCompra === "material"
+    ? materialPorVenda
+    : toNum(baseCompra === "kg" ? input.precoCompraKg : input.custoCompraUn);
+  const faltaPeso = !kgLiquidoPorUnidade && input.etapas.some((e) => (toNum(e.custoPorKgProcessado) ?? 0) > 0);
+  const referenciaCompra: ResultadoCustoProduto["referenciaCompra"] =
+    precoAtual != null && precoAtual > 0 && materialPorVenda > 0 && !faltaPeso
+      ? { base: baseCompra, precoAtual }
+      : null;
   const precosVendaPorMargem =
     custoPorUnidade != null
       ? MARGENS_ALVO_PRECO_VENDA.map((m) => ({
@@ -661,6 +698,10 @@ export function calcularCustoProduto(input: FichaCalculoInput): ResultadoCustoPr
             (deducoes
               ? precoVendaParaMargemLiquida(custoPorUnidade, deducoes, m)
               : precoVendaParaMargem(custoPorUnidade, m)) ?? 0,
+          precoCompraMaximo:
+            referenciaCompra && margemLiquida != null && preco != null
+              ? tetoCompra(referenciaCompra.precoAtual, materialPorVenda, proc.fatorMaterial, margemLiquida, preco * m / 100)
+              : null,
         }))
       : [];
 
@@ -685,6 +726,7 @@ export function calcularCustoProduto(input: FichaCalculoInput): ResultadoCustoPr
     margemLiquida,
     margemLiquidaPct,
     deducoesVenda: deducoes,
+    referenciaCompra,
     precosVendaPorMargem,
     alertas,
     detalhes,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   calcularCustoProduto,
+  type FichaCalculoInput,
   custoMaterialRevenda,
   custoMaterialRevendaUnidade,
   deduplicarEtapasLogistica,
@@ -172,6 +173,8 @@ describe("calcularCustoProduto", () => {
     expect(r.custoMaterial).toBeCloseTo(1.2);
     expect(r.custoPorUnidade).toBeCloseTo(1.2);
     expect(r.margemBruta).toBeCloseTo(2.8);
+    expect(r.referenciaCompra?.base).toBe("material");
+    expect(r.precosVendaPorMargem[2].precoCompraMaximo).toBe(3.2);
   });
 
   it("mix soma componentes", () => {
@@ -200,6 +203,8 @@ describe("calcularCustoProduto", () => {
     expect(r.custoMaterial).toBeCloseTo(2.75);
     expect(r.custoProcesso).toBeCloseTo(0.8);
     expect(r.custoPorUnidade).toBeCloseTo(3.55);
+    expect(r.referenciaCompra).toEqual({ base: "material", precoAtual: 2.75 });
+    expect(r.precosVendaPorMargem[2].precoCompraMaximo).toBe(8.8);
   });
 
   it("aplica logística percentual sobre subtotal acumulado", () => {
@@ -364,6 +369,76 @@ describe("calcularCustoProduto", () => {
     expect(r.custoMaterial).toBeCloseTo(10);
     expect(r.custoProcesso).toBeCloseTo(0);
     expect(r.alertas.some((a) => a.includes("Lavagem"))).toBe(true);
+  });
+});
+
+describe("limite de compra mantendo a venda de referência", () => {
+  const ficha: FichaCalculoInput = {
+    tipo: "manual",
+    unidadeVenda: "pacote",
+    modoCompraMp: "unidade",
+    precoVendaReferencia: 8.89,
+    custoCompraUn: 4,
+    kgPorUnidadeCompra: 0.1,
+    kgBrutoPorUnidade: 0.1,
+    perdaLavagemPct: 5,
+    perdaDescasquePct: 5,
+    perdaSelecaoPct: 5,
+    componentes: [],
+    etapas: [
+      { tipo: "lavagem", nome: "Lavagem", custoPorKgProcessado: 1.8 },
+      { tipo: "mao_de_obra", nome: "Embalagem", minutosPorUnidade: 3 },
+      { tipo: "adesivo", nome: "Etiqueta", custoPorUnidadeFinal: 0.11 },
+      { tipo: "logistica", nome: "Entrega", custoPercentual: 10 },
+      { tipo: "outros", nome: "Adicional", custoPercentual: 2, custoPorUnidadeFinal: 0.15 },
+    ],
+    custoHoraMo: { clt: 24, pj: 24, misto: 24, qualquer: 24 },
+    deducoesVenda: { impostoPct: 6, taxaPagamentoPorUnidade: 2.19 / 30 },
+  };
+
+  it("o teto mantém cada margem líquida, mas um centavo a mais já não mantém", () => {
+    const r = calcularCustoProduto(ficha);
+    expect(r.referenciaCompra).toEqual({ base: "unidade", precoAtual: 4 });
+    expect(r.precosVendaPorMargem.map((p) => p.margemPct)).toEqual([5, 10, 20, 30]);
+    for (const p of r.precosVendaPorMargem) {
+      const teto = p.precoCompraMaximo!;
+      const margem = (custoCompraUn: number) => calcularCustoProduto({ ...ficha, custoCompraUn }).margemLiquidaPct!;
+      expect(teto).toBeGreaterThan(0);
+      expect(margem(teto)).toBeGreaterThanOrEqual(p.margemPct);
+      expect(margem(teto + 0.01)).toBeLessThan(p.margemPct);
+    }
+  });
+
+  it("converte pacote de 200 g em preço máximo do kg comprado, sem depender da cotação atual", () => {
+    const porKg: FichaCalculoInput = {
+      ...ficha, modoCompraMp: "kg", precoCompraKg: 10, precoVendaReferencia: 5,
+      kgBrutoPorUnidade: 0.2, perfilProcesso: "sacola_sem_selagem", perdaSelecaoPct: 10,
+      etapas: [{ tipo: "embalagem", nome: "Sacola", custoPorUnidadeFinal: 0.5 }],
+      deducoesVenda: null,
+    };
+    for (const precoCompraKg of [10, 23.89]) {
+      const r = calcularCustoProduto({ ...porKg, precoCompraKg });
+      expect(r.referenciaCompra).toEqual({ base: "kg", precoAtual: precoCompraKg });
+      // (R$ 5 × 80% − R$ 0,50) × 90% / 0,2 kg
+      expect(r.precosVendaPorMargem[2].precoCompraMaximo).toBe(15.75);
+    }
+  });
+
+  it("normaliza a venda por kg quando a base da ficha não é 1 kg", () => {
+    const r = calcularCustoProduto({
+      ...ficha, unidadeVenda: "kg", precoVendaReferencia: 50, kgBrutoPorUnidade: 0.3,
+      perdaLavagemPct: 0, perdaDescasquePct: 0, perdaSelecaoPct: 0, etapas: [], deducoesVenda: null,
+    });
+    expect(r.precosVendaPorMargem[2].precoCompraMaximo).toBe(4);
+  });
+
+  it("distingue dados ausentes de margem inviável mesmo com matéria-prima gratuita", () => {
+    for (const patch of [{ precoVendaReferencia: null }, { custoCompraUn: null }, { kgBrutoPorUnidade: null }]) {
+      const r = calcularCustoProduto({ ...ficha, ...patch });
+      expect(r.precosVendaPorMargem[0].precoCompraMaximo).toBeNull();
+    }
+    const r = calcularCustoProduto({ ...ficha, precoVendaReferencia: 1 });
+    expect(r.precosVendaPorMargem[0].precoCompraMaximo).toBe(0);
   });
 });
 

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
+import { MargensProduto } from "./MargensProduto";
 import { ReceitaMixInsumos } from "./ReceitaMixInsumos";
 import {
   CATEGORIAS_PRODUTO_CUSTO,
@@ -977,7 +978,6 @@ function ResultadoCustoCard({ resultado }: { resultado: any }) {
           <div>
             <p className="text-muted-foreground text-xs">Preço venda referência</p>
             <p className="font-semibold tabular-nums">{fmtMoney(resultado.precoVendaReferencia)}</p>
-            <p className="text-[10px] text-muted-foreground">Média CA (receita ÷ qtd, mês atual)</p>
           </div>
           <div>
             <p className="text-muted-foreground text-xs">{rotuloLucroPrejuizo(resultado.margemLiquida)} líquido</p>
@@ -1042,26 +1042,7 @@ function ResultadoCustoCard({ resultado }: { resultado: any }) {
             </ul>
           </div>
         )}
-        {resultado.precosVendaPorMargem?.length > 0 && (
-          <div className="rounded-lg border bg-background/60 p-3">
-            <p className="text-xs font-medium text-muted-foreground mb-2">
-              Preço final sugerido por margem líquida desejada
-              <TooltipInfo label="Preço final sugerido por margem líquida desejada">
-                {resultado.deducoesVenda
-                  ? "Margem líquida sobre o preço final, já descontados imposto e taxa de cobrança: preço = (custo + taxa) / (1 − margem − imposto)."
-                  : "Margem calculada sobre o preço final: preço = custo / (1 - margem)."}
-              </TooltipInfo>
-            </p>
-            <div className="grid gap-2 sm:grid-cols-4">
-              {resultado.precosVendaPorMargem.map((p: { margemPct: number; precoVenda: number }) => (
-                <div key={p.margemPct} className="rounded-md bg-muted/40 px-3 py-2">
-                  <p className="text-[11px] text-muted-foreground">Margem {p.margemPct}%</p>
-                  <p className="font-semibold tabular-nums">{fmtMoney(p.precoVenda)}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        <MargensProduto resultado={resultado} />
         {resultado.alertas?.length > 0 && (
           <ul className="text-xs text-amber-800 dark:text-amber-200 space-y-1">
             {resultado.alertas.map((a: string, i: number) => (
@@ -3170,14 +3151,17 @@ export function CustosProdutosTab({
         )}
 
         {editingId == null && form.nome === "" && (
-          <div className="rounded-md border [&_[data-slot=table-container]]:overflow-x-hidden">
-            <Table className="w-full table-fixed">
+          <div className="min-w-0 rounded-md border">
+            <Table className="w-full min-w-[56rem] table-fixed">
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-[34%] whitespace-normal">Produto</TableHead>
                   <TableHead className="w-[16%] whitespace-normal">Compra MP</TableHead>
                   <TableHead className="w-[16%] whitespace-normal text-right">Custos e venda</TableHead>
-                  <TableHead className="w-[26%] whitespace-normal">Venda por margem</TableHead>
+                  <TableHead className="w-[26%] whitespace-normal">
+                    Preços por margem
+                    <TooltipInfo label="Preços por margem" text="Venda sugerida com o custo atual e compra máxima mantendo a venda de referência. Em mixes e produção própria, MP é o total de matéria-prima por unidade vendida." />
+                  </TableHead>
                   <TableHead className="w-[8%]" />
                 </TableRow>
               </TableHeader>
@@ -3219,7 +3203,6 @@ export function CustosProdutosTab({
                       orcamentosDraft[row.ficha.id] ?? orcamentosCompraSlotsFromRow(row);
                     const orcamentosSalvos = orcamentosCompraSlotsFromRow(row);
                     const podeEditarCompra = row.ficha.tipo === "revenda_processada" || row.ficha.tipo === "manual";
-                    const precosMargem = row.resultado.precosVendaPorMargem ?? [];
                     const ativo = fichaAtiva(row);
                     const incompleta = (row.resultado.alertas?.length ?? 0) > 0;
                     const receitaRow = row.ficha.produtoComercialId
@@ -3475,7 +3458,7 @@ export function CustosProdutosTab({
                               <span className="text-muted-foreground">Venda </span>
                               {fmtMoney(row.resultado.precoVendaReferencia)}
                               <span className="block text-[10px] text-muted-foreground font-normal">
-                                média CA
+                                {row.ficha.precoVendaReferenciaModo === "manual" ? "manual" : "média CA"}
                               </span>
                             </p>
                             <p>
@@ -3491,18 +3474,7 @@ export function CustosProdutosTab({
                           </div>
                         </TableCell>
                         <TableCell className="align-top whitespace-normal">
-                          {precosMargem.length > 0 ? (
-                            <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] leading-tight tabular-nums">
-                              {precosMargem.map((p: { margemPct: number; precoVenda: number }) => (
-                                <span key={p.margemPct} className="text-muted-foreground">
-                                  <span className="font-medium text-foreground">{p.margemPct}%</span>{" "}
-                                  {fmtMoney(p.precoVenda)}
-                                </span>
-                              ))}
-                            </div>
-                          ) : (
-                            <span className="text-muted-foreground">—</span>
-                          )}
+                          <MargensProduto resultado={row.resultado} compacto />
                         </TableCell>
                         <TableCell className="align-top text-right whitespace-normal">
                           <div className="flex justify-end gap-1">
