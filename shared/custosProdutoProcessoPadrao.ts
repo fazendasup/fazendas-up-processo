@@ -10,6 +10,7 @@ import {
 import {
   deduplicarEtapasLogistica,
   LABEL_ETAPA_PROCESSO,
+  LOGISTICA_PERCENTUAL_PADRAO,
   temEtapaLogistica,
   type TipoEtapaProcesso,
 } from "./custosProduto";
@@ -73,7 +74,7 @@ export type CustosProdutoProcessoConfig = {
   linhaProcesso?: LinhaProcessoIndustrialInput | null;
 };
 
-export const LOGISTICA_PERCENTUAL_PADRAO = 10;
+export { LOGISTICA_PERCENTUAL_PADRAO };
 
 export const CUSTOS_PRODUTO_PROCESSO_CONFIG_PADRAO: CustosProdutoProcessoConfig = {
   embalagemMicroverdeUn: 0.95,

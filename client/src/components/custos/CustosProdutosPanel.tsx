@@ -1237,7 +1237,7 @@ function EtapaProcessoEditor({
               <Input
                 className="h-9 w-28"
                 inputMode="decimal"
-                placeholder="10"
+                placeholder={String(LOGISTICA_PERCENTUAL_PADRAO)}
                 value={etapa.custoPercentual}
                 onChange={(ev) => updateEtapa(idx, { custoPercentual: ev.target.value })}
               />

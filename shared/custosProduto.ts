@@ -120,6 +120,9 @@ export const LABEL_ETAPA_PROCESSO: Record<TipoEtapaProcesso, string> = {
   outros: "Outros",
 };
 
+/** Percentual sobre o subtotal de matéria-prima e processamento. */
+export const LOGISTICA_PERCENTUAL_PADRAO = 15;
+
 export type EtapaLogisticaLike = {
   tipo: string;
   nome?: string | null;
@@ -132,7 +135,7 @@ function pctEtapaLogistica(v: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-/** Etapa que já representa logística (% sobre subtotal) — evita duplicar ao auto-incluir 10%. */
+/** Etapa que já representa logística (% sobre subtotal) — evita duplicar a cobrança. */
 export function etapaEquivaleLogistica(e: EtapaLogisticaLike): boolean {
   if (e.tipo === "logistica") return true;
   const pct = pctEtapaLogistica(e.custoPercentual);

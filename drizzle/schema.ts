@@ -1130,7 +1130,7 @@ export const custosProdutosProcessoConfig = mysqlTable("custos_produtos_processo
   incluirAdesivo: boolean("incluirAdesivo").notNull().default(true),
   logisticaPercentualPadrao: decimal("logisticaPercentualPadrao", { precision: 6, scale: 2 })
     .notNull()
-    .default("10"),
+    .default("15"),
   linhaProcessoJson: text("linhaProcessoJson"),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 });

@@ -4,6 +4,7 @@ import { CAMPOS_PERDA } from "@shared/custosInsumo";
 import { receitaResolvidaDoProduto } from "../custosMixReceitaDb";
 import {
   CATEGORIAS_PRODUTO_CUSTO,
+  LOGISTICA_PERCENTUAL_PADRAO,
   TIPOS_COMPONENTE_CUSTO,
   TIPOS_ETAPA_PROCESSO,
   TIPOS_FICHA_CUSTO_PRODUTO,
@@ -183,7 +184,7 @@ const processoConfigInput = z.object({
   adesivoCustoUn: z.number().nonnegative().nullable().optional(),
   regimeMoPadrao: regimeMoZ.default("qualquer"),
   incluirAdesivo: z.boolean().default(true),
-  logisticaPercentualPadrao: z.number().nonnegative().default(10),
+  logisticaPercentualPadrao: z.number().nonnegative().default(LOGISTICA_PERCENTUAL_PADRAO),
   linhaProcesso: linhaProcessoInput.optional().nullable(),
 });
 

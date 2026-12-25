@@ -8,6 +8,7 @@ import {
   inferirCategoriaProdutoCusto,
   inferirPerfilProcessoSugerido,
   mapeamentoEfetivoParaCalculo,
+  PERFIS_PROCESSO_PRODUTO,
   sugerirMapeamentoProduto,
 } from "./custosProdutoProcessoPadrao";
 import {
@@ -18,6 +19,11 @@ import {
 } from "./custosLinhaProcessoIndustrial";
 
 describe("custosProdutoProcessoPadrao", () => {
+  it.each(PERFIS_PROCESSO_PRODUTO)("aplica logística padrão de 15%% uma única vez em %s", (perfil) => {
+    const etapas = etapasProcessoPadraoParaPerfil(perfil, "outros");
+    expect(etapas.filter(e => e.tipo === "logistica")).toMatchObject([{ custoPercentual: 15 }]);
+  });
+
   it("sacola mantém a embalagem e a logística sem cobrar seladora, preparo nem etiqueta", () => {
     const linha = {
       ...LINHA_PROCESSO_INDUSTRIAL_PADRAO, embalagemMinPorUn: 2,
@@ -34,7 +40,7 @@ describe("custosProdutoProcessoPadrao", () => {
     expect(etapas.map((e) => e.tipo)).toEqual(["embalagem", "mao_de_obra", "logistica"]);
     expect(etapas[0].custoPorUnidade).toBe(0.55);
     expect(etapas[1].minutosPorUnidade).toBe(2);
-    expect(etapas[2].custoPercentual).toBe(10);
+    expect(etapas[2].custoPercentual).toBe(15);
     expect(etapasProcessoPadraoParaPerfil("sacola_sem_selagem", "revenda", config)).toEqual(etapas);
     const completa = etapasProcessoPadraoParaPerfil("lavagem_corte_embalagem", "outros", config, calc);
     expect(completa.find((e) => e.nome === "Selagem (máquina/energia)")?.custoPorUnidade).toBe(0.0179);

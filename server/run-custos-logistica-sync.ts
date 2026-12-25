@@ -1,5 +1,5 @@
 /**
- * Grava etapa de logística (dedupe + 10% padrão) em todas as fichas existentes.
+ * Deduplica a logística e inclui o percentual padrão nas fichas sem essa etapa.
  * Uso: pnpm custos:sync-logistica
  */
 import { sincronizarLogisticaTodasFichas } from "./custosProdutoLogisticaSync";

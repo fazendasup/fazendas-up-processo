@@ -7,6 +7,7 @@ import {
   type CustoHoraPorRegime,
   type RegimeMoEtapa,
 } from "./custosMoEquipe";
+import { LOGISTICA_PERCENTUAL_PADRAO } from "./custosProduto";
 
 export type CustoMaquinaInput = {
   ativo: boolean;
@@ -1359,7 +1360,7 @@ export function configFromProcessoModelo(
     adesivoCustoUn: modelo.adesivoCustoUn,
     regimeMoPadrao: modelo.regimeMoPadrao,
     incluirAdesivo: modelo.incluirAdesivo,
-    logisticaPercentualPadrao: 10,
+    logisticaPercentualPadrao: LOGISTICA_PERCENTUAL_PADRAO,
     linhaProcesso: modelo.linhaProcesso,
   };
 }

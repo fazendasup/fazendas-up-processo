@@ -86,7 +86,8 @@ CREATE TABLE IF NOT EXISTS \`custos_produtos_processo_config\` (
   try {
     await db.execute(
       sql.raw(
-        "ALTER TABLE `custos_produtos_processo_config` ADD COLUMN `logisticaPercentualPadrao` decimal(6,2) NOT NULL DEFAULT 10",
+        "ALTER TABLE `custos_produtos_processo_config` ADD COLUMN `logisticaPercentualPadrao` decimal(6,2) NOT NULL DEFAULT " +
+          CUSTOS_PRODUTO_PROCESSO_CONFIG_PADRAO.logisticaPercentualPadrao,
       ),
     );
   } catch {
