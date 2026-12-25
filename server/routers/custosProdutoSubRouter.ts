@@ -125,6 +125,7 @@ const linhaProcessoInput = z.object({
   }),
   lavagemKgHora: z.number().nonnegative(),
   lavagemEficienciaPct: z.number().min(0).max(100),
+  lavagemAcompanhaPreLavagem: z.boolean().optional(),
   lavagemUsaMo: z.boolean().default(false),
   lavagemOperadorIds: z.array(z.string().min(1)).min(1).default(["1"]),
   lavagemMaquina: custoMaquinaInput,

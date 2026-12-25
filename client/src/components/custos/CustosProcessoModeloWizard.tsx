@@ -491,6 +491,9 @@ export function CustosProcessoModeloWizard() {
   const isMicroverdes = draft.familia === "microverdes";
   const isFlores = draft.familia === "flores";
   const isLegumes = draft.familia === "legumes";
+  const lavagemContinua = !draft.linha.lavagemUsaMo && draft.linha.lavagemMaquina.ativo && draft.linha.lavagemMaquina.modoContinuo;
+  const vazaoLavagem = linhaCalc.vazaoLavagemKgHora?.toLocaleString("pt-BR") ?? "—";
+  const capacidadeLavagem = linhaCalc.capacidadeLavagemKgHora?.toLocaleString("pt-BR") ?? "—";
   const isRotaColheitaEmbalagem = familiaUsaRotaColheitaEmbalagem(draft.familia);
   const integrada = isRotaColheitaEmbalagem && draft.linha.embalagemMinPorUn === 0;
   const embalagem = parseOptDecimal(isMicroverdes ? draft.embalagemMicroverdeUn : draft.embalagemOutrosUn);
@@ -1067,7 +1070,7 @@ export function CustosProcessoModeloWizard() {
                 title={draft.familia === "legumes" ? "Descasque" : "Desfolhagem"}
                 hint={
                   draft.familia === "legumes"
-                    ? "Antes da linha kg — custo por unidade vendida. No alho descascado a ficha usa 5 min por kg."
+                    ? "Só descasque por unidade vendida. No alho descascado a ficha usa 5 min por kg. Corte e fatiamento devem ser medidos à parte."
                     : "Antes da linha kg — custo por unidade vendida."
                 }
               >
@@ -1143,6 +1146,18 @@ export function CustosProcessoModeloWizard() {
                   />
                   <Label className="text-xs">Com operador na máquina</Label>
                 </div>
+                {lavagemContinua && (
+                  <div className="space-y-2 sm:col-span-2 lg:col-span-3">
+                    <div className="flex items-center gap-2">
+                      <Switch id="lavagem-acompanha-pre" checked={!!draft.linha.lavagemAcompanhaPreLavagem}
+                        onCheckedChange={(v) => patchLinha({ lavagemAcompanhaPreLavagem: v })} />
+                      <Label htmlFor="lavagem-acompanha-pre">Lavadora ligada no ritmo da pré-lavagem</Label>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Capacidade após eficiência: {capacidadeLavagem} kg/h. Vazão usada no custo de energia: {vazaoLavagem} kg/h.
+                    </p>
+                  </div>
+                )}
               </EtapaMoSection>
 
               <EtapaMoSection
@@ -1298,7 +1313,7 @@ export function CustosProcessoModeloWizard() {
                 label="Lavagem industrial (automática ou complemento)"
                 maquina={draft.linha.lavagemMaquina}
                 showContinuo
-                kgHoraHint={`${(draft.linha.lavagemKgHora * (draft.linha.lavagemUsaMo ? draft.linha.lavagemOperadorIds.length : 1) * draft.linha.lavagemEficienciaPct / 100).toLocaleString("pt-BR")} kg/h efetivos`}
+                kgHoraHint={`${vazaoLavagem} kg/h para energia · capacidade de ${capacidadeLavagem} kg/h após eficiência`}
                 onChange={(m) => patchLinha({ lavagemMaquina: m })}
               />
               <div className="flex flex-wrap gap-2 items-end">

@@ -83,6 +83,8 @@ export type LinhaProcessoIndustrialInput = {
   preLavagemMaquina: CustoMaquinaInput;
   lavagemKgHora: number;
   lavagemEficienciaPct: number;
+  /** Lavadora automática ligada mesmo quando recebe menos que sua capacidade. */
+  lavagemAcompanhaPreLavagem?: boolean;
   lavagemUsaMo: boolean;
   lavagemOperadorIds: string[];
   lavagemMaquina: CustoMaquinaInput;
@@ -482,6 +484,8 @@ export type ResumoCapacidadeLinha = {
 
 export type LinhaProcessoIndustrialResult = {
   etapas: EtapaLinhaBreakdown[];
+  capacidadeLavagemKgHora: number | null;
+  vazaoLavagemKgHora: number | null;
   /** Total R$/kg: linha molhada + (MO por_un ÷ kgRef, se houver). */
   processamentoReaisKg: number;
   /**
@@ -932,9 +936,17 @@ export function calcularLinhaProcessoIndustrial(
   }
 
   const opsLavLinha = resolverOperadoresLinha(input, input.lavagemOperadorIds);
-  const lavKgH = input.lavagemUsaMo
+  const capacidadeLavagem = input.lavagemUsaMo
     ? kgHoraLinhaComPessoas(input.lavagemKgHora, input.lavagemEficienciaPct, opsLavLinha.length)
     : kgHoraEfetivo(input.lavagemKgHora, input.lavagemEficienciaPct);
+  const acompanhaPre = input.lavagemAcompanhaPreLavagem && etapaLavagemMaquinaHabilitada(input)
+    && input.lavagemMaquina.modoContinuo;
+  const lavKgH = acompanhaPre && capacidadeLavagem != null && preKgH != null
+    ? Math.min(capacidadeLavagem, preKgH)
+    : capacidadeLavagem;
+  if (acompanhaPre && (preKgH == null || capacidadeLavagem == null)) {
+    alertas.push("Confira capacidade e eficiência da pré-lavagem e da lavadora para calcular a energia por kg.");
+  }
   const lavMaquinaKg = calcularMaquinaReaisKg(input.lavagemMaquina, input.tarifaKwh, lavKgH);
   if (etapaLavagemMoHabilitada(input)) {
     if (lavKgH == null) {
@@ -1165,7 +1177,7 @@ export function calcularLinhaProcessoIndustrial(
   }
 
   const resumoCapacidade = calcularResumoCapacidadeLinha(etapas);
-  if (preKgH != null && lavKgH != null && preKgH > lavKgH) {
+  if ((input.lavagemUsaMo || input.lavagemMaquina.ativo) && preKgH != null && lavKgH != null && preKgH > lavKgH) {
     alertas.push(`Pré-lavagem: ${round4(preKgH)} kg/h. A lavagem limita a passagem a ${round4(lavKgH)} kg/h.`);
   }
   if (resumoCapacidade.kgHoraMaxMo != null) {
@@ -1221,6 +1233,8 @@ export function calcularLinhaProcessoIndustrial(
 
   return {
     etapas,
+    capacidadeLavagemKgHora: capacidadeLavagem,
+    vazaoLavagemKgHora: lavKgH,
     processamentoReaisKg,
     processamentoLinhaMolhadaReaisKg,
     processamentoMoReaisKg,

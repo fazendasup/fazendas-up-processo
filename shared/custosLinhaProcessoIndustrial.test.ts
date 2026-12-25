@@ -12,6 +12,35 @@ import {
   modeloComumDeLinhaProcesso,
 } from "./custosLinhaProcessoIndustrial";
 
+describe("lavadora ligada no ritmo da pré-lavagem", () => {
+  const base = LINHA_PROCESSO_INDUSTRIAL_PADRAO;
+  const linha = {
+    ...base, tarifaKwh: 0.89, preLavagemKgHora: 18, preLavagemEficienciaPct: 80,
+    lavagemKgHora: 54, lavagemEficienciaPct: 80, lavagemUsaMo: false,
+    lavagemAcompanhaPreLavagem: true,
+    lavagemMaquina: {
+      ...base.lavagemMaquina, ativo: true, modoContinuo: true, potenciaKw: 2,
+      tarifaKwh: null, depreciacaoReaisKg: 0, consumiveisReaisKg: 0,
+    },
+  };
+  it.each([[1, 14.4, 0.1236], [2, 28.8, 0.0618], [3, 43.2, 0.0412], [4, 43.2, 0.0412]])(
+    "limita a vazão e o custo de energia com %i pessoa(s)", (n, vazao, custo) => {
+      const ids = ["1", "2", "3", "4"].slice(0, n);
+      const calc = calcularLinhaProcessoIndustrial({
+        ...linha, preLavagemOperadorIds: ids,
+        operadores: ids.map((id) => ({ id, nome: id, regimeMo: "qualquer" as const })),
+      });
+      expect(calc.capacidadeLavagemKgHora).toBeCloseTo(43.2);
+      expect(calc.vazaoLavagemKgHora).toBeCloseTo(vazao);
+      expect(calc.etapas.find((e) => e.nome === "Lavagem")?.maquinaReaisPorKg).toBe(custo);
+    },
+  );
+  it("mantém a regra dos modelos sem a opção", () => {
+    const calc = calcularLinhaProcessoIndustrial({ ...linha, lavagemAcompanhaPreLavagem: undefined });
+    expect(calc.vazaoLavagemKgHora).toBeCloseTo(43.2);
+  });
+});
+
 describe("resumo do processo por unidade", () => {
   it.each([
     [LINHA_PROCESSO_MICROVERDES_PADRAO, 4, 0.69, 1.8587],
