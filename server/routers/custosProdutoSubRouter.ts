@@ -1,3 +1,4 @@
+import { mapaProdutosComerciaisPorIds, produtoForaDaOperacao, sincronizarCatalogoComFichasCusto } from "../custosCatalogoUnificado";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { CAMPOS_PERDA } from "@shared/custosInsumo";
@@ -469,9 +470,6 @@ export const custosProdutoSubRouter = router({
 
   listarFichas: custosProducaoModuleProcedure.query(async ({ ctx }) => {
     const pid = projetoIdFromCtx(ctx);
-    const { mapaProdutosComerciaisPorIds, sincronizarCatalogoComFichasCusto } = await import(
-      "../custosCatalogoUnificado"
-    );
     await sincronizarCatalogoComFichasCusto(pid);
     await repararMapeamentoComercialProdutos(pid);
     const fichas = await custosProdutoDb.listCustosProdutoFichas(pid);
@@ -496,8 +494,11 @@ export const custosProdutoSubRouter = router({
       arr.push(e);
       etapByFicha.set(e.fichaId, arr);
     }
+    // Preserva o vínculo e o custo para consultas de vendas antigas.
+    const operacionais = fichas.filter(f => f.ativo || !f.produtoComercialId ||
+      !produtoForaDaOperacao(produtosMap.get(f.produtoComercialId)));
     const itens = await Promise.all(
-      fichas.map(async (f) => {
+      operacionais.map(async (f) => {
         const resultado = await calcularFichaCompleta(pid, f);
         return {
           ficha: f,
@@ -552,9 +553,12 @@ export const custosProdutoSubRouter = router({
       if (input.produtoComercialId) {
         const produto = await getComercialPrisma().produtoComercial.findUnique({
           where: { id: input.produtoComercialId },
-          select: { nome: true, contaAzulProdutoId: true },
+          select: { nome: true, contaAzulProdutoId: true, ativo: true, importadoOperacao: true },
         });
         if (!produto) throw new TRPCError({ code: "NOT_FOUND", message: "Produto comercial não encontrado." });
+        if (payload.ativo && produtoForaDaOperacao(produto)) {
+          throw new TRPCError({ code: "CONFLICT", message: "Este produto saiu da operação. Selecione a apresentação atual." });
+        }
         if (produto.contaAzulProdutoId) payload.nome = produto.nome.trim();
       }
       const calcOpts = calcularFichaOptsFromInput(input);
@@ -630,11 +634,21 @@ export const custosProdutoSubRouter = router({
         return { atualizadas: fichas.length, ignoradas: 0 };
       }
       const fichas = await custosProdutoDb.listCustosProdutoFichas(pid);
+      const produtos = await mapaProdutosComerciaisPorIds(
+        fichas.flatMap(f => !f.ativo && f.produtoComercialId ? [f.produtoComercialId] : []),
+      );
       const idsAtivar: number[] = [];
       let ignoradas = 0;
       for (const ficha of fichas) {
         const jaAtiva = Boolean(ficha.ativo);
         if (jaAtiva) continue;
+        if (ficha.produtoComercialId) {
+          const produto = produtos.get(ficha.produtoComercialId);
+          if (!produto || produtoForaDaOperacao(produto)) {
+            ignoradas++;
+            continue;
+          }
+        }
         const resultado = await calcularFichaCompleta(pid, ficha);
         if ((resultado.alertas?.length ?? 0) > 0) {
           ignoradas += 1;

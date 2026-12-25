@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fichaCompativelUnica } from "./custosCatalogoUnificado";
+import { fichaCompativelUnica, produtoForaDaOperacao } from "./custosCatalogoUnificado";
 
 describe("conciliação do catálogo de custos", () => {
   const avulsa = { nome: "Batata Portuguesa", unidadeVenda: "kg", kgBrutoPorUnidade: "1" };
@@ -7,6 +7,20 @@ describe("conciliação do catálogo de custos", () => {
   const pacote = "Batata Portuguesa Higienizada e Descascada- 500g";
   const processada = "Batata Portuguesa Higienizada e Descascada 1kg";
   const nomes = [kg, pacote, processada];
+
+  it("distingue um SKU retirado da operação de uma ficha local ou de um produto atual", () => {
+    const antigo = { contaAzulProdutoId: "ca-120", ativo: false, importadoOperacao: false };
+    expect(produtoForaDaOperacao(antigo)).toBe(true);
+    expect(produtoForaDaOperacao({ ...antigo, contaAzulProdutoId: null })).toBe(false);
+    expect(produtoForaDaOperacao({ ...antigo, ativo: true, importadoOperacao: true })).toBe(false);
+    expect(produtoForaDaOperacao(undefined)).toBe(false);
+  });
+
+  it("não reaproveita a ficha histórica de 120 g para vender 100 g", () => {
+    const atual = "Alface Americana 100g";
+    const antiga = { nome: "Alface Americana 120g", unidadeVenda: "unidade", kgBrutoPorUnidade: "0.12" };
+    expect(fichaCompativelUnica(atual, [antiga], [atual])).toBeUndefined();
+  });
 
   it("aproveita a ficha por kg apenas no produto in natura", () => {
     expect(fichaCompativelUnica(kg, [avulsa], nomes)).toBe(avulsa);

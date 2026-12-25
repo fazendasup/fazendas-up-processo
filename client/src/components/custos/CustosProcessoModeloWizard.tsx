@@ -891,7 +891,7 @@ export function CustosProcessoModeloWizard() {
                     <Label
                       help={
                         <>
-                          Pote 120 g → <strong>0,12</strong> · 240 g → <strong>0,24</strong>. Só para unificar o
+                          Pacote 100 g → <strong>0,10</strong> · 240 g → <strong>0,24</strong>. Só para unificar o
                           total no Resultado; o kg real de cada SKU fica no passo Produtos / ficha.
                         </>
                       }

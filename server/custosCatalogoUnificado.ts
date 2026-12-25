@@ -31,6 +31,13 @@ export type ProdutoComercialUnificado = {
   contaAzulProdutoId: string | null;
 };
 
+/** Um SKU retirado da operação pode continuar ativo no Conta Azul para histórico. */
+export function produtoForaDaOperacao(
+  produto: Pick<ProdutoComercialUnificado, "contaAzulProdutoId" | "ativo" | "importadoOperacao"> | undefined,
+): boolean {
+  return !!produto?.contaAzulProdutoId && !produto.ativo && !produto.importadoOperacao;
+}
+
 function limparCodigoParenteses(nome: string): string {
   return nome.replace(/\([A-Za-z0-9._-]{2,20}\)/g, " ").replace(/\s+/g, " ").trim();
 }

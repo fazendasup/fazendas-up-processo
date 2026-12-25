@@ -2009,7 +2009,7 @@ function FichaEditor({
                   <Input
                     inputMode="decimal"
                     placeholder={
-                      form.unidadeVenda === "kg" ? "Use 1 para custo por kg" : "Ex.: 0,12 para pacote de 120 g"
+                      form.unidadeVenda === "kg" ? "Use 1 para custo por kg" : "Ex.: 0,10 para pacote de 100 g"
                     }
                     value={form.kgBrutoPorUnidade}
                     onChange={(e) => setForm((f) => ({ ...f, kgBrutoPorUnidade: e.target.value }))}
