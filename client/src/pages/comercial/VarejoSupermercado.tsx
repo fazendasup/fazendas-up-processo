@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -325,11 +326,12 @@ export function AcompanhamentoAvarias() {
   const lancamentoAvariaCard = (
     <Card className="border-amber-200 bg-amber-50/40 dark:border-amber-900/60 dark:bg-amber-950/10">
       <CardHeader className="pb-2">
-        <CardTitle className="text-base">Lançar avaria em campo</CardTitle>
-        <p className="text-sm text-muted-foreground">
-          Uso do promoter no varejo: selecione a unidade, a data em que isso deve aparecer em Pedidos
-          (normalmente a próxima entrega), a variedade e a quantidade conferida.
-        </p>
+        <CardTitle className="text-base">
+          Lançar avaria em campo
+          <TooltipInfo label="Lançar avaria em campo">
+            Uso do promoter no varejo: selecione a unidade, a data em que isso deve aparecer em Pedidos (normalmente a próxima entrega), a variedade e a quantidade conferida.
+          </TooltipInfo>
+        </CardTitle>
       </CardHeader>
       <CardContent className="grid gap-3 lg:grid-cols-[minmax(180px,1fr)_minmax(160px,0.8fr)_minmax(220px,1.2fr)_8rem]">
         <div>
@@ -450,7 +452,7 @@ export function AcompanhamentoAvarias() {
       <PageHeader
         kicker="Comercial · Cliente"
         title="Acompanhamento avarias"
-        subtitle="Relatório por rede e unidade de supermercado, usando os pedidos validados. Mostra apenas indicadores compartilháveis com o cliente."
+        help="Relatório por rede e unidade de supermercado, usando os pedidos validados. Mostra apenas indicadores compartilháveis com o cliente."
         actions={
           <>
             {canEditarComercial && (
@@ -472,12 +474,12 @@ export function AcompanhamentoAvarias() {
       {canEditarComercial && gerenciar && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">Configuração interna: redes e unidades</CardTitle>
+            <CardTitle className="text-base">
+              Configuração interna: redes e unidades
+              <TooltipInfo label="Configuração interna: redes e unidades" text="Área interna de gestão comercial. O cliente vê apenas filtros, KPIs e gráficos do acompanhamento." />
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-              Área interna de gestão comercial. O cliente vê apenas filtros, KPIs e gráficos do acompanhamento.
-            </p>
             <div className="flex flex-wrap items-end gap-2">
               <div className="grow">
                 <Label className="text-xs">Nova rede (supermercado)</Label>
@@ -688,10 +690,12 @@ export function AcompanhamentoAvarias() {
           {dados.sugestoesPedido.length > 0 && (
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-base">Sugestão de pedido para próxima entrega</CardTitle>
-                <p className="text-sm text-muted-foreground">
-                  Baseada na média entregue e na taxa de avaria do histórico filtrado. Use como ponto de partida antes de confirmar o próximo pedido.
-                </p>
+                <CardTitle className="text-base">
+                  Sugestão de pedido para próxima entrega
+                  <TooltipInfo label="Sugestão de pedido para próxima entrega">
+                    Baseada na média entregue e na taxa de avaria do histórico filtrado. Use como ponto de partida antes de confirmar o próximo pedido.
+                  </TooltipInfo>
+                </CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="grid gap-2 lg:grid-cols-2">

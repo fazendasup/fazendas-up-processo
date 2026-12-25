@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { toast } from "sonner";
@@ -192,7 +193,7 @@ export function Produtos() {
       <PageHeader
         kicker="Comercial"
         title="Produtos"
-        subtitle={
+        help={
           <>
             Cadastro único dos produtos da operação: classe, preço base, compra e receita dos mixes.{" "}
             <strong>Pedidos</strong> e <strong>Custos de produção</strong> apenas usam estes dados.
@@ -556,6 +557,7 @@ function ProdutoDetalhe({
             <div className="min-w-0">
               <CardTitle className="text-lg leading-snug">
                 {labelProdutoComPeso(produto.nome, produto.modoCompra, produtos)}
+                <TooltipInfo label="Cadastro do produto" text="Nome e SKU vêm do Conta Azul (sincronização). Os campos abaixo são da operação." />
               </CardTitle>
               <CardDescription className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
                 {produto.sku ? <span>SKU {produto.sku}</span> : null}
@@ -581,9 +583,6 @@ function ProdutoDetalhe({
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <p className="text-[11px] text-muted-foreground">
-            Nome e SKU vêm do Conta Azul (sincronização). Os campos abaixo são da operação.
-          </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label className="text-xs">Classe operacional</Label>
@@ -606,7 +605,12 @@ function ProdutoDetalhe({
             </div>
             {podeVerValores && (
               <div className="space-y-1">
-                <Label className="text-xs">Preço de venda (vem do Conta Azul)</Label>
+                <Label
+                  className="text-xs"
+                  help="Para mudar, altere o valor de venda no Conta Azul e sincronize. Preço especial por cliente fica em Regras comerciais."
+                >
+                  Preço de venda (vem do Conta Azul)
+                </Label>
                 <div className="grid grid-cols-2 gap-2 text-sm">
                   <div className="rounded-md border bg-muted/40 px-2 py-1.5">
                     <p className="text-[10px] uppercase tracking-wide text-muted-foreground">Sistema / recorrente</p>
@@ -619,10 +623,6 @@ function ProdutoDetalhe({
                     <p className="font-semibold tabular-nums">{fmtMoney(precoSite)}</p>
                   </div>
                 </div>
-                <p className="text-[11px] text-muted-foreground">
-                  Para mudar, altere o valor de venda no Conta Azul e sincronize. Preço especial por cliente fica em
-                  Regras comerciais.
-                </p>
               </div>
             )}
           </div>
@@ -667,20 +667,22 @@ function ProdutoDetalhe({
                   />
                 </div>
               )}
-              <label className="flex items-center gap-2 self-end pb-2 text-sm">
-                <input
-                  type="checkbox"
-                  disabled={!canEdit}
-                  checked={mixAtivo}
-                  onChange={(e) => setMixAtivo(e.target.checked)}
-                />
-                Mix na compra
-              </label>
+              <div className="flex items-center gap-1 self-end pb-2 text-sm">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    disabled={!canEdit}
+                    checked={mixAtivo}
+                    onChange={(e) => setMixAtivo(e.target.checked)}
+                  />
+                  Mix na compra
+                </label>
+                <TooltipInfo label="Mix na compra">
+                  Cada variedade do mix folha leve soma sua parte do produto de referência.
+                  Nos demais produtos, a compra recebe mais 34%.
+                </TooltipInfo>
+              </div>
             </div>
-            <p className="text-[11px] text-muted-foreground">
-              Mix na compra: variedade do mix folha leve soma sua parte do produto referência; nos demais produtos a
-              compra recebe +34%.
-            </p>
           </div>
 
           {canEdit && (
@@ -710,11 +712,12 @@ function ProdutoDetalhe({
       {mostrarReceita && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Receita do mix</CardTitle>
-            <CardDescription className="text-xs">
-              Ingredientes e gramas por unidade. Usada no Estoque vivo (kg a processar) e em Custos (matéria-prima,
-              onde se escolhe o insumo de cada ingrediente).
-            </CardDescription>
+            <CardTitle className="text-sm">
+              Receita do mix
+              <TooltipInfo label="Receita do mix">
+                Ingredientes e gramas por unidade. Usada no Estoque vivo (kg a processar) e em Custos (matéria-prima, onde se escolhe o insumo de cada ingrediente).
+              </TooltipInfo>
+            </CardTitle>
           </CardHeader>
           <CardContent>
             <ReceitaMixEditor
@@ -740,10 +743,10 @@ function ProdutoDetalhe({
         <Card>
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 pb-2">
             <div>
-              <CardTitle className="text-sm">Custo e margem</CardTitle>
-              <CardDescription className="text-xs">
-                Calculado em Custos de produção (insumos, processo e mão de obra). Somente leitura aqui.
-              </CardDescription>
+              <CardTitle className="text-sm">
+                Custo e margem
+                <TooltipInfo label="Custo e margem" text="Calculado em Custos de produção (insumos, processo e mão de obra). Somente leitura aqui." />
+              </CardTitle>
             </div>
             <Button size="sm" variant="outline" asChild>
               <Link href={`/custos-producao?tab=produtos&produto=${produto.id}`}>
@@ -838,10 +841,10 @@ function ReceitasTab({
       {semVinculo.length > 0 && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Receitas sem produto vinculado ({semVinculo.length})</CardTitle>
-            <CardDescription className="text-xs">
-              Casam com o pedido só pelo nome. Vincule ao produto vendido para entrarem no custo.
-            </CardDescription>
+            <CardTitle className="text-sm">
+              Receitas sem produto vinculado ({semVinculo.length})
+              <TooltipInfo label="Receitas sem produto vinculado" text="Casam com o pedido só pelo nome. Vincule ao produto vendido para entrarem no custo." />
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             {semVinculo.map((m) => (

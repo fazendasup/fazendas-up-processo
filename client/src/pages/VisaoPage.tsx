@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useCallback, useMemo, useRef, useState } from "react";
 import Header from "@/components/Header";
 import { useFazenda } from "@/contexts/FazendaContext";
@@ -242,11 +243,10 @@ export default function VisaoPage() {
           <h1 className="flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight">
             <Camera className="h-7 w-7 text-emerald-600" aria-hidden />
             Visão do cultivo
+            <TooltipInfo label="Visão do cultivo">
+              Envio de fotos para detecção assistida de atraso, stress, possíveis pragas ou doenças — com motor de demonstração e circuito para rotular amostras e exportar dados para treinar um modelo futuro.
+            </TooltipInfo>
           </h1>
-          <p className="max-w-3xl text-sm text-muted-foreground">
-            Envio de fotos para detecção assistida de atraso, stress, possíveis pragas ou doenças — com motor de
-            demonstração e circuito para rotular amostras e exportar dados para treinar um modelo futuro.
-          </p>
         </div>
 
         <Tabs value={tab} onValueChange={setTab} className="space-y-4">
@@ -437,15 +437,21 @@ export default function VisaoPage() {
           <TabsContent value="treino" className="space-y-4">
             <Card>
               <CardHeader>
-                <CardTitle>Contribuir amostras rotuladas</CardTitle>
-                <CardDescription>
-                  Pode usar a imagem já analisada no outro separador, ou carregar uma foto só para rotular. Os dados
-                  servem para treino supervisionado futuro; só administradores confirmam e exportam.
-                </CardDescription>
+                <CardTitle>
+                  Contribuir amostras rotuladas
+                  <TooltipInfo label="Contribuir amostras rotuladas">
+                    Pode usar a imagem já analisada no outro separador, ou carregar uma foto só para rotular. Os dados servem para treino supervisionado futuro; só administradores confirmam e exportam.
+                  </TooltipInfo>
+                </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="visao-treino-file">Imagem só para treino (opcional)</Label>
+                  <Label
+                    htmlFor="visao-treino-file"
+                    help="Se escolher um ficheiro aqui, não precisa de correr a análise antes — o vínculo com uma análise anterior fica desligado."
+                  >
+                    Imagem só para treino (opcional)
+                  </Label>
                   <Input
                     id="visao-treino-file"
                     type="file"
@@ -453,10 +459,6 @@ export default function VisaoPage() {
                     className="max-w-md cursor-pointer"
                     onChange={(e) => void onPickTreinoOnlyFile(e.target.files?.[0] ?? null)}
                   />
-                  <p className="text-xs text-muted-foreground">
-                    Se escolher um ficheiro aqui, não precisa de correr a análise antes — o vínculo com uma análise anterior fica
-                    desligado.
-                  </p>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
@@ -520,8 +522,8 @@ export default function VisaoPage() {
                   <CardTitle className="flex items-center gap-2 text-base">
                     <ShieldCheck className="h-4 w-4" />
                     Administração
+                    <TooltipInfo label="Administração" text="Confirmar amostras e exportar JSON para treino externo." />
                   </CardTitle>
-                  <CardDescription>Confirmar amostras e exportar JSON para treino externo.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex flex-wrap gap-3">
                   <Button type="button" variant="outline" size="sm" onClick={() => void onExport()} disabled={exportQuery.isFetching}>

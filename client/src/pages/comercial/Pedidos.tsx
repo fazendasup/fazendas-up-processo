@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -1645,11 +1646,8 @@ export function Pedidos({
           </p>
           <h1 className="text-2xl font-bold">
             Operação comercial e agenda de pedidos
+            <TooltipInfo label="Operação comercial e agenda de pedidos" text="Clientes vêm da Conta Azul; aqui ficam somente regras Fazendas Up, pedidos e rastreabilidade." />
           </h1>
-          <p className="text-sm text-muted-foreground">
-            Clientes vêm da Conta Azul; aqui ficam somente regras Fazendas Up,
-            pedidos e rastreabilidade.
-          </p>
         </div>
         <div className="flex flex-wrap items-end gap-2">
           <div>
@@ -1966,10 +1964,9 @@ export function Pedidos({
                 <div className="rounded-xl border border-dashed bg-muted/20 p-3">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <p className="text-sm font-bold">Pedidos cancelados</p>
-                      <p className="text-xs text-muted-foreground">
-                        Separados no histórico. Não entram no total de produtos
-                        do dia nem na referência da produção.
+                      <p className="text-sm font-bold">
+                        Pedidos cancelados
+                        <TooltipInfo label="Pedidos cancelados" text="Separados no histórico. Não entram no total de produtos do dia nem na referência da produção." />
                       </p>
                     </div>
                     <span className="rounded-full bg-background px-2 py-1 text-xs font-bold text-muted-foreground">
@@ -2158,7 +2155,18 @@ export function Pedidos({
                 </select>
               </div>
               <div className="rounded-md border bg-muted/30 p-3">
-                <Label className="text-xs">Origem do pedido (define o preço)</Label>
+                <Label
+                  className="text-xs"
+                  help={pedidoEditDoPortal
+                    ? "Pedido feito pelo portal: já segue o preço do site."
+                    : canalPreco === "SITE"
+                      ? clienteEhRecorrente
+                        ? "Este cliente é recorrente (ou tem preço especial): o site cobra a tabela/preço especial dele, então o valor será o mesmo."
+                        : "Cliente avulso: cada item sai pelo preço que o site mostrava (tabela ÷ 0,7, ou a margem do produto). O Conta Azul recebe esse valor."
+                      : "Use “Veio do site” quando o cliente escolheu no site mas fechou pelo WhatsApp. Não aciona aprovação nem pagamento do portal."}
+                >
+                  Origem do pedido (define o preço)
+                </Label>
                 <select
                   className="mt-1 h-9 w-full rounded-md border bg-background px-2 text-sm"
                   value={pedidoEditDoPortal ? "SITE" : canalPreco}
@@ -2168,24 +2176,14 @@ export function Pedidos({
                   <option value="SISTEMA">Sistema — preço da tabela Conta Azul</option>
                   <option value="SITE">Veio do site (fechado por fora) — preço avulso do site</option>
                 </select>
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  {pedidoEditDoPortal
-                    ? "Pedido feito pelo portal: já segue o preço do site."
-                    : canalPreco === "SITE"
-                      ? clienteEhRecorrente
-                        ? "Este cliente é recorrente (ou tem preço especial): o site cobra a tabela/preço especial dele, então o valor será o mesmo."
-                        : "Cliente avulso: cada item sai pelo preço que o site mostrava (tabela ÷ 0,7, ou a margem do produto). O Conta Azul recebe esse valor."
-                      : "Use “Veio do site” quando o cliente escolheu no site mas fechou pelo WhatsApp. Não aciona aprovação nem pagamento do portal."}
-                </p>
               </div>
               <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-3 dark:border-indigo-900/60 dark:bg-indigo-950/15">
-                <Label className="text-xs font-semibold text-indigo-900 dark:text-indigo-100">
+                <Label
+                  className="text-xs font-semibold text-indigo-900 dark:text-indigo-100"
+                  help="Vale para a entrega inteira. Aparece uma vez no painel operacional — não repete em cada produto."
+                >
                   Observação do pedido (dia)
                 </Label>
-                <p className="mb-2 text-xs text-muted-foreground">
-                  Vale para a entrega inteira. Aparece uma vez no painel
-                  operacional — não repete em cada produto.
-                </p>
                 <Textarea
                   value={obsPedido}
                   onChange={e => setObsPedido(e.target.value)}
@@ -2194,21 +2192,20 @@ export function Pedidos({
                   className="bg-background"
                 />
               </div>
-              <label className="flex items-start gap-2 rounded-md border bg-muted/30 p-3 text-sm">
+              <div className="flex items-center gap-2 rounded-md border bg-muted/30 p-3 text-sm">
                 <input
                   type="checkbox"
-                  className="mt-1"
+                  id="pedido-frete-cortesia"
                   checked={freteCortesia}
                   onChange={e => setFreteCortesia(e.target.checked)}
                 />
-                <span>
-                  <span className="font-medium">Frete cortesia neste pedido</span>
-                  <span className="block text-xs text-muted-foreground">
-                    Use quando o cliente normalmente cobra frete, mas esta entrega específica foi sem cobrança.
-                    A regra do cliente não muda.
-                  </span>
-                </span>
-              </label>
+                <Label
+                  htmlFor="pedido-frete-cortesia"
+                  help="Isenta o frete apenas nesta entrega, sem mudar a regra do cliente."
+                >
+                  Frete cortesia neste pedido
+                </Label>
+              </div>
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <Label className="text-xs">Produtos vendidos</Label>
@@ -2332,11 +2329,12 @@ export function Pedidos({
               <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/40 p-3 dark:border-amber-900/60 dark:bg-amber-950/10">
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <Label className="text-xs">Avarias</Label>
-                    <p className="text-xs text-muted-foreground">
-                      Registre perdas/devoluções por variedade. Não entram no
-                      volume normal do pedido.
-                    </p>
+                    <Label
+                      className="text-xs"
+                      help="Registre perdas/devoluções por variedade. Não entram no volume normal do pedido."
+                    >
+                      Avarias
+                    </Label>
                   </div>
                   <Button
                     size="sm"
@@ -2700,9 +2698,9 @@ export function Pedidos({
                 {pedidosCanceladosAgenda.length > 0 ? (
                   <div className="mt-4 rounded-xl border border-dashed bg-muted/20 p-3">
                     <div className="mb-2">
-                      <p className="text-sm font-bold">Pedidos cancelados</p>
-                      <p className="text-xs text-muted-foreground">
-                        Mantidos no histórico e fora dos totais de produção.
+                      <p className="text-sm font-bold">
+                        Pedidos cancelados
+                        <TooltipInfo label="Pedidos cancelados" text="Mantidos no histórico e fora dos totais de produção." />
                       </p>
                     </div>
                     <div className="space-y-2">
@@ -4526,7 +4524,12 @@ function RegrasClienteArea({
                 />
               </div>
               <div className="md:col-span-3">
-                <Label className="text-xs">Dias de entrega na semana</Label>
+                <Label
+                  className="text-xs"
+                  help="Marque 1 dia (1×/semana) ou 2+ dias (ex.: Seg e Qui). Usado para saber em quais dias o cliente recebe."
+                >
+                  Dias de entrega na semana
+                </Label>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {DIAS_ENTREGA_OPCOES.map(({ value, label }) => {
                     const ativo = diasEntregaSelecionados.includes(value);
@@ -4548,14 +4551,18 @@ function RegrasClienteArea({
                   })}
                 </div>
                 <p className="mt-1 text-[10px] text-muted-foreground">
-                  Marque 1 dia (1×/semana) ou 2+ dias (ex.: Seg e Qui). Usado para saber em quais dias o cliente recebe.
                   {diasEntregaSelecionados.length
                     ? ` Selecionado: ${rotuloDiasEntrega(diasEntregaSelecionados)}.`
                     : " Nenhum dia selecionado."}
                 </p>
               </div>
               <div>
-                <Label className="text-xs">Tipo padrão de venda</Label>
+                <Label
+                  className="text-xs"
+                  help="Usado como padrão ao criar pedido e para decidir a cópia semanal. Avulso não copia."
+                >
+                  Tipo padrão de venda
+                </Label>
                 <select
                   className="h-9 w-full rounded-md border bg-background px-2 text-sm"
                   value={merged.tipoVendaPadrao ?? ""}
@@ -4573,9 +4580,6 @@ function RegrasClienteArea({
                     </option>
                   ))}
                 </select>
-                <p className="mt-1 text-[10px] text-muted-foreground">
-                  Usado como padrão ao criar pedido e para decidir a cópia semanal. Avulso não copia.
-                </p>
               </div>
               <div>
                 <Label className="text-xs">Período de entrega</Label>
@@ -4614,7 +4618,12 @@ function RegrasClienteArea({
                 type="number"
               />
               <div>
-                <Label className="text-xs">Desconto em boleto (%)</Label>
+                <Label
+                  className="text-xs"
+                  help="Só no boleto Conta Azul (antecipação até o vencimento). Não altera a NF."
+                >
+                  Desconto em boleto (%)
+                </Label>
                 <Input
                   type="number"
                   min={0}
@@ -4637,9 +4646,6 @@ function RegrasClienteArea({
                     }));
                   }}
                 />
-                <p className="mt-1 text-[10px] text-muted-foreground">
-                  Só no boleto Conta Azul (antecipação até o vencimento). Não altera a NF.
-                </p>
               </div>
               <Check
                 label="Cobra taxa de entrega"
@@ -4775,9 +4781,9 @@ function RegrasClienteArea({
               <div className="mt-6 rounded-lg border border-blue-200 bg-blue-50/40 p-4 dark:border-blue-900 dark:bg-blue-950/20">
                 <p className="mb-1 text-sm font-semibold text-blue-900 dark:text-blue-100">
                   Padrão do pedido (verdade para próximas semanas)
-                </p>
-                <p className="mb-3 text-[11px] text-blue-700 dark:text-blue-300">
-                  Alterações na emissão de pedidos não mudam este padrão. Use "Trazer planos/recorrentes" para gerar pedidos a partir daqui.
+                  <TooltipInfo label="Padrão do pedido (verdade para próximas semanas)">
+                    Alterações na emissão de pedidos não mudam este padrão. Use "Trazer planos/recorrentes" para gerar pedidos a partir daqui.
+                  </TooltipInfo>
                 </p>
 
                 {/* Day tabs */}
@@ -5042,7 +5048,10 @@ function ComprasArea({
                   value={mixRef}
                   onChange={e => setMixRef(e.target.value)}
                 />
-                <Label className="text-xs">
+                <Label
+                  className="text-xs"
+                  help="Nas variedades listadas, com Mix marcado soma 1/N do total do referência. Demais produtos: Mix aplica +34% sobre a linha."
+                >
                   Variedades do mix (1 por linha)
                 </Label>
                 <textarea
@@ -5064,10 +5073,6 @@ function ComprasArea({
                 >
                   Salvar mix folha
                 </Button>
-                <p className="text-xs text-muted-foreground">
-                  Nas variedades listadas, com Mix marcado soma 1/N do total do
-                  referência. Demais produtos: Mix aplica +34% sobre a linha.
-                </p>
               </div>
             </details>
           )}

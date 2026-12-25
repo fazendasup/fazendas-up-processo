@@ -213,7 +213,11 @@ export function CustosRentabilidadeOverheadSection({
   return (
     <>
       <div className="space-y-2 md:col-span-2">
-        <Label>Modo de overhead operacional</Label>
+        <Label
+          help="Recomendado: importe pagamentos reais do Conta Azul, ajuste valores e exclua o que já entra no CMV ou em outra rubrica — sem duplicar folha, insumos ou consultorias."
+        >
+          Modo de overhead operacional
+        </Label>
         <Select
           value={modoOverhead}
           onValueChange={(v) => onModoOverheadChange(v as ModoOverheadRentabilidade)}
@@ -229,10 +233,6 @@ export function CustosRentabilidadeOverheadSection({
             ))}
           </SelectContent>
         </Select>
-        <p className="text-xs text-muted-foreground">
-          Recomendado: importe pagamentos reais do Conta Azul, ajuste valores e exclua o que já entra
-          no CMV ou em outra rubrica — sem duplicar folha, insumos ou consultorias.
-        </p>
       </div>
 
       {modoOverhead === "manual" ? (

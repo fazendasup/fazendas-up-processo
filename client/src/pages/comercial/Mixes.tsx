@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import {
@@ -253,7 +254,7 @@ export function Mixes({
         <PageHeader
           kicker="Comercial"
           title="Mixes"
-          subtitle="Receitas com gramas por mix e kg a processar a partir dos pedidos do dia ou da semana."
+          help="Receitas com gramas por mix e kg a processar a partir dos pedidos do dia ou da semana."
         />
       )}
 
@@ -644,7 +645,10 @@ export function Mixes({
           <Card>
             <CardHeader className="pb-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <CardTitle className="text-base">Receitas cadastradas</CardTitle>
+                <CardTitle className="text-base">
+                  Receitas cadastradas
+                  <TooltipInfo label="Receitas cadastradas" text="Ingredientes e gramas ficam no cadastro de Produtos (fonte única para Estoque vivo e Custos)." />
+                </CardTitle>
                 {canEdit ? (
                   <Button size="sm" variant="outline" asChild>
                     <Link href="/comercial/produtos?aba=receitas">
@@ -653,9 +657,6 @@ export function Mixes({
                   </Button>
                 ) : null}
               </div>
-              <p className="text-xs text-muted-foreground">
-                Ingredientes e gramas ficam no cadastro de Produtos (fonte única para Estoque vivo e Custos).
-              </p>
             </CardHeader>
             <CardContent className="space-y-3">
               {(mixes.data ?? []).length === 0 ? (

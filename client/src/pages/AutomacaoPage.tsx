@@ -1,8 +1,9 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useEffect, useMemo, useState } from "react";
 import Header from "@/components/Header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -862,10 +863,10 @@ function AutomacaoVertical() {
               <Cpu className="w-5 h-5 text-primary" />
             </div>
             <div>
-              <h1 className="font-display text-xl sm:text-2xl font-bold text-foreground">Automação da Fazenda</h1>
-              <p className="text-sm text-muted-foreground mt-1 max-w-3xl">
-                Monitoramento e controle operacional em tempo real, por zona, por andar e por fase de cultivo.
-              </p>
+              <h1 className="font-display text-xl sm:text-2xl font-bold text-foreground">
+                Automação da Fazenda
+                <TooltipInfo label="Automação da Fazenda" text="Monitoramento e controle operacional em tempo real, por zona, por andar e por fase de cultivo." />
+              </h1>
               <div className="mt-3 inline-flex items-center gap-2">
                 <Badge className={simulacaoAtiva ? "bg-emerald-600/20 text-emerald-800 dark:text-emerald-200" : "bg-muted text-muted-foreground"}>
                   {simulacaoAtiva ? "Supervisao em tempo real" : "Supervisao pausada"}
@@ -934,10 +935,10 @@ function AutomacaoVertical() {
 
         <section className="space-y-2">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between px-1">
-            <h2 className="font-display text-sm font-semibold tracking-tight text-foreground">KPIs de automação</h2>
-            <p className="text-[11px] text-muted-foreground max-w-xl">
-              Métricas para comprovar ganho operacional, estabilidade e eficiência por ciclo (tempo real + consolidado 6 meses).
-            </p>
+            <h2 className="font-display text-sm font-semibold tracking-tight text-foreground">
+              KPIs de automação
+              <TooltipInfo label="KPIs de automação" text="Métricas para comprovar ganho operacional, estabilidade e eficiência por ciclo (tempo real + consolidado 6 meses)." />
+            </h2>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
             <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2.5 shadow-sm">
@@ -981,8 +982,10 @@ function AutomacaoVertical() {
           <TabsContent value="monitoramento">
             <Card className="py-4 gap-3">
               <CardHeader className="px-4">
-                <CardTitle className="text-base flex items-center gap-2"><Droplets className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />Sensores e telemetria</CardTitle>
-                <CardDescription>Entradas essenciais para manter nutrição, clima e luz dentro dos parâmetros de cada fase.</CardDescription>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Droplets className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />Sensores e telemetria
+                  <TooltipInfo label="Sensores e telemetria" text="Entradas essenciais para manter nutrição, clima e luz dentro dos parâmetros de cada fase." />
+                </CardTitle>
               </CardHeader>
               <CardContent className="px-4 space-y-3">
                 <div className="space-y-2">
@@ -1555,8 +1558,10 @@ function AutomacaoVertical() {
 
             <Card className="py-4 gap-3 mt-4">
               <CardHeader className="px-4">
-                <CardTitle className="text-base flex items-center gap-2"><BarChart3 className="w-4 h-4 text-violet-600" />Indicadores de desempenho</CardTitle>
-                <CardDescription>Detalhe instantâneo de faixa, atuadores e sensores em alerta.</CardDescription>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <BarChart3 className="w-4 h-4 text-violet-600" />Indicadores de desempenho
+                  <TooltipInfo label="Indicadores de desempenho" text="Detalhe instantâneo de faixa, atuadores e sensores em alerta." />
+                </CardTitle>
               </CardHeader>
               <CardContent className="px-4 space-y-3">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -1587,8 +1592,10 @@ function AutomacaoVertical() {
           <TabsContent value="atuadores">
             <Card className="py-4 gap-3">
               <CardHeader className="px-4">
-                <CardTitle className="text-base flex items-center gap-2"><Wind className="w-4 h-4 text-cyan-600" />Acionamentos e controle</CardTitle>
-                <CardDescription>Saídas controláveis por software para fechar o loop entre setpoint e execução.</CardDescription>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Wind className="w-4 h-4 text-cyan-600" />Acionamentos e controle
+                  <TooltipInfo label="Acionamentos e controle" text="Saídas controláveis por software para fechar o loop entre setpoint e execução." />
+                </CardTitle>
               </CardHeader>
               <CardContent className="px-4 space-y-3">
                 {supervisorOperacionalPausado && (
@@ -1721,8 +1728,10 @@ function AutomacaoVertical() {
 
               <Card className="py-4 gap-3">
                 <CardHeader className="px-4">
-                  <CardTitle className="text-base">Modos explicados para a operação vertical</CardTitle>
-                  <CardDescription>Resumo funcional; amarração com sensores e caixas segue as mesmas ideias do manual de referência.</CardDescription>
+                  <CardTitle className="text-base">
+                    Modos explicados para a operação vertical
+                    <TooltipInfo label="Modos explicados para a operação vertical" text="Resumo funcional; amarração com sensores e caixas segue as mesmas ideias do manual de referência." />
+                  </CardTitle>
                 </CardHeader>
                 <CardContent className="px-4">
                   <Accordion type="single" collapsible className="w-full">
@@ -1777,8 +1786,10 @@ function AutomacaoVertical() {
           <TabsContent value="regras">
             <Card className="py-4 gap-3">
               <CardHeader className="px-4">
-                <CardTitle className="text-base">Lógica de automação</CardTitle>
-                <CardDescription>Regras operacionais para estabilidade, repetibilidade e menor intervenção manual.</CardDescription>
+                <CardTitle className="text-base">
+                  Lógica de automação
+                  <TooltipInfo label="Lógica de automação" text="Regras operacionais para estabilidade, repetibilidade e menor intervenção manual." />
+                </CardTitle>
               </CardHeader>
               <CardContent className="px-4 space-y-3">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
@@ -1807,8 +1818,10 @@ function AutomacaoVertical() {
           <TabsContent value="seguranca">
             <Card className="py-4 gap-3">
               <CardHeader className="px-4">
-                <CardTitle className="text-base">Alertas, auditoria e fail-safe</CardTitle>
-                <CardDescription>Camada de proteção para evitar perdas por falha de equipamento, sensor ou comunicação.</CardDescription>
+                <CardTitle className="text-base">
+                  Alertas, auditoria e fail-safe
+                  <TooltipInfo label="Alertas, auditoria e fail-safe" text="Camada de proteção para evitar perdas por falha de equipamento, sensor ou comunicação." />
+                </CardTitle>
               </CardHeader>
               <CardContent className="px-4 space-y-3">
                 <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
@@ -1866,8 +1879,10 @@ function AutomacaoVertical() {
           <TabsContent value="relatorios">
             <Card className="py-4 gap-3">
               <CardHeader className="px-4">
-                <CardTitle className="text-base flex items-center gap-2"><TimerReset className="w-4 h-4 text-violet-600" />Relatórios operacionais</CardTitle>
-                <CardDescription>Consolidado mensal de desempenho, estabilidade e eficiência da operação.</CardDescription>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <TimerReset className="w-4 h-4 text-violet-600" />Relatórios operacionais
+                  <TooltipInfo label="Relatórios operacionais" text="Consolidado mensal de desempenho, estabilidade e eficiência da operação." />
+                </CardTitle>
               </CardHeader>
               <CardContent className="px-4 space-y-3">
                 <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
@@ -1964,12 +1979,14 @@ function AutomacaoVertical() {
         </Tabs>
 
         <section className="rounded-xl border border-border/60 bg-muted/20 p-4">
-          <p className="text-sm font-semibold text-foreground mb-2">Integração operacional com hardware</p>
-          <p className="text-xs text-muted-foreground">
-            O servidor pode ligar a um broker MQTT (variável <code className="rounded bg-muted px-1">MQTT_URL</code>) e
-            subscrever telemetria por projeto; comandos para dispositivos usam o mesmo prefixo de tópicos. Ver{" "}
-            <code className="rounded bg-muted px-1">docs/MQTT-INTEGRACAO.md</code>. Modbus, PLC e ESP32 seguem como
-            extensões futuras sobre esta camada.
+          <p className="text-sm font-semibold text-foreground mb-2">
+            Integração operacional com hardware
+            <TooltipInfo label="Integração operacional com hardware">
+              O servidor pode ligar a um broker MQTT (variável <code className="rounded bg-muted px-1">MQTT_URL</code>) e
+              subscrever telemetria por projeto; comandos para dispositivos usam o mesmo prefixo de tópicos. Ver{" "}
+              <code className="rounded bg-muted px-1">docs/MQTT-INTEGRACAO.md</code>. Modbus, PLC e ESP32 seguem como
+              extensões futuras sobre esta camada.
+            </TooltipInfo>
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Badge variant="outline"><Waves className="w-3 h-3" /> MQTT</Badge>

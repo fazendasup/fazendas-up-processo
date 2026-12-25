@@ -1,10 +1,11 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Package, RefreshCw } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { labelProdutoComPeso } from "@shared/produtoPeso";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
 const fmtMoney = (n: number | null | undefined) =>
@@ -105,10 +106,8 @@ export function ImportarContaAzulCard({
         <div>
           <CardTitle className="flex items-center gap-2 text-base">
             <Package className="h-4 w-4" /> Disponíveis no Conta Azul
+            <TooltipInfo label="Disponíveis no Conta Azul" text="Ative os SKUs que entram na operação. Nome, SKU e status vêm do Conta Azul." />
           </CardTitle>
-          <CardDescription className="text-xs">
-            Ative os SKUs que entram na operação. Nome, SKU e status vêm do Conta Azul.
-          </CardDescription>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button

@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { toast } from "sonner";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../../server/routers";
@@ -50,7 +51,12 @@ export function ReceitaMixInsumos({
             <TableRow>
               <TableHead>Item da receita</TableHead>
               <TableHead className="text-right w-20">Gramas</TableHead>
-              <TableHead className="w-[17rem]">Insumo (preço)</TableHead>
+              <TableHead className="w-[17rem]">
+                Insumo (preço)
+                <TooltipInfo label="Insumo (preço)">
+                  A escolha do insumo de cada ingrediente vale para todos os mixes que usam esse item. Insumo comprado por unidade precisa do kg por unidade preenchido na aba Insumos.
+                </TooltipInfo>
+              </TableHead>
               <TableHead className="text-right w-24">R$/kg</TableHead>
               <TableHead className="text-right w-24">Custo</TableHead>
             </TableRow>
@@ -121,10 +127,6 @@ export function ReceitaMixInsumos({
           </TableFooter>
         </Table>
       </div>
-      <p className="text-[10px] text-muted-foreground">
-        A escolha do insumo de cada ingrediente vale para todos os mixes que usam esse item. Insumo comprado por
-        unidade precisa do kg por unidade preenchido na aba Insumos.
-      </p>
     </div>
   );
 }

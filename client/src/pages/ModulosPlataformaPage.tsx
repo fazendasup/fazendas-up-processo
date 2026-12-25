@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import Header from "@/components/Header";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -46,10 +47,10 @@ export default function ModulosPlataformaPage() {
           <div className="flex items-center gap-2">
             <Layers className="h-7 w-7 text-primary" />
             <div>
-              <h1 className="font-display text-2xl font-bold">Módulos por projeto</h1>
-              <p className="text-sm text-muted-foreground">
-                Liga ou desliga funcionalidades comerciais (estoque, automação, inteligência, visão, custos de produção) por projeto.
-              </p>
+              <h1 className="font-display text-2xl font-bold">
+                Módulos por projeto
+                <TooltipInfo label="Módulos por projeto" text="Liga ou desliga funcionalidades comerciais (estoque, automação, inteligência, visão, custos de produção) por projeto." />
+              </h1>
             </div>
           </div>
         </div>

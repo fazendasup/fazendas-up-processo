@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useMemo, useState } from "react";
 import { RefreshCcw, Search } from "lucide-react";
 import { toast } from "sonner";
@@ -147,11 +148,10 @@ export function RubricasComportamentoPanel({
         <div>
           <CardTitle className="text-base">
             Custo fixo × variável
+            <TooltipInfo label="Custo fixo × variável">
+              Rúbricas das linhas da projeção (mesmo conjunto da aba Projeção — horizonte de 3 meses). Classifique cada uma como Fixo ou Variável.
+            </TooltipInfo>
           </CardTitle>
-          <p className="text-xs text-muted-foreground">
-            Rúbricas das linhas da projeção (mesmo conjunto da aba Projeção —
-            horizonte de 3 meses). Classifique cada uma como Fixo ou Variável.
-          </p>
           <p className="mt-1 text-xs text-muted-foreground">
             {totais.total} rúbrica(s) · {totais.fixo} fixo (
             {fmtMoney(totais.projetadoFixo)}) · {totais.variavel} variável (

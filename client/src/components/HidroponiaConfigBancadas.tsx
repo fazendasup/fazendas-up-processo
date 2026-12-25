@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -324,8 +325,8 @@ export default function HidroponiaConfigBancadas() {
             <h2 className="font-display font-bold text-lg flex items-center gap-2">
               <Building2 className="w-5 h-5 text-cyan-600" />
               Bancadas
+              <TooltipInfo label="Bancadas" text="Cadastro e ativação de bancadas do sistema." />
             </h2>
-            <p className="text-xs text-muted-foreground">Cadastro e ativação de bancadas do sistema.</p>
           </div>
           <Dialog open={showNewBancada} onOpenChange={setShowNewBancada}>
             <DialogTrigger asChild>

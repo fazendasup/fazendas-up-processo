@@ -1,8 +1,9 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -228,26 +229,30 @@ export function CustosMoEquipesPanel() {
     <div className="space-y-4 mt-4">
       <Alert>
         <Users className="h-4 w-4" />
-        <AlertTitle>Equipes CLT e PJ — base para custo/hora automático</AlertTitle>
-        <AlertDescription>
-          Cadastre folha/contrato e horas produtivas <strong>por pessoa</strong>. A quantidade em{" "}
-          <strong>Pessoas</strong> multiplica o custo mensal e as horas totais. O R$/h (por pessoa) só muda se
-          misturar salários diferentes. O sistema aplica automaticamente nas fichas de{" "}
-          <strong>Produtos vendidos</strong> — etapas com <strong>minutos/unidade</strong> e{" "}
-          <strong>lavagem R$/kg</strong> (linha industrial) recalculam sem precisar salvar o modelo de
-          processo. Equipes de <em>processamento</em> entram no CMV; equipes <em>fixas/overhead</em>{" "}
-          entram no rateio mensal da Rentabilidade.
-        </AlertDescription>
+        <AlertTitle className="line-clamp-none text-sm">
+          Equipes CLT e PJ — base para custo/hora automático
+          <TooltipInfo label="Equipes CLT e PJ — base para custo/hora automático">
+            Cadastre folha/contrato e horas produtivas <strong>por pessoa</strong>. A quantidade em{" "}
+            <strong>Pessoas</strong> multiplica o custo mensal e as horas totais. O R$/h (por pessoa) só muda se
+            misturar salários diferentes. O sistema aplica automaticamente nas fichas de{" "}
+            <strong>Produtos vendidos</strong> — etapas com <strong>minutos/unidade</strong> e{" "}
+            <strong>lavagem R$/kg</strong> (linha industrial) recalculam sem precisar salvar o modelo de
+            processo. Equipes de <em>processamento</em> entram no CMV; equipes <em>fixas/overhead</em>{" "}
+            entram no rateio mensal da Rentabilidade.
+          </TooltipInfo>
+        </AlertTitle>
       </Alert>
 
       <Card>
         <CardContent className="pt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
-            <p className="text-sm font-medium">Desembolso líquido (sem encargos patronais)</p>
-            <p className="text-xs text-muted-foreground max-w-xl">
-              {LABEL_MODO_CUSTO_MO_EQUIPE.liquido}. R$/h do CMV, overhead MO e sugestão da
-              Rentabilidade passam a usar o valor líquido de cada pessoa. Sem líquido cadastrado,
-              mantém o custo empregador.
+            <p className="text-sm font-medium">
+              Desembolso líquido (sem encargos patronais)
+              <TooltipInfo label="Desembolso líquido (sem encargos patronais)">
+                {LABEL_MODO_CUSTO_MO_EQUIPE.liquido}. R$/h do CMV, overhead MO e sugestão da
+                Rentabilidade passam a usar o valor líquido de cada pessoa. Sem líquido cadastrado,
+                mantém o custo empregador.
+              </TooltipInfo>
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -367,10 +372,12 @@ export function CustosMoEquipesPanel() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Equipes cadastradas</CardTitle>
-          <CardDescription>
-            Mistura proporcional (CLT + PJ) usada quando a etapa da ficha está como &quot;Proporcional&quot;.
-          </CardDescription>
+          <CardTitle className="text-base">
+            Equipes cadastradas
+            <TooltipInfo label="Equipes cadastradas">
+              Mistura proporcional (CLT + PJ) usada quando a etapa da ficha está como &quot;Proporcional&quot;.
+            </TooltipInfo>
+          </CardTitle>
         </CardHeader>
         <CardContent>
           {equipes.length === 0 ? (
@@ -545,15 +552,16 @@ export function CustosMoEquipesPanel() {
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-2">
-                <Label>Pessoas nesta linha</Label>
+                <Label
+                  help="Multiplica custo e horas cadastrados abaixo (valores por pessoa)."
+                >
+                  Pessoas nesta linha
+                </Label>
                 <Input
                   inputMode="numeric"
                   value={form.numPessoas}
                   onChange={(e) => setForm((f) => ({ ...f, numPessoas: e.target.value }))}
                 />
-                <p className="text-[11px] text-muted-foreground">
-                  Multiplica custo e horas cadastrados abaixo (valores por pessoa).
-                </p>
               </div>
               <div className="space-y-2">
                 <Label>Horas produtivas / mês (por pessoa)</Label>
@@ -614,17 +622,21 @@ export function CustosMoEquipesPanel() {
               />
             </div>
             <div className="space-y-2">
-              <Label>Líquido desembolsado / mês por pessoa (R$)</Label>
+              <Label
+                help={
+                  <>
+                    Usado quando a opção &quot;Desembolso líquido&quot; está ativa. Folha 05/2026 e operadores PJ já trazem esse valor preenchido. Multiplica por Pessoas.
+                  </>
+                }
+              >
+                Líquido desembolsado / mês por pessoa (R$)
+              </Label>
               <Input
                 inputMode="decimal"
                 value={form.liquidoMensal}
                 onChange={(e) => setForm((f) => ({ ...f, liquidoMensal: e.target.value }))}
                 placeholder="Valor que sai na conta (folha ou PIX PJ)"
               />
-              <p className="text-[11px] text-muted-foreground">
-                Usado quando a opção &quot;Desembolso líquido&quot; está ativa. Folha 05/2026 e
-                operadores PJ já trazem esse valor preenchido. Multiplica por Pessoas.
-              </p>
             </div>
             <div className="space-y-2">
               <Label>Observações</Label>

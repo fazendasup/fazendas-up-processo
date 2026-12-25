@@ -177,10 +177,12 @@ export default function PushNotificacoesDialog({ open, onOpenChange }: Props) {
               <>
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <Label htmlFor="push-ativo">Receber notificações</Label>
-                    <p className="text-xs text-muted-foreground">
-                      Liga/desliga todas as categorias do seu perfil
-                    </p>
+                    <Label
+                      htmlFor="push-ativo"
+                      help="Liga/desliga todas as categorias do seu perfil"
+                    >
+                      Receber notificações
+                    </Label>
                   </div>
                   <Switch
                     id="push-ativo"

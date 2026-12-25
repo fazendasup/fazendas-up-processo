@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useMemo, useState } from "react";
 import {
   CheckCheck,
@@ -632,11 +633,10 @@ export function ProjecaoDesembolsoPanel({ mesInicioYm }: { mesInicioYm: string }
         <CardHeader className="pb-2">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <CardTitle className="text-base">Projeção de desembolso</CardTitle>
-              <p className="text-xs text-muted-foreground">
-                Base = pago no mês anterior · essenciais já projetados · demais
-                você marca se continua · total = 3 meses à frente
-              </p>
+              <CardTitle className="text-base">
+                Projeção de desembolso
+                <TooltipInfo label="Projeção de desembolso" text="Base = pago no mês anterior · essenciais já projetados · demais você marca se continua · total = 3 meses à frente" />
+              </CardTitle>
               <p className="text-xs text-muted-foreground">
                 Recorrente {resumoNatureza.recorrente} · parcela{" "}
                 {resumoNatureza.parcela} · único {resumoNatureza.unico} · manual{" "}
@@ -838,10 +838,9 @@ export function ProjecaoDesembolsoPanel({ mesInicioYm }: { mesInicioYm: string }
           <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-xs font-semibold">Meses de projeção</p>
-                <p className="text-[11px] text-muted-foreground">
-                  Ative/desative colunas · adicione mais meses à frente ou
-                  remova extras
+                <p className="text-xs font-semibold">
+                  Meses de projeção
+                  <TooltipInfo label="Meses de projeção" text="Ative/desative colunas · adicione mais meses à frente ou remova extras" />
                 </p>
               </div>
               <div className="flex flex-wrap gap-1">

@@ -3,6 +3,7 @@
 // Cada receita define parÃ¢metros ideais por fase para uma variedade
 // ============================================================
 
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useState, useMemo, useRef, useEffect } from 'react';
 import { useLocation } from 'wouter';
 import Header from '@/components/Header';
@@ -155,10 +156,8 @@ export default function ReceitasPage() {
             <h1 className="font-display text-2xl font-bold flex items-center gap-2 flex-wrap">
               <BookOpen className="w-6 h-6" />
               Receitas e cadastros
+              <TooltipInfo label="Receitas e cadastros" text="Receitas de crescimento (dias por fase, EC, pH e luz) e cadastro de variedades." />
             </h1>
-            <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
-              Receitas de crescimento (incluindo dias por fase, EC, pH, luz) e cadastro de variedades â€” num sÃ³ sÃ­tio.
-            </p>
           </div>
 
           <Tabs
@@ -415,11 +414,8 @@ function ReceitasTabContent() {
             <h2 className="font-display text-xl font-bold flex items-center gap-2">
               <BookOpen className="w-5 h-5" />
               Receitas de crescimento
+              <TooltipInfo label="Receitas de crescimento" text="EC por fase; pH, temperatura e umidade médios; horas de luz em mudas, vegetativa e maturação (germinação no escuro)" />
             </h2>
-            <p className="text-sm text-muted-foreground mt-1">
-              EC por fase; pH, temperatura e umidade mÃ©dios; horas de luz em mudas, vegetativa e maturaÃ§Ã£o (germinaÃ§Ã£o no
-              escuro)
-            </p>
           </div>
           {!isVisitante ? (
             <Button className="bg-emerald-600 hover:bg-emerald-700 gap-1.5 shrink-0" onClick={openCreate}>
@@ -775,8 +771,10 @@ function ReceitasTabContent() {
 
             {/* Luz por fase (sem germinaÃ§Ã£o â€” escuro) */}
             <div>
-              <p className="text-sm font-semibold mb-1">Horas de luz por fase</p>
-              <p className="text-xs text-muted-foreground mb-2">GerminaÃ§Ã£o permanece no escuro; informe sÃ³ mudas, vegetativa e maturaÃ§Ã£o.</p>
+              <p className="text-sm font-semibold mb-1">
+                Horas de luz por fase
+                <TooltipInfo label="Horas de luz por fase" text="Germinação permanece no escuro; informe só mudas, vegetativa e maturação." />
+              </p>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {numField('Mudas', form.horasLuzMudas, 'horasLuzMudas', 'h/dia', '1')}
                 {numField('Vegetativa', form.horasLuzVegetativa, 'horasLuzVegetativa', 'h/dia', '1')}

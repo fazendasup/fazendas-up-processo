@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { Fragment, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Pencil, Plus, Save, Trash2, X } from "lucide-react";
@@ -284,10 +285,13 @@ export function CustosInsumosTab() {
   return (
     <div className="space-y-4 mt-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="text-sm text-muted-foreground max-w-3xl">
-          Cada insumo (batata, alho, alface…) tem <strong>um preço de compra só</strong>. Atualize aqui e todos
-          os produtos ligados a ele recalculam o custo e a margem.
-        </p>
+        <h3 className="text-sm font-semibold">
+          Preços dos insumos
+          <TooltipInfo label="Preços dos insumos">
+            Cada insumo (batata, alho, alface…) tem <strong>um preço de compra só</strong>. Atualize aqui e todos
+            os produtos ligados a ele recalculam o custo e a margem.
+          </TooltipInfo>
+        </h3>
         <Button onClick={() => setForm({ ...FORM_VAZIO })}>
           <Plus className="h-4 w-4 mr-1" /> Novo insumo
         </Button>
@@ -536,8 +540,7 @@ export function CustosInsumosTab() {
           <DialogHeader>
             <DialogTitle>{form?.id ? "Editar insumo" : "Novo insumo"}</DialogTitle>
             <DialogDescription>
-              Preço e perdas padrão valem para todas as fichas ligadas. A perda preenchida (&gt; 0) na ficha
-              tem prioridade; com 0 vale a deste insumo.
+              Alterações afetam todas as fichas vinculadas.
             </DialogDescription>
           </DialogHeader>
           {form && (
@@ -590,7 +593,9 @@ export function CustosInsumosTab() {
                 />
               </div>
               <div className="space-y-1">
-                <Label>Perda lavagem (%)</Label>
+                <Label help="Para cada etapa, uma perda maior que zero na ficha tem prioridade. Se for zero, vale a perda deste insumo.">
+                  Perda lavagem (%)
+                </Label>
                 <Input
                   inputMode="decimal"
                   value={form.perdaLavagemPct}

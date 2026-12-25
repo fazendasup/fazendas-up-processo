@@ -51,7 +51,7 @@ export function EstoqueVivo() {
       <PageHeader
         kicker="Comercial"
         title="Kg a processar"
-        subtitle={
+        help={
           escopo === "semana"
             ? "Receitas de mixes ligadas aos pedidos da semana — volume por ingrediente."
             : "Receitas de mixes ligadas aos pedidos do dia — volume por ingrediente."

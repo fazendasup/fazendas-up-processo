@@ -1,4 +1,5 @@
-﻿import { useEffect, useMemo, useState } from "react";
+﻿import { TooltipInfo } from "@/components/ui/TooltipInfo";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Download,
@@ -536,11 +537,8 @@ export default function FinanceiroCfoPage() {
             </p>
             <h1 className="font-display text-2xl font-bold tracking-tight">
               Análise financeira
+              <TooltipInfo label="Análise financeira" text="Gaps vs mês anterior, edição rápida de rúbrica e foco no que mais pesa no caixa." />
             </h1>
-            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-              Gaps vs mês anterior, edição rápida de rúbrica e foco no que
-              mais pesa no caixa.
-            </p>
             <div className="mt-3">
               <FinanceiroCfoNav active="analise" />
             </div>
@@ -653,17 +651,17 @@ export default function FinanceiroCfoPage() {
                     <div>
                       <CardTitle className="text-base">
                         Análise de rúbricas por destino
+                        <TooltipInfo label="Análise de rúbricas por destino">
+                          Mesmo fornecedor (saída) com rúbricas diferentes entre o
+                          mês atual e o anterior
+                          {compararMesAnterior
+                            ? ""
+                            : " — ative “Comparar mês anterior” para cruzar ago×set"}
+                          . Comparativo só a partir de{" "}
+                          <strong>01/08/2026</strong>. Aplique a rúbrica correta no
+                          destino ou abra os lançamentos.
+                        </TooltipInfo>
                       </CardTitle>
-                      <p className="text-xs text-muted-foreground">
-                        Mesmo fornecedor (saída) com rúbricas diferentes entre o
-                        mês atual e o anterior
-                        {compararMesAnterior
-                          ? ""
-                          : " — ative “Comparar mês anterior” para cruzar ago×set"}
-                        . Comparativo só a partir de{" "}
-                        <strong>01/08/2026</strong>. Aplique a rúbrica correta no
-                        destino ou abra os lançamentos.
-                      </p>
                       {hasConflitosFilters ? (
                         <p className="mt-1 text-xs text-muted-foreground">
                           {conflitosFiltrados.length} de{" "}
@@ -840,11 +838,8 @@ export default function FinanceiroCfoPage() {
                       <div>
                         <CardTitle className="text-base">
                           Gaps por rúbrica
+                          <TooltipInfo label="Gaps por rúbrica" text="Clique para filtrar lançamentos · ordenado por impacto (|Δ|)" />
                         </CardTitle>
-                        <p className="text-xs text-muted-foreground">
-                          Clique para filtrar lançamentos · ordenado por
-                          impacto (|Δ|)
-                        </p>
                         {hasGapsFilters ? (
                           <p className="mt-1 text-xs text-muted-foreground">
                             {gapsFiltrados.length} de {gaps.length} gap(s)
@@ -1040,11 +1035,8 @@ export default function FinanceiroCfoPage() {
                     <div>
                       <CardTitle className="text-base">
                         Contas a pagar — edição rápida
+                        <TooltipInfo label="Contas a pagar — edição rápida" text="Altere a rúbrica e pressione Enter ou saia do campo para salvar · 1 clique no “excluir” tira do total" />
                       </CardTitle>
-                      <p className="text-xs text-muted-foreground">
-                        Altere a rúbrica e pressione Enter ou saia do campo para
-                        salvar · 1 clique no “excluir” tira do total
-                      </p>
                       {hasLancamentosFilters ? (
                         <p className="mt-1 text-xs text-muted-foreground">
                           {lancamentosFiltrados.length} de {lancamentos.length}{" "}

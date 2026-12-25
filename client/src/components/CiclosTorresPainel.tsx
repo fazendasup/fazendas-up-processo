@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -232,11 +233,10 @@ export default function CiclosTorresPainel() {
     <section className="mb-8 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="font-display text-2xl font-bold">Ciclos e aplicações</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Todas as torres, histórico com data e registro (inclusive retroativo) sem
-            apagar o que já foi feito.
-          </p>
+          <h1 className="font-display text-2xl font-bold">
+            Ciclos e aplicações
+            <TooltipInfo label="Ciclos e aplicações" text="Todas as torres, histórico com data e registro (inclusive retroativo) sem apagar o que já foi feito." />
+          </h1>
         </div>
         {torres.length > 0 ? (
           <div className="flex flex-wrap items-center gap-2">

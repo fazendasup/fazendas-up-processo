@@ -3,6 +3,7 @@
 // Cadastro, alteração de role, reset de senha, exclusão
 // ============================================================
 
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useMemo, useState } from 'react';
 import Header from '@/components/Header';
 import ProtectedRoute from '@/components/ProtectedRoute';
@@ -293,10 +294,8 @@ function UsersContent() {
             <h1 className="font-display text-2xl font-bold flex items-center gap-2">
               <Users className="w-6 h-6" />
               Gestão de Usuários
+              <TooltipInfo label="Gestão de Usuários" text="Cadastre e gerencie os usuários do sistema" />
             </h1>
-            <p className="text-sm text-muted-foreground">
-              Cadastre e gerencie os usuários do sistema
-            </p>
           </div>
 
           {/* Botão Novo Usuário */}
@@ -374,7 +373,11 @@ function UsersContent() {
                 </div>
                 {appRoleFromOption(newRole) !== 'platform_admin' && (
                   <div className="space-y-2">
-                    <Label>Projetos com acesso</Label>
+                    <Label
+                      help="O perfil define o que ele pode ver; os projetos definem onde esse acesso vale."
+                    >
+                      Projetos com acesso
+                    </Label>
                     <div className="max-h-40 overflow-auto rounded-lg border p-2 space-y-1">
                       {projetosDisponiveis.length === 0 ? (
                         <p className="text-xs text-muted-foreground px-1 py-2">Nenhum projeto disponível para vincular.</p>
@@ -397,9 +400,6 @@ function UsersContent() {
                         ))
                       )}
                     </div>
-                    <p className="text-[11px] text-muted-foreground">
-                      O perfil define o que ele pode ver; os projetos definem onde esse acesso vale.
-                    </p>
                   </div>
                 )}
                 {createError && (
@@ -485,9 +485,11 @@ function UsersContent() {
             <div className="mb-3 flex items-start gap-2">
               <Layers className="mt-0.5 h-4 w-4 text-violet-600 dark:text-violet-400" />
               <div>
-                <p className="text-sm font-semibold">Dono operacional dos projetos</p>
-                <p className="text-xs text-muted-foreground">
-                  A equipe define quais administradores podem gerir cada projeto. Projetos sem dono ficam sob gestão exclusiva da plataforma.
+                <p className="text-sm font-semibold">
+                  Dono operacional dos projetos
+                  <TooltipInfo label="Dono operacional dos projetos">
+                    A equipe define quais administradores podem gerir cada projeto. Projetos sem dono ficam sob gestão exclusiva da plataforma.
+                  </TooltipInfo>
                 </p>
               </div>
             </div>

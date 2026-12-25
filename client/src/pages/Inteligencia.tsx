@@ -2,6 +2,7 @@
 // Centro de Inteligência — Alertas e Recomendações Acionáveis
 // ============================================================
 
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useState, useMemo } from 'react';
 import Header from '@/components/Header';
 import { trpc } from '@/lib/trpc';
@@ -336,10 +337,8 @@ export default function Inteligencia() {
             <h1 className="font-display text-2xl font-bold flex items-center gap-2">
               <Brain className="w-6 h-6 text-purple-600" />
               Centro de Inteligência
+              <TooltipInfo label="Centro de Inteligência" text="Alertas e recomendações automáticas baseadas em regras operacionais" />
             </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Alertas e recomendações automáticas baseadas em regras operacionais
-            </p>
           </div>
           <div className="flex items-center gap-2">
             <Button

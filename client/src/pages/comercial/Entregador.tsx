@@ -190,7 +190,7 @@ export function Entregador() {
       <PageHeader
         kicker="Modo entregador"
         title="Entregas de hoje"
-        subtitle="Use esta tela no celular para marcar entregas, problemas e abrir o endereço no Maps."
+        help="Use esta tela no celular para marcar entregas, problemas e abrir o endereço no Maps."
       />
 
       <Button

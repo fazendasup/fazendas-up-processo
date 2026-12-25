@@ -6,7 +6,7 @@ import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip,
 import { toast } from "sonner";
 import { CHART, ChartAreaUnderLineDefs, buildChartTheme, chartAnimation } from "@/components/comercial/charts";
 import { PageHeader } from "@/components/comercial/ui/PageHeader";
-import { TooltipInfo } from "@/components/comercial/ui/TooltipInfo";
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { fuTextMuted } from "@/lib/comercial/fuBrand";
 import { comercialPath } from "@/lib/comercial/routes";
 import { trpc } from "@/lib/trpc";

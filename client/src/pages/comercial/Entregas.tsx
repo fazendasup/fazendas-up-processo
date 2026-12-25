@@ -186,7 +186,7 @@ export function Entregas() {
       <PageHeader
         kicker="Logística"
         title="Roteiro do dia"
-        subtitle="Monte a rota de entregas com ordem otimizada por distância e janela de entrega."
+        help="Monte a rota de entregas com ordem otimizada por distância e janela de entrega."
         actions={
           <>
             <Input type="date" value={dia} onChange={(e) => setDia(e.target.value)} className="w-auto" />

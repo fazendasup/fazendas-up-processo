@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useMemo } from "react";
 import Header from "@/components/Header";
 import { ProjecaoColheitaPanel } from "@/components/ProjecaoColheitaPanel";
@@ -91,11 +92,10 @@ export default function PlanejamentoColheitaVerdeTorrePage() {
           <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
             Análise · Planejamento
           </p>
-          <h1 className="text-2xl font-bold">Projeção de colheita</h1>
-          <p className="text-sm text-muted-foreground">
-            Ritmo de colheita, torres por fase, faturamento mensal e energia — tudo
-            integrado numa página.
-          </p>
+          <h1 className="text-2xl font-bold">
+            Projeção de colheita
+            <TooltipInfo label="Projeção de colheita" text="Ritmo de colheita, torres por fase, faturamento mensal e energia — tudo integrado numa página." />
+          </h1>
         </div>
         <ProjecaoColheitaPanel prefill={prefill} />
       </main>

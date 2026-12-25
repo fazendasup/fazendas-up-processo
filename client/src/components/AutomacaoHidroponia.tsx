@@ -4,6 +4,7 @@
 // Mantém o conceito de bancada (sem torres, andares ou lâmpadas).
 // ============================================================
 
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useMemo, useState } from "react";
 import Header from "@/components/Header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -168,10 +169,8 @@ export default function AutomacaoHidroponia() {
             <h1 className="font-display text-2xl font-bold flex items-center gap-2">
               <Cpu className="w-6 h-6 text-violet-600" />
               Automação
+              <TooltipInfo label="Automação" text="Monitoramento e controle por bancada — solução nutritiva (EC/pH), temperatura e recirculação." />
             </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Monitoramento e controle por bancada — solução nutritiva (EC/pH), temperatura e recirculação.
-            </p>
           </div>
           <Button
             variant="outline"

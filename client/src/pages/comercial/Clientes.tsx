@@ -16,7 +16,7 @@ import {
 import { Link, useLocation } from "wouter"; import { useSearchParams } from "@/hooks/useSearchParams";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/comercial/ui/PageHeader";
-import { TooltipInfo } from "@/components/comercial/ui/TooltipInfo";
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { comercialPath } from "@/lib/comercial/routes";
 import { useSyncContaAzulNaPagina } from "@/hooks/useSyncContaAzul";
 import { trpc } from "@/lib/trpc";
@@ -136,11 +136,10 @@ export function Clientes() {
     <div className="space-y-6 p-4 lg:p-6">
       <PageHeader
         title="Carteira de clientes"
-        subtitle={
+        help={
           <>
             Cada cartão reúne sinais comerciais, histórico recente de pedidos e oportunidades abertas — antes de abrir o
-            360º.
-            <TooltipInfo text="Dados de pedidos vêm da Conta Azul; oportunidades são as abertas (upsell/cross-sell)." />
+            360º. Dados de pedidos vêm da Conta Azul; oportunidades são as abertas (upsell/cross-sell).
           </>
         }
         actions={

@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Link } from "wouter";
@@ -111,10 +112,6 @@ export function ConferenciaProdutos({
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        Cada produto de revenda e o insumo que dá o preço dele. A lista vem ordenada por insumo, para você ver
-        juntos os produtos que usam o mesmo insumo. Mixes com receita ficam na visão «Mixes».
-      </p>
       <div className="flex flex-wrap items-center gap-2">
         <Input
           className="h-8 w-56"
@@ -146,7 +143,12 @@ export function ConferenciaProdutos({
           <TableHeader>
             <TableRow>
               <TableHead>Produto</TableHead>
-              <TableHead className="w-[17rem]">Insumo ligado</TableHead>
+              <TableHead className="w-[17rem]">
+                Insumo ligado
+                <TooltipInfo label="Insumo ligado">
+                  Cada produto de revenda e o insumo que dá o preço dele. A lista vem ordenada por insumo, para você ver juntos os produtos que usam o mesmo insumo. Mixes com receita ficam na visão «Mixes».
+                </TooltipInfo>
+              </TableHead>
               <TableHead className="text-right">Preço usado</TableHead>
               <TableHead className="text-right">Custo/un</TableHead>
               <TableHead className="text-right">Margem</TableHead>
@@ -308,9 +310,9 @@ export function ReceitasMixLista({
       {mixesSemReceita.length > 0 && (
         <div className="rounded-md border border-dashed p-3 text-sm space-y-2">
           <div>
-            <p className="font-medium">Mixes ainda sem receita ({mixesSemReceita.length})</p>
-            <p className="text-xs text-muted-foreground">
-              Sem receita o custo usa um insumo só. Cadastre ingredientes e gramas no cadastro do produto.
+            <p className="font-medium">
+              Mixes ainda sem receita ({mixesSemReceita.length})
+              <TooltipInfo label="Mixes ainda sem receita" text="Sem receita o custo usa um insumo só. Cadastre ingredientes e gramas no cadastro do produto." />
             </p>
           </div>
           <div className="flex flex-wrap gap-2">

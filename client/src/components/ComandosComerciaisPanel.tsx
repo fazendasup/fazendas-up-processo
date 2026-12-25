@@ -1,5 +1,6 @@
 "use client";
 
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -228,10 +229,9 @@ export function ComandosComerciaisPanel({ onPrepared, disabled }: ComandosComerc
       className="flex h-full min-h-[280px] flex-col gap-3 overflow-y-auto rounded-lg border bg-background p-3"
     >
       <div className="space-y-1">
-        <p className="text-sm font-medium">Comandos comerciais (Pedidos)</p>
-        <p className="text-xs text-muted-foreground">
-          Sem OpenAI: escolha a operação, preencha os campos e confirme. Usa as mesmas regras da tela de
-          Pedidos.
+        <p className="text-sm font-medium">
+          Comandos comerciais (Pedidos)
+          <TooltipInfo label="Comandos comerciais (Pedidos)" text="Sem OpenAI: escolha a operação, preencha os campos e confirme. Usa as mesmas regras da tela de Pedidos." />
         </p>
       </div>
 

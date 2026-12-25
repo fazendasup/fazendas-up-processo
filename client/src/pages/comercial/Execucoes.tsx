@@ -3,7 +3,6 @@ import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/comercial/ui/PageHeader";
-import { TooltipInfo } from "@/components/comercial/ui/TooltipInfo";
 import { trpc } from "@/lib/trpc";
 
 export function Execucoes() {
@@ -29,10 +28,9 @@ export function Execucoes() {
     <div className="space-y-6 p-4 lg:p-6">
       <PageHeader
         title="Execuções das APIs"
-        subtitle={
+        help={
           <>
-            Auditoria de chamadas Conta Azul, ManyChat e outros conectores — expanda para ver JSON e erros.
-            <TooltipInfo text="Retry automático pode ser acionado pelo backend; use Configurações para novo sync." />
+            Auditoria de chamadas Conta Azul, ManyChat e outros conectores — expanda para ver JSON e erros. Retry automático pode ser acionado pelo backend; use Configurações para novo sync.
           </>
         }
         actions={

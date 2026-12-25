@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useMemo, useState, Fragment } from "react";
 import { Link } from "wouter";
 import {
@@ -372,11 +373,10 @@ export default function FinanceiroComparativoPage() {
             <Card>
               <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 pb-2">
                 <div>
-                  <CardTitle className="text-base">Por rúbrica</CardTitle>
-                  <p className="text-xs font-normal text-muted-foreground">
-                    Clique na rúbrica para ver as linhas projetadas e os títulos
-                    pagos no Conta Azul.
-                  </p>
+                  <CardTitle className="text-base">
+                    Por rúbrica
+                    <TooltipInfo label="Por rúbrica" text="Clique na rúbrica para ver as linhas projetadas e os títulos pagos no Conta Azul." />
+                  </CardTitle>
                   {hasColumnFilters ? (
                     <p className="mt-1 text-xs text-muted-foreground">
                       {rubricasFiltradas.length} de {rubricas.length} rúbrica(s)
@@ -616,11 +616,7 @@ export default function FinanceiroComparativoPage() {
                                     <div>
                                       <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                                         Pago Conta Azul ({pagos.length})
-                                      </p>
-                                      <p className="mb-1.5 text-[10px] text-muted-foreground">
-                                        Baixas com data de pagamento no mês
-                                        (pode diferir do extrato se a baixa foi
-                                        só no contas a pagar).
+                                        <TooltipInfo label="Pago Conta Azul" text="Baixas com data de pagamento no mês (pode diferir do extrato se a baixa foi só no contas a pagar)." />
                                       </p>
                                       {pagos.length === 0 ? (
                                         <p className="text-xs text-muted-foreground">
@@ -693,11 +689,8 @@ export default function FinanceiroComparativoPage() {
                 <CardHeader className="pb-2">
                   <CardTitle className="text-base">
                     Ainda falta pagar
+                    <TooltipInfo label="Ainda falta pagar" text="Rúbricas em aberto: o que já saiu (executado), o que falta e o que já passou do plano." />
                   </CardTitle>
-                  <p className="text-xs font-normal text-muted-foreground">
-                    Rúbricas em aberto: o que já saiu (executado), o que falta e
-                    o que já passou do plano.
-                  </p>
                 </CardHeader>
                 <CardContent>
                   {chartAindaFalta.length === 0 ? (
@@ -779,11 +772,8 @@ export default function FinanceiroComparativoPage() {
                 <CardHeader className="pb-2">
                   <CardTitle className="text-base">
                     Executado / concluído
+                    <TooltipInfo label="Executado / concluído" text="Rúbricas marcadas como concluídas: valor pago e saldo liberado (quando pagou a menos)." />
                   </CardTitle>
-                  <p className="text-xs font-normal text-muted-foreground">
-                    Rúbricas marcadas como concluídas: valor pago e saldo
-                    liberado (quando pagou a menos).
-                  </p>
                 </CardHeader>
                 <CardContent>
                   {chartConcluidas.length === 0 ? (

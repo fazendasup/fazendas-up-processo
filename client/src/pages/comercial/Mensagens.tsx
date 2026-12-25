@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/comercial/ui/PageHeader";
-import { TooltipInfo } from "@/components/comercial/ui/TooltipInfo";
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { trpc } from "@/lib/trpc";
 
 type Aba = "pendentes" | "rascunhos" | "historico";
@@ -78,10 +78,9 @@ export function Mensagens() {
     <div className="space-y-6 p-4 lg:p-6">
       <PageHeader
         title="Mensagens"
-        subtitle={
+        help={
           <>
-            Aprovação humana antes do envio pelo ManyChat. Edite o texto e envie com um clique.
-            <TooltipInfo text="Em produção, o envio usa o telefone/WhatsApp do cadastro do cliente." />
+            Aprovação humana antes do envio pelo ManyChat. Edite o texto e envie com um clique. Em produção, o envio usa o telefone/WhatsApp do cadastro do cliente.
           </>
         }
       />

@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useMemo, useRef, useState, Fragment } from "react";
 import { FileUp, RefreshCcw, ShoppingBasket } from "lucide-react";
 import { toast } from "sonner";
@@ -133,12 +134,10 @@ export default function FinanceiroComprasNfPage() {
             <h1 className="text-xl font-bold tracking-tight flex items-center gap-2">
               <ShoppingBasket className="h-5 w-5 text-emerald-700" />
               Compras por NF
+              <TooltipInfo label="Compras por NF">
+                Volume (kg/un) comprado por fornecedor a partir dos itens da nota fiscal. Padrão: alfaces. Importe o XML das NFs de compra da Conta Azul.
+              </TooltipInfo>
             </h1>
-            <p className="text-sm text-muted-foreground mt-1 max-w-xl">
-              Volume (kg/un) comprado por fornecedor a partir dos itens da nota
-              fiscal. Padrão: alfaces. Importe o XML das NFs de compra da Conta
-              Azul.
-            </p>
           </div>
           <FinanceiroCfoNav active="compras-nf" />
         </div>

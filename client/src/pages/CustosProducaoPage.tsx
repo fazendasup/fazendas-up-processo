@@ -2,9 +2,10 @@
 // Custos de produção — painel CFO, custos comuns (rateio), por variedade
 // ============================================================
 
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import Header from "@/components/Header";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -75,7 +76,7 @@ import { useProjeto } from "@/contexts/ProjetoContext";
 import { useEffect, useMemo, useState } from "react";
 import { useSearch } from "wouter";
 import { toast } from "sonner";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 
 const fmtMoney = (n: number) =>
@@ -374,11 +375,11 @@ export default function CustosProducaoPage() {
             <h1 className="text-2xl font-semibold tracking-tight flex items-center gap-2">
               <Coins className="h-7 w-7 text-amber-600" aria-hidden />
               Custos de produção
+              <TooltipInfo label="Custos de produção">
+                Catálogo único integrado com <strong>Pedidos (Conta Azul)</strong>, preços de <strong>Insumos</strong>,
+                receitas de <strong>Mixes</strong>, processos de fábrica e custo por planta na estufa.
+              </TooltipInfo>
             </h1>
-            <p className="text-sm text-muted-foreground mt-1 max-w-3xl">
-              Catálogo único integrado com <strong>Pedidos (Conta Azul)</strong>, preços de <strong>Insumos</strong>,
-              receitas de <strong>Mixes</strong>, processos de fábrica e custo por planta na estufa.
-            </p>
           </div>
 
           <Tabs value={tab} onValueChange={setTab} className="w-full">
@@ -461,13 +462,17 @@ export default function CustosProducaoPage() {
                 </Card>
                 <Card>
                   <CardHeader className="pb-2">
-                    <CardTitle className="text-sm font-medium text-muted-foreground">Mediana (insights)</CardTitle>
+                    <CardTitle className="text-sm font-medium text-muted-foreground">
+                      Mediana (insights)
+                      <TooltipInfo label="Mediana (insights)">
+                        Só variedades com custo &gt; 0
+                      </TooltipInfo>
+                    </CardTitle>
                   </CardHeader>
                   <CardContent>
                     <p className="text-2xl font-bold tabular-nums">
                       {fmtMoney(insightsQuery.data?.resumoMedianaPorPlanta ?? 0)}
                     </p>
-                    <p className="text-[10px] text-muted-foreground mt-1">Só variedades com custo &gt; 0</p>
                   </CardContent>
                 </Card>
                 <Card>
@@ -486,11 +491,8 @@ export default function CustosProducaoPage() {
                     <CardTitle className="flex items-center gap-2 text-base">
                       <Lightbulb className="h-4 w-4 text-amber-500" />
                       Onde priorizar
+                      <TooltipInfo label="Onde priorizar" text="Combina custos lançados, ocupação em furos, colheitas e estoque — sugestões operacionais, não consultoria fiscal." />
                     </CardTitle>
-                    <CardDescription>
-                      Combina custos lançados, ocupação em furos, colheitas e estoque — sugestões operacionais, não
-                      consultoria fiscal.
-                    </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-3 max-h-[28rem] overflow-y-auto pr-1">
                     {insightsQuery.isLoading && (
@@ -525,8 +527,10 @@ export default function CustosProducaoPage() {
 
                 <Card>
                   <CardHeader>
-                    <CardTitle className="text-base">Principais rubricas (ordem de grandeza)</CardTitle>
-                    <CardDescription>Peso aproximado por grupo — inclui rateios mensais e custos × plantas ocupadas.</CardDescription>
+                    <CardTitle className="text-base">
+                      Principais rubricas (ordem de grandeza)
+                      <TooltipInfo label="Principais rubricas (ordem de grandeza)" text="Peso aproximado por grupo — inclui rateios mensais e custos × plantas ocupadas." />
+                    </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-3">
                     {drivers.length === 0 && (
@@ -549,11 +553,13 @@ export default function CustosProducaoPage() {
 
               <Card>
                 <CardHeader>
-                  <CardTitle>Comparativo por variedade</CardTitle>
-                  <CardDescription>
-                    Direto + parcela de <strong>custos comuns</strong> normalizada pelas plantas «plantado» (quando
-                    há rateio sem ocupação, o detalhe da variedade explica).
-                  </CardDescription>
+                  <CardTitle>
+                    Comparativo por variedade
+                    <TooltipInfo label="Comparativo por variedade">
+                      Direto + parcela de <strong>custos comuns</strong> normalizada pelas plantas «plantado» (quando
+                      há rateio sem ocupação, o detalhe da variedade explica).
+                    </TooltipInfo>
+                  </CardTitle>
                 </CardHeader>
                 <CardContent className="overflow-x-auto">
                   <Table>
@@ -595,14 +601,16 @@ export default function CustosProducaoPage() {
               <div className="space-y-4">
               <Alert>
                 <AlertCircle className="h-4 w-4" />
-                <AlertTitle>Rubricas do projeto</AlertTitle>
-                <AlertDescription className="text-sm leading-relaxed">
-                  Use esta aba para custos que não pertencem a uma variedade só. Ative{" "}
-                  <strong>Ratear entre variedades</strong> quando o valor mensal deve ser repartido (energia, aluguel,
-                  overhead…). Deixe desligado para referências globais (contratos, seguros, estimativas fixas) que{" "}
-                  <strong>não entram</strong> no R$/planta de cada cultura — ou cadastre o custo direto na aba Por
-                  variedade.
-                </AlertDescription>
+                <AlertTitle className="line-clamp-none text-sm">
+                  Rubricas do projeto
+                  <TooltipInfo label="Rubricas do projeto">
+                    Use esta aba para custos que não pertencem a uma variedade só. Ative{" "}
+                    <strong>Ratear entre variedades</strong> quando o valor mensal deve ser repartido (energia, aluguel,
+                    overhead…). Deixe desligado para referências globais (contratos, seguros, estimativas fixas) que{" "}
+                    <strong>não entram</strong> no R$/planta de cada cultura — ou cadastre o custo direto na aba Por
+                    variedade.
+                  </TooltipInfo>
+                </AlertTitle>
               </Alert>
 
               <div className="flex flex-wrap gap-2">
@@ -614,10 +622,12 @@ export default function CustosProducaoPage() {
 
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">Bases usadas no rateio</CardTitle>
-                  <CardDescription>
-                    Ocupação = furos <code className="text-xs">plantado</code>. Colheita = registros nos últimos 30 / 90 dias.
-                  </CardDescription>
+                  <CardTitle className="text-base">
+                    Bases usadas no rateio
+                    <TooltipInfo label="Bases usadas no rateio">
+                      Ocupação = furos <code className="text-xs">plantado</code>. Colheita = registros nos últimos 30 / 90 dias.
+                    </TooltipInfo>
+                  </CardTitle>
                 </CardHeader>
                 <CardContent className="overflow-x-auto">
                   <Table>
@@ -732,10 +742,10 @@ export default function CustosProducaoPage() {
               <Card>
                 <CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between space-y-0">
                   <div>
-                    <CardTitle>Custos específicos + repartição recebida</CardTitle>
-                    <CardDescription>
-                      Rubricas próprias da variedade e parcelas dos custos comuns (rateio).
-                    </CardDescription>
+                    <CardTitle>
+                      Custos específicos + repartição recebida
+                      <TooltipInfo label="Custos específicos + repartição recebida" text="Rubricas próprias da variedade e parcelas dos custos comuns (rateio)." />
+                    </CardTitle>
                   </div>
                   <div className="flex flex-wrap items-end gap-2">
                     <div className="space-y-1 min-w-[200px]">
@@ -941,12 +951,12 @@ export default function CustosProducaoPage() {
                 {formContext === "comum" && (
                   <div className="flex items-center justify-between gap-3 rounded-md border bg-muted/30 px-3 py-2">
                     <div className="space-y-0.5">
-                      <Label htmlFor="ratear-entre-variedades" className="cursor-pointer">
+                      <Label
+                        htmlFor="ratear-entre-variedades" className="cursor-pointer"
+                        help="Ligado: o valor mensal entra no R$/planta de cada cultura. Desligado: só referência global."
+                      >
                         Ratear entre variedades
                       </Label>
-                      <p className="text-[10px] text-muted-foreground leading-snug">
-                        Ligado: o valor mensal entra no R$/planta de cada cultura. Desligado: só referência global.
-                      </p>
                     </div>
                     <Switch
                       id="ratear-entre-variedades"
@@ -1012,15 +1022,16 @@ export default function CustosProducaoPage() {
                       </Select>
                     </div>
                     <div className="grid gap-2">
-                      <Label>Janela (dias) para colheita</Label>
+                      <Label
+                        help="Usado quando o método envolve dados de colheita; ignorado em «igual» ou «capacidade»."
+                      >
+                        Janela (dias) para colheita
+                      </Label>
                       <Input
                         inputMode="numeric"
                         value={form.rateioDiasColheita}
                         onChange={(e) => setForm((f) => ({ ...f, rateioDiasColheita: e.target.value }))}
                       />
-                      <p className="text-[10px] text-muted-foreground">
-                        Usado quando o método envolve dados de colheita; ignorado em «igual» ou «capacidade».
-                      </p>
                     </div>
                   </>
                 )}

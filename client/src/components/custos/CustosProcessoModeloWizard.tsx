@@ -3,11 +3,12 @@
  * MO (CLT/PJ via equipes) + máquina (energia, deprec., consumíveis).
  */
 
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DecimalInput } from "@/components/custos/DecimalInput";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -254,10 +255,10 @@ function EtapaMoSection({
 }) {
   return (
     <div className="rounded-lg border p-3 space-y-3">
-      <div>
-        <p className="text-sm font-medium">{title}</p>
-        {hint ? <p className="text-[11px] text-muted-foreground mt-0.5">{hint}</p> : null}
-      </div>
+      <p className="text-sm font-medium">
+        {title}
+        {hint && <TooltipInfo label={title} text={hint} />}
+      </p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
     </div>
   );
@@ -365,12 +366,14 @@ function montarExportAuditoriaModelo(opts: {
 
 function MaquinaFields({
   label,
+  help,
   maquina,
   onChange,
   showContinuo,
   kgHoraHint,
 }: {
   label: string;
+  help?: string;
   maquina: CustoMaquinaInput;
   onChange: (m: CustoMaquinaInput) => void;
   showContinuo?: boolean;
@@ -379,7 +382,10 @@ function MaquinaFields({
   return (
     <div className="rounded-lg border p-3 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-medium">{label}</p>
+        <p className="text-sm font-medium">
+          {label}
+          {help && <TooltipInfo label={label} text={help} />}
+        </p>
         <Switch checked={maquina.ativo} onCheckedChange={(v) => onChange({ ...maquina, ativo: v })} />
       </div>
       {maquina.ativo ? (
@@ -393,8 +399,12 @@ function MaquinaFields({
           </div>
           {showContinuo ? (
             <div className="space-y-1 sm:col-span-2">
-              <Label className="text-xs">Modo contínuo (vazão kg/h da etapa)</Label>
-              <p className="text-[11px] text-muted-foreground">{kgHoraHint ?? "Usa kg/h efetivo da lavagem"}</p>
+              <Label
+                className="text-xs"
+                help={kgHoraHint ?? "Usa kg/h efetivo da lavagem"}
+              >
+                Modo contínuo (vazão kg/h da etapa)
+              </Label>
               <Switch
                 checked={maquina.modoContinuo}
                 onCheckedChange={(v) => onChange({ ...maquina, modoContinuo: v })}
@@ -672,8 +682,10 @@ export function CustosProcessoModeloWizard() {
               <CardTitle className="text-base flex items-center gap-2">
                 <Factory className="h-4 w-4" />
                 Passo {stepIdx + 1} de {steps.length}: {step.title}
+                <TooltipInfo label="Etapa do processo">
+                  {step.desc}
+                </TooltipInfo>
               </CardTitle>
-              <CardDescription>{step.desc}</CardDescription>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="outline">{draft.nome || "Sem nome"}</Badge>
@@ -787,22 +799,26 @@ export function CustosProcessoModeloWizard() {
               </div>
               {isMicroverdes ? (
                 <Alert className="border-emerald-200 bg-emerald-50/50">
-                  <AlertTitle className="text-sm">Rota microverdes</AlertTitle>
-                  <AlertDescription className="text-xs">
-                    Só <strong>colheita + embalagem</strong> (sem lavagem, selagem nem máquinas). Custo de{" "}
-                    <strong>cultivo</strong> (sementes, substrato, energia) cadastre em{" "}
-                    <strong>Custos → Por cultura</strong> ou em ficha <strong>Produção própria</strong>.
-                  </AlertDescription>
+                  <AlertTitle className="line-clamp-none text-sm">
+                    Rota microverdes
+                    <TooltipInfo label="Rota microverdes">
+                      Só <strong>colheita + embalagem</strong> (sem lavagem, selagem nem máquinas). Custo de{" "}
+                      <strong>cultivo</strong> (sementes, substrato, energia) cadastre em{" "}
+                      <strong>Custos → Por cultura</strong> ou em ficha <strong>Produção própria</strong>.
+                    </TooltipInfo>
+                  </AlertTitle>
                 </Alert>
               ) : null}
               {isFlores ? (
                 <Alert className="border-pink-200 bg-pink-50/50 dark:border-pink-900 dark:bg-pink-950/20">
-                  <AlertTitle className="text-sm">Rota flores comestíveis</AlertTitle>
-                  <AlertDescription className="text-xs">
-                    Só <strong>seleção + embalagem</strong> — MO, insumo de embalagem, desperdício na seleção e frete
-                    (logística %). Sem lavagem, secagem nem desfolhagem. Classifique SKUs como{" "}
-                    <strong>Flores comestíveis</strong> no mapeamento abaixo.
-                  </AlertDescription>
+                  <AlertTitle className="line-clamp-none text-sm">
+                    Rota flores comestíveis
+                    <TooltipInfo label="Rota flores comestíveis">
+                      Só <strong>seleção + embalagem</strong> — MO, insumo de embalagem, desperdício na seleção e frete
+                      (logística %). Sem lavagem, secagem nem desfolhagem. Classifique SKUs como{" "}
+                      <strong>Flores comestíveis</strong> no mapeamento abaixo.
+                    </TooltipInfo>
+                  </AlertTitle>
                 </Alert>
               ) : null}
             </div>
@@ -811,7 +827,10 @@ export function CustosProcessoModeloWizard() {
           {step.id === "base" ? (
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="rounded-lg border p-3 space-y-2 sm:col-span-2">
-                <p className="text-sm font-medium">R$/h das equipes (processamento)</p>
+                <p className="text-sm font-medium">
+                  R$/h das equipes (processamento)
+                  <TooltipInfo label="R$/h das equipes (processamento)" text="Cadastre em Equipes MO. Sem equipe, usa R$/h manual abaixo." />
+                </p>
                 <div className="grid grid-cols-3 gap-2 text-sm">
                   <div>
                     <p className="text-xs text-muted-foreground">CLT</p>
@@ -832,9 +851,6 @@ export function CustosProcessoModeloWizard() {
                     </p>
                   </div>
                 </div>
-                <p className="text-[11px] text-muted-foreground">
-                  Cadastre em Equipes MO. Sem equipe, usa R$/h manual abaixo.
-                </p>
               </div>
               <div className="flex items-center gap-2 sm:col-span-2">
                 <Switch
@@ -872,17 +888,22 @@ export function CustosProcessoModeloWizard() {
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label>Kg por unidade vendida (ref. do resumo)</Label>
+                    <Label
+                      help={
+                        <>
+                          Pote 120 g → <strong>0,12</strong> · 240 g → <strong>0,24</strong>. Só para unificar o
+                          total no Resultado; o kg real de cada SKU fica no passo Produtos / ficha.
+                        </>
+                      }
+                    >
+                      Kg por unidade vendida (ref. do resumo)
+                    </Label>
                     <DecimalInput
                       value={draft.linha.kgPorUnidadeRef}
                       fallback={0}
                       fractionDigits={4}
                       onChange={(v) => patchLinha({ kgPorUnidadeRef: v })}
                     />
-                    <p className="text-[11px] text-muted-foreground">
-                      Pote 120 g → <strong>0,12</strong> · 240 g → <strong>0,24</strong>. Só para unificar o
-                      total no Resultado; o kg real de cada SKU fica no passo Produtos / ficha.
-                    </p>
                   </div>
                   {!isLegumes && <div className="space-y-1">
                     <Label>Pés/un vendida (ref. desfolhagem)</Label>
@@ -898,7 +919,18 @@ export function CustosProcessoModeloWizard() {
                   {isFlores ? (
                     <>
                       <div className="space-y-1">
-                        <Label>Rendimento (potes por kg) — referência do modelo</Label>
+                        <Label
+                          help={
+                            <>
+                              Ex.: com <strong>1 kg</strong> você monta <strong>17 potes</strong> — informe{" "}
+                              <strong>17</strong>. O rendimento exato de cada SKU fica na ficha do produto.
+                              <br />
+                              Flores: compra em kg, vende em pote — só MO de seleção e embalagem nos passos seguintes.
+                            </>
+                          }
+                        >
+                          Rendimento (potes por kg) — referência do modelo
+                        </Label>
                         <DecimalInput
                           value={
                             draft.linha.kgPorUnidadeRef > 0
@@ -912,10 +944,6 @@ export function CustosProcessoModeloWizard() {
                             patchLinha({ kgPorUnidadeRef: kg ?? 0 });
                           }}
                         />
-                        <p className="text-[11px] text-muted-foreground">
-                          Ex.: com <strong>1 kg</strong> você monta <strong>17 potes</strong> — informe{" "}
-                          <strong>17</strong>. O rendimento exato de cada SKU fica na ficha do produto.
-                        </p>
                       </div>
                       {draft.linha.kgPorUnidadeRef > 0 ? (
                         <p className="text-[11px] text-muted-foreground sm:col-span-2">
@@ -926,28 +954,29 @@ export function CustosProcessoModeloWizard() {
                           kg/pote — usado só para estimar R$/kg de MO no resumo (custo principal é por pote).
                         </p>
                       ) : null}
-                      <p className="text-xs text-muted-foreground sm:col-span-2">
-                        Flores: compra em kg, vende em pote — só MO de seleção e embalagem nos passos seguintes.
-                      </p>
                     </>
                   ) : (
                     <>
                       <div className="space-y-1">
-                        <Label>Kg por unidade vendida (ref. R$/kg)</Label>
+                        <Label
+                          help={
+                            <>
+                              Pote 30g → <strong>0,03</strong> · clamshell 100g → <strong>0,10</strong>
+                              <br />
+                              Microverdes não usam máquinas nem desfolhagem — só MO de colheita e embalagem nos passos
+                              seguintes.
+                            </>
+                          }
+                        >
+                          Kg por unidade vendida (ref. R$/kg)
+                        </Label>
                         <DecimalInput
                           value={draft.linha.kgPorUnidadeRef}
                           fallback={0.03}
                           fractionDigits={4}
                           onChange={(v) => patchLinha({ kgPorUnidadeRef: v })}
                         />
-                        <p className="text-[11px] text-muted-foreground">
-                          Pote 30g → <strong>0,03</strong> · clamshell 100g → <strong>0,10</strong>
-                        </p>
                       </div>
-                      <p className="text-xs text-muted-foreground sm:col-span-2">
-                        Microverdes não usam máquinas nem desfolhagem — só MO de colheita e embalagem nos passos
-                        seguintes.
-                      </p>
                     </>
                   )}
                 </>
@@ -960,10 +989,11 @@ export function CustosProcessoModeloWizard() {
               <div className="rounded-lg border p-3 space-y-3 bg-muted/30">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="text-sm font-medium">Operadores do modelo</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      Cadastre os operadores e, na tabela abaixo, marque quem faz cada etapa. Pode
-                      escolher mais de um na mesma etapa (paralelo — o custo MO soma).
+                    <p className="text-sm font-medium">
+                      Operadores do modelo
+                      <TooltipInfo label="Operadores do modelo">
+                        Cadastre os operadores e, na tabela abaixo, marque quem faz cada etapa. Pode escolher mais de um na mesma etapa (paralelo — o custo MO soma).
+                      </TooltipInfo>
                     </p>
                   </div>
                   <Button type="button" variant="outline" size="sm" onClick={adicionarOperador}>
@@ -1344,7 +1374,8 @@ export function CustosProcessoModeloWizard() {
                 onChange={(m) => patchLinha({ secagemMaquina: m })}
               />
               <MaquinaFields
-                label="Seladora (energia por unidade — usa min da selagem)"
+                label="Seladora (energia por unidade)"
+                help="Ative e informe a potência em kW. O tempo vem de min/ciclo ÷ un/ciclo no passo MO. Depreciação e consumíveis entram em R$/un."
                 maquina={draft.linha.selagemMaquina}
                 onChange={(m) =>
                   patchLinha({
@@ -1352,27 +1383,20 @@ export function CustosProcessoModeloWizard() {
                   })
                 }
               />
-              <p className="text-[11px] text-muted-foreground">
-                Seladora: ative, informe kW; o tempo vem de «min/ciclo ÷ un/ciclo» no passo MO. Depreciação e
-                consumíveis deste bloco entram como <strong>R$/un</strong>.
-              </p>
             </div>
           ) : null}
 
           {step.id === "insumos" ? (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="space-y-1">
-                <Label>{isMicroverdes ? "Pote de microverdes" : isFlores ? "Embalagem de flores" : "Embalagem"} (R$/un)</Label>
+                <Label help={isMicroverdes ? "Tray/clamshell — principal insumo de processo nesta rota." : undefined}>
+                  {isMicroverdes ? "Pote de microverdes" : isFlores ? "Embalagem de flores" : "Embalagem"} (R$/un)
+                </Label>
                 <Input
                   inputMode="decimal"
                   value={isMicroverdes ? draft.embalagemMicroverdeUn : draft.embalagemOutrosUn}
                   onChange={(e) => setDraft({ ...draft, [isMicroverdes ? "embalagemMicroverdeUn" : "embalagemOutrosUn"]: e.target.value })}
                 />
-                {isMicroverdes ? (
-                  <p className="text-[11px] text-muted-foreground">
-                    Tray/clamshell — principal insumo de processo nesta rota.
-                  </p>
-                ) : null}
               </div>
               <div className="space-y-1">
                 <Label htmlFor="custo-etiqueta">Etiqueta (R$/un)</Label>
@@ -1441,7 +1465,12 @@ export function CustosProcessoModeloWizard() {
                 return (
                   <section className="space-y-4 rounded-lg border bg-muted/20 p-4">
                     <div>
-                      <p className="text-sm font-medium">Processo completo por unidade{kg > 0 ? " · " + (kg * 1000).toLocaleString("pt-BR") + " g" : ""}</p>
+                      <p className="text-sm font-medium">
+                        Processo completo por unidade{kg > 0 ? " · " + (kg * 1000).toLocaleString("pt-BR") + " g" : ""}
+                        <TooltipInfo label="Processo completo por unidade">
+                          Referência do modelo, sem matéria-prima, logística ou deduções de venda. A ficha considera o peso, o perfil e os ajustes de cada produto.
+                        </TooltipInfo>
+                      </p>
                       <p className="text-2xl font-semibold tabular-nums text-emerald-800 dark:text-emerald-300">{fmtMoney(resumo.total)}</p>
                       {linhaCalc.processamentoLinhaMolhadaReaisKg > 0 && (
                         <p className="text-xs text-muted-foreground">Inclui lavagem a {fmtMoney(linhaCalc.processamentoLinhaMolhadaReaisKg)}/kg.</p>
@@ -1456,10 +1485,6 @@ export function CustosProcessoModeloWizard() {
                         </div>
                       ))}
                     </dl>
-                    <p className="text-xs text-muted-foreground">
-                      Referência do modelo, sem matéria-prima, logística ou deduções de venda.
-                      A ficha considera o peso, o perfil e os ajustes de cada produto.
-                    </p>
                   </section>
                 );
               })()}
@@ -1594,10 +1619,6 @@ export function CustosProcessoModeloWizard() {
                 <Input value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar produto"
                   placeholder="Buscar produto" className="sm:max-w-xs" />
               </div>
-              <p className="text-xs text-muted-foreground">
-                O status compara as etapas gravadas com o modelo vigente. Diferenças podem ser ajustes manuais.
-                O peso do vínculo vale para novas fichas e não altera o peso de fichas existentes.
-              </p>
               {produtosQuery.isLoading ? <p>Carregando produtos…</p> : produtosQuery.isError ? (
                 <p role="alert">Não foi possível carregar os produtos. <Button variant="link" onClick={() => void produtosQuery.refetch()}>Tentar novamente</Button></p>
               ) : !linhasVisiveis.length ? (
@@ -1607,10 +1628,16 @@ export function CustosProcessoModeloWizard() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Produto e ficha</TableHead>
+                        <TableHead>
+                          Produto e ficha
+                          <TooltipInfo label="Status da ficha" text="O status compara as etapas salvas com o modelo atual. Diferenças podem ser ajustes manuais." />
+                        </TableHead>
                         <TableHead>Modelo</TableHead>
                         <TableHead>Perfil</TableHead>
-                        <TableHead>kg/un</TableHead>
+                        <TableHead>
+                          kg/un
+                          <TooltipInfo label="Peso do vínculo" text="Vale para novas fichas e não altera o peso de fichas existentes." />
+                        </TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>

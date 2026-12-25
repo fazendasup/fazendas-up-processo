@@ -24,7 +24,7 @@ import {
   pieSliceSolidFill,
 } from "@/components/comercial/charts";
 import { PageHeader } from "@/components/comercial/ui/PageHeader";
-import { TooltipInfo } from "@/components/comercial/ui/TooltipInfo";
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { fuGlass, fuGlassHover, fuGlassSm, fuStat, fuTextMuted, fuTextStrong, fuTitleGradient } from "@/lib/comercial/fuBrand";
 import { useTheme } from "@/contexts/ThemeContext";
 import { PeriodoFiltro } from "@/components/comercial/ui/PeriodoFiltro";
@@ -158,10 +158,9 @@ export function Kpis() {
       <PageHeader
         kicker="Analytics"
         title="KPIs e relatórios"
-        subtitle={
+        help={
           <>
-            Período, tendência e exportação — dados calculados diretamente das vendas sincronizadas da Conta Azul.
-            <TooltipInfo text="Os totais usam a mesma composição validada contra o relatório da Conta Azul: bruto + frete - desconto = líquido." />
+            Período, tendência e exportação — dados calculados diretamente das vendas sincronizadas da Conta Azul. Os totais usam a mesma composição validada contra o relatório da Conta Azul: bruto + frete - desconto = líquido.
           </>
         }
         actions={

@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useEffect, useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -455,24 +456,26 @@ export function TransplantioDistribuidoModal({
             </Alert>
 
             <div className="space-y-1.5 rounded-lg border bg-muted/20 p-3">
-              <Label className="text-xs">Data/hora real do transplantio</Label>
+              <Label
+                className="text-xs"
+                help="Use a data em que o transplantio realmente aconteceu, mesmo se estiver registrando depois."
+              >
+                Data/hora real do transplantio
+              </Label>
               <Input
                 type="datetime-local"
                 value={dataHora}
                 onChange={(e) => setDataHora(e.target.value)}
                 className="h-9"
               />
-              <p className="text-xs text-muted-foreground">
-                Use a data em que o transplantio realmente aconteceu, mesmo se estiver registrando depois.
-              </p>
             </div>
 
             <div className="space-y-2 rounded-lg border bg-amber-50/60 p-3 dark:bg-amber-950/20">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-sm font-semibold">Descarte no transplantio</p>
-                  <p className="text-xs text-muted-foreground">
-                    Use quando parte das mudas/plantas não será aproveitada. O descarte limpa a origem e entra no histórico.
+                  <p className="text-sm font-semibold">
+                    Descarte no transplantio
+                    <TooltipInfo label="Descarte no transplantio" text="Use quando parte das mudas/plantas não será aproveitada. O descarte limpa a origem e entra no histórico." />
                   </p>
                 </div>
                 <Button

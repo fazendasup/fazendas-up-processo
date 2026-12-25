@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import {
@@ -552,20 +553,20 @@ export default function FinanceiroDashboardPage() {
             </p>
             <h1 className="text-2xl font-semibold tracking-tight">
               Dashboard
+              <TooltipInfo label="Dashboard">
+                Desembolso do plano, entradas de caixa e tendência em 3 meses.
+                {periodoLabel ? (
+                  <>
+                    {" "}
+                    Período:{" "}
+                    <span className="font-medium text-foreground">
+                      {periodoLabel}
+                    </span>
+                    .
+                  </>
+                ) : null}
+              </TooltipInfo>
             </h1>
-            <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-              Desembolso do plano, entradas de caixa e tendência em 3 meses.
-              {periodoLabel ? (
-                <>
-                  {" "}
-                  Período:{" "}
-                  <span className="font-medium text-foreground">
-                    {periodoLabel}
-                  </span>
-                  .
-                </>
-              ) : null}
-            </p>
           </div>
           <div className="flex flex-col items-end gap-2">
             <div className="flex flex-wrap justify-end rounded-lg border bg-muted/40 p-1">
@@ -771,10 +772,8 @@ export default function FinanceiroDashboardPage() {
                 <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
                   <ArrowDownRight className="h-4 w-4" />
                   Desembolso — plano do mês
+                  <TooltipInfo label="Desembolso — plano do mês" text="Totais do plano × composição por rúbrica." />
                 </h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Totais do plano × composição por rúbrica.
-                </p>
               </div>
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
                   <Kpi
@@ -837,11 +836,8 @@ export default function FinanceiroDashboardPage() {
                   <CardHeader className="pb-1">
                     <CardTitle className="text-base tracking-tight">
                       Plano por rúbrica
+                      <TooltipInfo label="Plano por rúbrica" text="Fatias = valor projetado na grade. Tooltip mostra o já pago." />
                     </CardTitle>
-                    <p className="text-xs font-normal leading-relaxed text-muted-foreground">
-                      Fatias = valor projetado na grade. Tooltip mostra o já
-                      pago.
-                    </p>
                   </CardHeader>
                   <CardContent className="pt-1">
                     {pizzaDesembolso.length === 0 ? (
@@ -960,14 +956,10 @@ export default function FinanceiroDashboardPage() {
                 <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
                   <ArrowUpRight className="h-4 w-4" />
                   Entradas — caixa e vendas
+                  <TooltipInfo label="Entradas — caixa e vendas">
+                    Alinhado ao Conta Azul: Entrou = baixas por pagamento; A receber / Em atraso = títulos em aberto por vencimento no mês (todas as categorias). O projetado soma o a receber com a média histórica só de clientes novos (venda/frete). Não misture com faturado/orçamento (volume).
+                  </TooltipInfo>
                 </h2>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Alinhado ao Conta Azul: Entrou = baixas por pagamento; A
-                  receber / Em atraso = títulos em aberto por vencimento no mês
-                  (todas as categorias). O projetado soma o a receber com a
-                  média histórica só de clientes novos (venda/frete). Não
-                  misture com faturado/orçamento (volume).
-                </p>
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <Kpi
@@ -1176,12 +1168,10 @@ export default function FinanceiroDashboardPage() {
               <CardHeader className="pb-1">
                 <CardTitle className="text-base tracking-tight">
                   Mapa de ação — custo fixo × variável
+                  <TooltipInfo label="Mapa de ação — custo fixo × variável">
+                    Esquerda: custos fixos (estrutura/obrigações). Direita: custos variáveis (acompanham volume). Classificação editável em Análise → Fixo × variável.
+                  </TooltipInfo>
                 </CardTitle>
-                <p className="text-xs font-normal leading-relaxed text-muted-foreground">
-                  Esquerda: custos fixos (estrutura/obrigações). Direita: custos
-                  variáveis (acompanham volume). Classificação editável em Análise
-                  → Fixo × variável.
-                </p>
                 <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-semibold">
                   <span style={{ color: corPagar }}>
                     Pagar {fmtMoney(mapaAcao.proteger.filter(r => r.acao === "pagar").reduce((s, r) => s + r.valorAcao, 0))}

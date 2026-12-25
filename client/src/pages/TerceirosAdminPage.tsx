@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import {
@@ -216,10 +217,10 @@ export default function TerceirosAdminPage() {
       <main className="mx-auto max-w-6xl space-y-4 px-4 py-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">Terceiros</h1>
-            <p className="text-sm text-muted-foreground">
-              Diária de R$ 90 em 8 horas. Cada hora conta pelo mesmo valor.
-            </p>
+            <h1 className="text-2xl font-bold tracking-tight">
+              Terceiros
+              <TooltipInfo label="Terceiros" text="Diária de R$ 90 em 8 horas. Cada hora conta pelo mesmo valor." />
+            </h1>
           </div>
           <Button variant="outline" size="sm" asChild>
             <Link href="/terceiros">
@@ -747,7 +748,11 @@ export default function TerceirosAdminPage() {
                 </Select>
               </div>
               <div>
-                <Label>Pausa (desconto de horas)</Label>
+                <Label
+                  help="A pausa sai das horas pagas (30 min ou 1h). O cadastro do prestador define o padrão; aqui você pode mudar só neste dia. Quem almoça na empresa (11h–13h) não recebe os R$ 25."
+                >
+                  Pausa (desconto de horas)
+                </Label>
                 <Select
                   value={editDescanso}
                   onValueChange={v => setEditDescanso(v as DescModo)}
@@ -765,11 +770,6 @@ export default function TerceirosAdminPage() {
                     <SelectItem value="0">Não descontar pausa</SelectItem>
                   </SelectContent>
                 </Select>
-                <p className="mt-1 text-[11px] text-muted-foreground">
-                  A pausa sai das horas pagas (30 min ou 1h). O cadastro do
-                  prestador define o padrão; aqui você pode mudar só neste dia.
-                  Quem almoça na empresa (11h–13h) não recebe os R$ 25.
-                </p>
               </div>
             </div>
           ) : null}

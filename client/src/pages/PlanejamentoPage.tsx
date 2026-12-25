@@ -2,6 +2,7 @@
 // Planejamento de Plantio — Calendário + Novo Plano + Lista
 // ============================================================
 
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import Header from '@/components/Header';
 import { useFazenda } from '@/contexts/FazendaContext';
 import { trpc } from '@/lib/trpc';
@@ -516,15 +517,15 @@ export default function PlanejamentoPage() {
             <h1 className="font-display text-2xl font-bold flex items-center gap-2">
               <CalendarIcon className="w-6 h-6" />
               Plantio
+              <TooltipInfo label="Plantio">
+                Calendário e colheita contínua nas outras abas. Na lista, o filtro por defeito é{' '}
+                <strong className="font-medium text-foreground/80">Todos em andamento</strong> (inclui planos futuros —
+                edite ou exclua em «Mais opções» / «Editar»). Use <strong className="font-medium text-foreground/80">Só urgência</strong> para
+                focar em atrasados ou marcos hoje. A lista abre em modo{' '}
+                <strong className="font-medium text-foreground/80">Simples</strong> (menos acções visíveis) ou{' '}
+                <strong className="font-medium text-foreground/80">Completo</strong> para o fluxo detalhado.
+              </TooltipInfo>
             </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Calendário e colheita contínua nas outras abas. Na lista, o filtro por defeito é{' '}
-              <strong className="font-medium text-foreground/80">Todos em andamento</strong> (inclui planos futuros —
-              edite ou exclua em «Mais opções» / «Editar»). Use <strong className="font-medium text-foreground/80">Só urgência</strong> para
-              focar em atrasados ou marcos hoje. A lista abre em modo{' '}
-              <strong className="font-medium text-foreground/80">Simples</strong> (menos acções visíveis) ou{' '}
-              <strong className="font-medium text-foreground/80">Completo</strong> para o fluxo detalhado.
-            </p>
           </div>
           {isAdmin && (
             <div className="flex flex-wrap items-center gap-2 justify-end">
@@ -1033,15 +1034,16 @@ export default function PlanejamentoPage() {
                   />
                 </div>
                 <div>
-                  <Label>Data prevista de colheita</Label>
+                  <Label
+                    help="O sistema calcula quando germinar e cada transplantio para bater nesta data (por receita)."
+                  >
+                    Data prevista de colheita
+                  </Label>
                   <Input
                     type="date"
                     value={dataColheitaAlvo.toISOString().slice(0, 10)}
                     onChange={(e) => setDataColheitaAlvo(new Date(`${e.target.value}T12:00:00`))}
                   />
-                  <p className="text-[10px] text-muted-foreground mt-1">
-                    O sistema calcula quando germinar e cada transplantio para bater nesta data (por receita).
-                  </p>
                 </div>
                 <div className="space-y-2 rounded-lg border p-3 bg-card">
                   <div className="flex items-center gap-2 text-xs font-semibold">
@@ -1086,7 +1088,12 @@ export default function PlanejamentoPage() {
                     )}
                     {recorrencia !== 'nenhuma' && (
                       <div>
-                        <Label className="text-xs">Número de ciclos</Label>
+                        <Label
+                          className="text-xs"
+                          help="Cada ciclo repete a mesma receita e quantidade; a colheita de cada ciclo fica espaçada pelo intervalo."
+                        >
+                          Número de ciclos
+                        </Label>
                         <Input
                           type="number"
                           min={2}
@@ -1095,10 +1102,6 @@ export default function PlanejamentoPage() {
                           onChange={(e) => setRepeticoes(e.target.value)}
                           className="h-9 max-w-[8rem]"
                         />
-                        <p className="text-[10px] text-muted-foreground mt-1">
-                          Cada ciclo repete a mesma receita e quantidade; a colheita de cada ciclo fica espaçada
-                          pelo intervalo.
-                        </p>
                       </div>
                     )}
                   </div>
@@ -1353,7 +1356,15 @@ export default function PlanejamentoPage() {
               Planos ativos encontrados: <strong>{bulkVariedade?.afetados ?? 0}</strong>
             </p>
             <div>
-              <Label>Deslocar (dias)</Label>
+              <Label
+                help={
+                  <>
+                    Positivo = adiar · negativo = antecipar (ex.: <code className="text-[10px]">-3</code>)
+                  </>
+                }
+              >
+                Deslocar (dias)
+              </Label>
               <div className="flex flex-wrap items-center gap-2 mt-1">
                 <Input
                   type="number"
@@ -1364,9 +1375,6 @@ export default function PlanejamentoPage() {
                   onChange={(e) => setBulkDeslocarDias(e.target.value)}
                   aria-label="Dias para deslocar o cronograma"
                 />
-                <span className="text-xs text-muted-foreground">
-                  Positivo = adiar · negativo = antecipar (ex.: <code className="text-[10px]">-3</code>)
-                </span>
               </div>
             </div>
             <DialogFooter className="gap-2 sm:gap-0">

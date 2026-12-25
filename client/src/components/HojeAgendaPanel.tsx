@@ -2,6 +2,7 @@
 // Painel da agenda do dia (plantio, tarefas, ciclos) — usado no modal do dashboard
 // ============================================================
 
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useFazenda } from '@/contexts/FazendaContext';
 import { trpc } from '@/lib/trpc';
@@ -1008,10 +1009,8 @@ export function HojeAgendaPanel({
                   <CardTitle className="text-base flex items-center gap-2">
                     <Building2 className="w-4 h-4 text-red-600 dark:text-red-400" />
                     Andares com perfil pronto para acção ({perfisProntosRows.length})
+                    <TooltipInfo label="Andares com perfil pronto para acção" text="Abre a torre com o andar já selecionado para transplantio, colheita ou registro na bandeja." />
                   </CardTitle>
-                  <p className="text-xs text-muted-foreground font-normal">
-                    Abre a torre com o andar já selecionado para transplantio, colheita ou registro na bandeja.
-                  </p>
                 </CardHeader>
                 <CardContent className="pt-0">
                   {perfisProntosRows.length === 0 ? (

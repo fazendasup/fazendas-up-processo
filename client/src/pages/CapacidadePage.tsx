@@ -2,6 +2,7 @@
 // Capacidade — Gantt por Torre/Andar + Projeção semanal
 // ============================================================
 
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import Header from '@/components/Header';
 import { useFazenda } from '@/contexts/FazendaContext';
 import { trpc } from '@/lib/trpc';
@@ -231,10 +232,8 @@ function CapacidadeVertical() {
           <h1 className="font-display text-2xl font-bold flex items-center gap-2">
             <LayoutGrid className="w-6 h-6" />
             Capacidade
+            <TooltipInfo label="Capacidade" text="Visualize a ocupação e planeje a capacidade das torres" />
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Visualize a ocupação e planeje a capacidade das torres
-          </p>
         </div>
 
         <Tabs defaultValue="gantt">
@@ -687,10 +686,8 @@ function CapacidadeHidroponia() {
           <h1 className="font-display text-2xl font-bold flex items-center gap-2">
             <LayoutGrid className="w-6 h-6" />
             Capacidade
+            <TooltipInfo label="Capacidade" text="Visualize a ocupação e planeje a capacidade das bancadas" />
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Visualize a ocupação e planeje a capacidade das bancadas
-          </p>
         </div>
 
         <Tabs defaultValue="gantt">

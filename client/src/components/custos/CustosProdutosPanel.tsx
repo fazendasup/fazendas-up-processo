@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Link } from "wouter";
@@ -61,7 +62,7 @@ import {
   type RegimeMoEtapa,
 } from "@shared/custosMoEquipe";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -938,12 +939,12 @@ function ResultadoCustoCard({ resultado }: { resultado: any }) {
         <CardTitle className="text-base flex items-center gap-2">
           <Calculator className="h-4 w-4" />
           Resultado do cálculo
+          <TooltipInfo label="Resultado do cálculo">
+            {vendePorKg
+              ? "Use o custo por kg vendido para formar o preço. As projeções abaixo já usam esse custo como base."
+              : "Use o custo por unidade vendida para formar o preço. O custo por kg serve só para comparação operacional."}
+          </TooltipInfo>
         </CardTitle>
-        <CardDescription>
-          {vendePorKg
-            ? "Use o custo por kg vendido para formar o preço. As projeções abaixo já usam esse custo como base."
-            : "Use o custo por unidade vendida para formar o preço. O custo por kg serve só para comparação operacional."}
-        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-2 text-sm">
         <div className="grid gap-2 sm:grid-cols-4">
@@ -1045,6 +1046,11 @@ function ResultadoCustoCard({ resultado }: { resultado: any }) {
           <div className="rounded-lg border bg-background/60 p-3">
             <p className="text-xs font-medium text-muted-foreground mb-2">
               Preço final sugerido por margem líquida desejada
+              <TooltipInfo label="Preço final sugerido por margem líquida desejada">
+                {resultado.deducoesVenda
+                  ? "Margem líquida sobre o preço final, já descontados imposto e taxa de cobrança: preço = (custo + taxa) / (1 − margem − imposto)."
+                  : "Margem calculada sobre o preço final: preço = custo / (1 - margem)."}
+              </TooltipInfo>
             </p>
             <div className="grid gap-2 sm:grid-cols-4">
               {resultado.precosVendaPorMargem.map((p: { margemPct: number; precoVenda: number }) => (
@@ -1054,11 +1060,6 @@ function ResultadoCustoCard({ resultado }: { resultado: any }) {
                 </div>
               ))}
             </div>
-            <p className="mt-2 text-[11px] text-muted-foreground">
-              {resultado.deducoesVenda
-                ? "Margem líquida sobre o preço final, já descontados imposto e taxa de cobrança: preço = (custo + taxa) / (1 − margem − imposto)."
-                : "Margem calculada sobre o preço final: preço = custo / (1 - margem)."}
-            </p>
           </div>
         )}
         {resultado.alertas?.length > 0 && (
@@ -1134,17 +1135,22 @@ function EtapaProcessoEditor({
 
       {isLavagem ? (
         <div className="rounded-md border border-blue-200 bg-blue-50/50 dark:border-blue-900 dark:bg-blue-950/20 p-3 space-y-3">
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            A lavagem industrial é rateada por <strong>peso</strong>, não por min/un por produto. Informe o{" "}
-            <strong>R$/kg médio do lote</strong> (calculado em{" "}
-            <em>Valores comuns de processo → Lavagem industrial</em>). O custo desta ficha será:
-          </p>
-          <p className="text-xs font-medium">
-            Custo lavagem/un = R$/kg do lote × kg vendido/un (campo Matéria-prima)
-          </p>
           <div className="flex flex-wrap items-end gap-2">
             <div className="space-y-1">
-              <Label className="text-xs">R$/kg lavagem (média do lote)</Label>
+              <Label
+                className="text-xs"
+                help={
+                  <>
+                    A lavagem industrial é rateada por <strong>peso</strong>, não por min/un por produto. Informe o{" "}
+                    <strong>R$/kg médio do lote</strong> (calculado em{" "}
+                    <em>Valores comuns de processo → Lavagem industrial</em>). O custo desta ficha será:
+                    <br />
+                    Custo lavagem/un = R$/kg do lote × kg vendido/un (campo Matéria-prima)
+                  </>
+                }
+              >
+                R$/kg lavagem (média do lote)
+              </Label>
               <Input
                 className="h-9 w-32"
                 inputMode="decimal"
@@ -1299,6 +1305,7 @@ function FichaEditor({
   const insumoSelecionado = form.insumoId
     ? insumos.find((i) => String(i.id) === form.insumoId) ?? null
     : null;
+  const usaPrecoInsumo = (insumoSelecionado?.preco ?? 0) > 0;
   const modelos = modelosQuery.data?.modelos ?? [];
   const mapaHora = modelosQuery.data?.mapaHora ?? null;
 
@@ -1424,13 +1431,10 @@ function FichaEditor({
           </Select>
         </div>
         <div className="space-y-2 md:col-span-2">
-          <Label>Nome do produto (obrigatório)</Label>
+          <Label help="Se ficar em branco, a simulação e o cadastro usam o nome do SKU vinculado.">
+            Nome do produto (obrigatório)
+          </Label>
           <Input value={form.nome} onChange={(e) => setForm((f) => ({ ...f, nome: e.target.value }))} />
-          {!form.nome.trim() && form.produtoComercialId ? (
-            <p className="text-[10px] text-amber-700">
-              Vazio — ao salvar/simular usamos o nome do SKU vinculado, se houver.
-            </p>
-          ) : null}
         </div>
         <div className="space-y-2">
           <Label>Produto comercial (opcional)</Label>
@@ -1507,7 +1511,14 @@ function FichaEditor({
           <Label>Preço venda referência (R$)</Label>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <div className="space-y-1 shrink-0 sm:w-56">
-              <p className="text-[10px] text-muted-foreground">Origem do preço</p>
+              <p className="text-[10px] text-muted-foreground">
+                Origem do preço
+                <TooltipInfo label="Origem do preço">
+                  {form.precoVendaReferenciaModo === "automatico"
+                    ? "Média do mês (receita ÷ quantidade, Conta Azul). Atualiza a cada ~2 min."
+                    : "Informe o preço de referência para margem e simulação."}
+                </TooltipInfo>
+              </p>
               <Select
                 value={form.precoVendaReferenciaModo}
                 onValueChange={(v) =>
@@ -1527,11 +1538,6 @@ function FichaEditor({
               </Select>
             </div>
             <div className="flex-1 space-y-1">
-              <p className="text-[10px] text-muted-foreground">
-                {form.precoVendaReferenciaModo === "automatico"
-                  ? "Média do mês (receita ÷ quantidade, Conta Azul). Atualiza a cada ~2 min."
-                  : "Informe o preço de referência para margem e simulação."}
-              </p>
               <Input
                 type="text"
                 inputMode="decimal"
@@ -1553,10 +1559,11 @@ function FichaEditor({
         </div>
         <div className="flex items-center justify-between gap-3 rounded-lg border p-3 md:col-span-2">
           <div>
-            <Label>Ficha ativa</Label>
-            <p className="text-xs text-muted-foreground">
-              Fichas inativas ficam cadastradas, mas não entram na tabela/PDF para clientes.
-            </p>
+            <Label
+              help="Fichas inativas ficam cadastradas, mas não entram na tabela/PDF para clientes."
+            >
+              Ficha ativa
+            </Label>
           </div>
           <Switch
             checked={form.ativo}
@@ -1595,10 +1602,8 @@ function FichaEditor({
               <div>
                 <CardTitle className="text-sm">
                   Matéria-prima — receita do mix ({receitaMix?.componentes.length ?? 0} itens)
+                  <TooltipInfo label="Receita do mix" text="Escolha o insumo (preço) de cada ingrediente. Ingredientes e gramas são do cadastro do produto." />
                 </CardTitle>
-                <CardDescription>
-                  Escolha o insumo (preço) de cada ingrediente. Ingredientes e gramas são do cadastro do produto.
-                </CardDescription>
               </div>
               <Button type="button" size="sm" variant="outline" className="h-7 text-xs" asChild>
                 <Link href={linkCadastroProduto}>Editar receita em Produtos</Link>
@@ -1615,33 +1620,32 @@ function FichaEditor({
         <Card>
           <CardHeader className="pb-2">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <CardTitle className="text-sm">Matéria-prima — específico desta variedade/SKU</CardTitle>
+              <CardTitle className="text-sm">
+                Matéria-prima — específico desta variedade/SKU
+                <TooltipInfo label="Matéria-prima — específico desta variedade/SKU">
+                  {isFloresCategoria
+                    ? "Informe o preço por kg, quantos potes saem de 1 kg e o preço de venda do pote. Ex.: R$ 200/kg → 17 potes → venda a R$ 27/pote."
+                    : form.modoCompraMp === "unidade"
+                      ? "Informe o preço por unidade de compra (cabeça, caixa, bandeja…). Consumo e perdas definem quantas unidades de MP entram em cada produto vendido."
+                      : "Informe de 1 a 3 orçamentos R$/kg recebidos — o preço de compra será a média. Informe também quanto produto pronto você vende; as perdas calculam a compra bruta."}
+                </TooltipInfo>
+              </CardTitle>
               {form.produtoComercialId && (
                 <Button type="button" size="sm" variant="outline" className="h-7 text-xs" asChild>
                   <Link href={linkCadastroProduto}>É um mix? Cadastre a receita em Produtos</Link>
                 </Button>
               )}
             </div>
-            <CardDescription>
-              {isFloresCategoria && form.modoCompraMp === "kg"
-                ? "Compra por kg e vende por pote/unidade — informe o preço R$/kg e quantos potes você monta com 1 kg. O sistema calcula o kg por pote e o custo de MP."
-                : form.modoCompraMp === "unidade"
-                  ? "Informe o preço por unidade de compra (cabeça, caixa, bandeja…). Consumo e perdas definem quantas unidades de MP entram em cada produto vendido."
-                  : "Informe de 1 a 3 orçamentos R$/kg recebidos — o preço de compra será a média. Informe também quanto produto pronto você vende; as perdas calculam a compra bruta."}
-            </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 md:grid-cols-3">
-            {isFloresCategoria ? (
-              <Alert className="md:col-span-3 border-pink-200 bg-pink-50/50 dark:border-pink-900 dark:bg-pink-950/20">
-                <AlertTitle className="text-sm">Flores — compra kg, vende pote</AlertTitle>
-                <AlertDescription className="text-xs">
-                  Informe o preço da matéria-prima por kg, quantos potes saem de 1 kg e o preço de venda do pote
-                  (campo acima). Ex.: R$ 200/kg → 17 potes → venda R$ 27/pote.
-                </AlertDescription>
-              </Alert>
-            ) : null}
             <div className="space-y-2 md:col-span-3">
-              <Label>Insumo (preço de compra gerenciado na aba Insumos)</Label>
+              <Label
+                help={insumoSelecionado
+                  ? "O preço e o modo de compra do insumo têm prioridade, inclusive na simulação. Sem preço positivo no insumo, vale o preço da ficha. Nas perdas, um percentual maior que zero na ficha substitui o padrão do insumo."
+                  : "Vincule um insumo para atualizar o preço de todos os produtos ligados a ele pela aba Insumos."}
+              >
+                {usaPrecoInsumo ? "Insumo · preço do insumo" : "Insumo · preço da ficha"}
+              </Label>
               <Select
                 value={form.insumoId || "__nenhum__"}
                 onValueChange={(v) =>
@@ -1663,21 +1667,14 @@ function FichaEditor({
                   ))}
                 </SelectContent>
               </Select>
-              {insumoSelecionado ? (
-                <p className="text-[10px] text-muted-foreground">
-                  Preço, modo de compra e perdas padrão vêm do insumo «{insumoSelecionado.nome}». Perda
-                  preenchida (&gt; 0) nesta ficha tem prioridade; com 0 vale a do insumo. Os campos de
-                  orçamento abaixo ficam apenas como reserva.
-                </p>
-              ) : (
-                <p className="text-[10px] text-muted-foreground">
-                  Ligue a um insumo para atualizar o preço uma vez só e refletir em todos os produtos.
-                </p>
-              )}
             </div>
             {!isFloresCategoria ? (
               <div className="space-y-2 md:col-span-3">
-                <Label>Como você compra esta matéria-prima?</Label>
+                <Label
+                  help="Escolha o modo de compra padrão da ficha. Para compras por kg, as perdas por peso só aparecem nas etapas de lavagem ou corte."
+                >
+                  Modo de compra
+                </Label>
                 <Select
                   value={form.modoCompraMp}
                   onValueChange={(v) =>
@@ -1698,10 +1695,6 @@ function FichaEditor({
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-[10px] text-muted-foreground">
-                  O mesmo produto pode ter fornecedores diferentes — escolha o modo que reflete o custo padrão desta
-                  ficha.
-                </p>
               </div>
             ) : (
               <p className="text-xs text-muted-foreground md:col-span-3">
@@ -1711,11 +1704,11 @@ function FichaEditor({
             {form.modoCompraMp === "kg" || isFloresCategoria ? (
               <>
                 <div className="space-y-2 md:col-span-2">
-                  <Label>Orçamentos recebidos (R$/kg)</Label>
-                  <p className="text-[10px] text-muted-foreground">
-                    Informe de 1 a 3 valores de orçamento de fornecedores — o preço de compra será a média
-                    automaticamente.
-                  </p>
+                  <Label
+                    help="Informe de 1 a 3 valores de orçamento de fornecedores — o preço de compra será a média automaticamente."
+                  >
+                    {usaPrecoInsumo ? "Orçamentos de reserva (R$/kg)" : "Orçamentos recebidos (R$/kg)"}
+                  </Label>
                   <div className="grid gap-2 sm:grid-cols-3">
                     {form.orcamentosCompraKg.map((val, i) => (
                       <Input
@@ -1748,7 +1741,23 @@ function FichaEditor({
                 {isFloresCategoria ? (
                   <>
                     <div className="space-y-2">
-                      <Label>Rendimento (potes por kg comprado)</Label>
+                      <Label
+                        help={
+                          <>
+                            Ex.: com <strong>1 kg</strong> a R$ 200 você monta <strong>17 potes</strong> de 25 flores — informe{" "}
+                            <strong>17</strong>. O sistema usa ≈{" "}
+                            {(() => {
+                              const kg = parseOpt(form.kgBrutoPorUnidade);
+                              return kg != null && kg > 0
+                                ? `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 }).format(kg)} kg/pote`
+                                : "0,059 kg/pote";
+                            })()}{" "}
+                            antes do desperdício na seleção.
+                          </>
+                        }
+                      >
+                        Rendimento (potes por kg comprado)
+                      </Label>
                       <Input
                         inputMode="decimal"
                         placeholder="Ex.: 17"
@@ -1768,17 +1777,6 @@ function FichaEditor({
                           }));
                         }}
                       />
-                      <p className="text-[10px] text-muted-foreground">
-                        Ex.: com <strong>1 kg</strong> a R$ 200 você monta <strong>17 potes</strong> de 25 flores — informe{" "}
-                        <strong>17</strong>. O sistema usa ≈{" "}
-                        {(() => {
-                          const kg = parseOpt(form.kgBrutoPorUnidade);
-                          return kg != null && kg > 0
-                            ? `${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 3 }).format(kg)} kg/pote`
-                            : "0,059 kg/pote";
-                        })()}{" "}
-                        antes do desperdício na seleção.
-                      </p>
                     </div>
                     <div className="space-y-2">
                       <Label>Kg por pote (calculado)</Label>
@@ -1797,29 +1795,35 @@ function FichaEditor({
                   </>
                 ) : (
                   <div className="space-y-2">
-                    <Label>Kg final vendido / unidade</Label>
+                    <Label
+                      help={
+                        <>
+                          Peso <strong>líquido</strong> que o cliente recebe — o sistema calcula a compra bruta pelas perdas.
+                        </>
+                      }
+                    >
+                      Kg final vendido / unidade
+                    </Label>
                     <Input
                       inputMode="decimal"
                       placeholder={form.unidadeVenda === "kg" ? "1" : "Ex.: 0,5 para pacote de 500g"}
                       value={form.kgBrutoPorUnidade}
                       onChange={(e) => setForm((f) => ({ ...f, kgBrutoPorUnidade: e.target.value }))}
                     />
-                    <p className="text-[10px] text-muted-foreground">
-                      Peso <strong>líquido</strong> que o cliente recebe — o sistema calcula a compra bruta pelas perdas.
-                    </p>
                   </div>
                 )}
                 {isFloresCategoria ? (
                   <div className="space-y-2 md:col-span-2">
-                    <Label>Desperdício na seleção (%)</Label>
+                    <Label
+                      help="Flores: só triagem/seleção — sem perda de lavagem ou corte."
+                    >
+                      Desperdício na seleção (%)
+                    </Label>
                     <Input
                       inputMode="decimal"
                       value={form.perdaSelecaoPct}
                       onChange={(e) => setForm((f) => ({ ...f, perdaSelecaoPct: e.target.value }))}
                     />
-                    <p className="text-[10px] text-muted-foreground">
-                      Flores: só triagem/seleção — sem perda de lavagem ou corte.
-                    </p>
                     {(() => {
                       const precoKg = precoCompraKgEfetivoForm(form);
                       const kgPote = parseOpt(form.kgBrutoPorUnidade);
@@ -1868,10 +1872,14 @@ function FichaEditor({
                   </div>
                 ) : sacola ? (
                   <div className="space-y-2 md:col-span-2">
-                    <Label htmlFor="perda-selecao-sacola">Perda de seleção (%)</Label>
+                    <Label
+                      htmlFor="perda-selecao-sacola"
+                      help="A sacola não inclui perdas de lavagem ou descasque do insumo."
+                    >
+                      Perda de seleção (%)
+                    </Label>
                     <Input id="perda-selecao-sacola" inputMode="decimal" value={form.perdaSelecaoPct}
                       onChange={(e) => setForm((f) => ({ ...f, perdaSelecaoPct: e.target.value }))} />
-                    <p className="text-xs text-muted-foreground">A sacola não inclui perdas de lavagem ou descasque do insumo.</p>
                   </div>
                 ) : form.etapas.some((e) => e.tipo === "lavagem" || e.tipo === "descasque_corte") ? (
                   <>
@@ -1900,40 +1908,41 @@ function FichaEditor({
                       />
                     </div>
                   </>
-                ) : (
-                  <p className="text-[10px] text-muted-foreground md:col-span-2">
-                    Perdas de kg só aparecem quando a ficha tem etapa de lavagem ou corte.
-                  </p>
-                )}
+                ) : null}
               </>
             ) : (
               <>
                 <div className="space-y-2">
-                  <Label>Preço compra (R$/un)</Label>
+                  <Label help={usaPrecoInsumo
+                    ? "Este valor só entra no cálculo se o insumo ficar sem preço ou se você selecionar “Sem insumo”."
+                    : "Informe o custo de uma unidade comprada. Ex.: R$ 3,00 por cabeça de alface."}>
+                    {usaPrecoInsumo ? "Preço de reserva (R$/un)" : "Preço de compra (R$/un)"}
+                  </Label>
                   <Input
                     inputMode="decimal"
                     value={form.custoCompraUn}
                     onChange={(e) => setForm((f) => ({ ...f, custoCompraUn: e.target.value }))}
                   />
-                  <p className="text-[10px] text-muted-foreground">
-                    Ex.: alface americana a R$ 3,00 por cabeça.
-                  </p>
                 </div>
                 <div className="space-y-2">
-                  <Label>Peso médio da unidade de compra (kg)</Label>
+                  <Label
+                    help="Quanto pesa cada cabeça/caixa comprada. Com o peso vendido, o sistema calcula quantas unidades de MP entram no produto (preço × consumo) — não multiplica o preço sozinho."
+                  >
+                    Peso médio da unidade de compra (kg)
+                  </Label>
                   <Input
                     inputMode="decimal"
                     placeholder="Ex.: 0,35 kg por cabeça"
                     value={form.kgPorUnidadeCompra}
                     onChange={(e) => setForm((f) => ({ ...f, kgPorUnidadeCompra: e.target.value }))}
                   />
-                  <p className="text-[10px] text-muted-foreground">
-                    Quanto pesa cada cabeça/caixa comprada. Com o peso vendido, o sistema calcula quantas unidades de MP
-                    entram no produto (preço × consumo) — não multiplica o preço sozinho.
-                  </p>
                 </div>
                 <div className="space-y-2">
-                  <Label>
+                  <Label
+                    help={form.unidadeVenda === "kg"
+                      ? "Na venda por kg, use 1 (ou deixe 1). Se colocar 0,10, o custo R$/un é dividido por 0,10 e parece ~10× maior (ex.: 4,20 → ~42 /kg)."
+                      : "Peso pronto que o cliente recebe — também usado para lavagem (R$/kg × kg)."}
+                  >
                     {form.unidadeVenda === "kg"
                       ? "Kg na base de cálculo (venda por kg)"
                       : "Peso líquido do pacote vendido (kg)"}
@@ -1946,11 +1955,6 @@ function FichaEditor({
                     value={form.kgBrutoPorUnidade}
                     onChange={(e) => setForm((f) => ({ ...f, kgBrutoPorUnidade: e.target.value }))}
                   />
-                  <p className="text-[10px] text-muted-foreground">
-                    {form.unidadeVenda === "kg"
-                      ? "Na venda por kg, use 1 (ou deixe 1). Se colocar 0,10, o custo R$/un é dividido por 0,10 e parece ~10× maior (ex.: 4,20 → ~42 /kg)."
-                      : "Peso pronto que o cliente recebe — também usado para lavagem (R$/kg × kg)."}
-                  </p>
                 </div>
                 {isFloresCategoria || sacola ? (
                   <div className="space-y-2 md:col-span-2">
@@ -2028,8 +2032,10 @@ function FichaEditor({
       {form.tipo === "producao_propria" && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm">Produção própria</CardTitle>
-            <CardDescription>Usa custo R$/planta da variedade e converte por rendimento.</CardDescription>
+            <CardTitle className="text-sm">
+              Produção própria
+              <TooltipInfo label="Produção própria" text="Usa custo R$/planta da variedade e converte por rendimento." />
+            </CardTitle>
           </CardHeader>
           <CardContent className="grid gap-3 md:grid-cols-3">
             <div className="space-y-2">
@@ -2072,8 +2078,10 @@ function FichaEditor({
         <Card>
           <CardHeader className="pb-2 flex flex-row items-center justify-between">
             <div>
-              <CardTitle className="text-sm">Componentes</CardTitle>
-              <CardDescription>Produção própria, revenda do estoque ou manual.</CardDescription>
+              <CardTitle className="text-sm">
+                Componentes
+                <TooltipInfo label="Componentes" text="Produção própria, revenda do estoque ou manual." />
+              </CardTitle>
             </div>
             <Button size="sm" variant="outline" onClick={() => setForm((f) => ({ ...f, componentes: [...f.componentes, emptyComponente()] }))}>
               <Plus className="h-4 w-4 mr-1" /> Componente
@@ -2173,11 +2181,12 @@ function FichaEditor({
 
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-sm">Modelo de processo industrial</CardTitle>
-          <CardDescription>
-            Escolha o modelo salvo no wizard e o perfil da rota. Processo (lavagem, MO, insumo de embalagem) vem do
-            modelo — nesta ficha você informa matéria-prima, pesos e perdas da variedade.
-          </CardDescription>
+          <CardTitle className="text-sm">
+            Modelo de processo industrial
+            <TooltipInfo label="Modelo de processo industrial">
+              Escolha o modelo salvo no wizard e o perfil da rota. Processo (lavagem, MO, insumo de embalagem) vem do modelo — nesta ficha você informa matéria-prima, pesos e perdas da variedade.
+            </TooltipInfo>
+          </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           {modelos.length === 0 ? (
@@ -2237,7 +2246,11 @@ function FichaEditor({
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <Label>Perfil da rota</Label>
+                  <Label
+                    help={DESCRICAO_PERFIL_PROCESSO[form.perfilProcesso]}
+                  >
+                    Perfil da rota
+                  </Label>
                   <Select
                     value={form.perfilProcesso}
                     onValueChange={(v) =>
@@ -2265,7 +2278,6 @@ function FichaEditor({
                       ))}
                     </SelectContent>
                   </Select>
-                  <p className="text-[10px] text-muted-foreground">{DESCRICAO_PERFIL_PROCESSO[form.perfilProcesso]}</p>
                 </div>
               </div>
 
@@ -2794,10 +2806,13 @@ export function CustosProdutosTab({
     return (
       <div className="space-y-4 mt-4">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card p-3">
-          <div className="text-xs text-muted-foreground max-w-2xl">
-            Produtos, classes, preços e receitas vêm do cadastro em <strong className="text-foreground">Produtos</strong>.
-            Aqui se trabalha só o custo: insumos, processo, mão de obra e margem.
-          </div>
+          <h3 className="text-sm font-semibold">
+            Fichas de custo
+            <TooltipInfo label="Fichas de custo">
+              Produtos, classes, preços e receitas vêm do cadastro em <strong>Produtos</strong>.
+              Aqui se trabalha só o custo: insumos, processo, mão de obra e margem.
+            </TooltipInfo>
+          </h3>
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" asChild>
               <Link href="/comercial/produtos">
@@ -2944,11 +2959,10 @@ export function CustosProdutosTab({
                   <CardTitle className="text-base flex items-center gap-2">
                     <AlertTriangle className="h-4 w-4 text-amber-600" />
                     Vendidos sem ficha (Conta Azul)
+                    <TooltipInfo label="Vendidos sem ficha (Conta Azul)">
+                      Produtos que apareceram em vendas nos últimos 3 meses e ainda não têm ficha de custo — por isso ficam &quot;incompletos&quot; na rentabilidade.
+                    </TooltipInfo>
                   </CardTitle>
-                  <CardDescription>
-                    Produtos que apareceram em vendas nos últimos 3 meses e ainda não têm ficha de
-                    custo — por isso ficam &quot;incompletos&quot; na rentabilidade.
-                  </CardDescription>
                 </div>
                 {idsVendasGeraveis.length > 0 ? (
                   <Button
@@ -3032,10 +3046,10 @@ export function CustosProdutosTab({
             <CardHeader className="pb-2">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <CardTitle className="text-base">Tabela de valores para clientes</CardTitle>
-                  <CardDescription>
-                    Gera uma tabela sem custo de compra, custo interno ou margem. Escolha a margem usada para formar o valor final.
-                  </CardDescription>
+                  <CardTitle className="text-base">
+                    Tabela de valores para clientes
+                    <TooltipInfo label="Tabela de valores para clientes" text="Gera uma tabela sem custo de compra, custo interno ou margem. Escolha a margem usada para formar o valor final." />
+                  </CardTitle>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="w-36">
@@ -3528,13 +3542,12 @@ export function CustosProdutosTab({
 
   return (
     <div className="space-y-4 mt-4">
-      <Alert>
-        <AlertTriangle className="h-4 w-4" />
-        <AlertTitle>Simulador rápido</AlertTitle>
-        <AlertDescription>
-          Teste rendimentos, perdas e margens antes de salvar. Simule quantas vezes quiser; quando estiver satisfeito, use &quot;Salvar ficha&quot; para cadastrar na aba Produtos vendidos.
-        </AlertDescription>
-      </Alert>
+      <h3 className="text-sm font-semibold">
+        Simulador rápido
+        <TooltipInfo label="Simulador rápido">
+          Teste rendimentos, perdas e margens antes de salvar. Use “Salvar ficha” para cadastrar na aba Produtos vendidos.
+        </TooltipInfo>
+      </h3>
       <FichaEditor
         form={form}
         setForm={setForm}
@@ -3576,8 +3589,8 @@ export function CustosProdutosPainelResumo() {
         <CardTitle className="text-base flex items-center gap-2">
           <Package className="h-4 w-4" />
           Custos por produto vendido
+          <TooltipInfo label="Custos por produto vendido" text="Resumo das fichas cadastradas (produção, revenda e mix)." />
         </CardTitle>
-        <CardDescription>Resumo das fichas cadastradas (produção, revenda e mix).</CardDescription>
       </CardHeader>
       <CardContent className="overflow-x-auto">
         <Table>

@@ -1,9 +1,10 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Percent } from "lucide-react";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -82,28 +83,25 @@ export function CustosDeducoesVendaCard() {
         <CardTitle className="text-base flex items-center gap-2">
           <Percent className="h-4 w-4" />
           Imposto e taxa de cobrança
+          <TooltipInfo label="Imposto e taxa de cobrança">
+            Entram na <strong>margem líquida</strong> de cada ficha e no preço sugerido. O imposto é um percentual
+            do preço de venda; o boleto é rateado pelas unidades de cada venda.
+          </TooltipInfo>
         </CardTitle>
-        <CardDescription>
-          Entram na <strong>margem líquida</strong> de cada ficha e no preço sugerido. O imposto é um percentual
-          do preço de venda; o boleto é rateado pelas unidades de cada venda.
-        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="space-y-1">
-            <Label htmlFor="ded-imposto">Imposto sobre a venda (%)</Label>
+            <Label htmlFor="ded-imposto" help="Simples Nacional.">Imposto sobre a venda (%)</Label>
             <Input id="ded-imposto" inputMode="decimal" value={imposto} onChange={(e) => setImposto(e.target.value)} />
-            <p className="text-[11px] text-muted-foreground">Simples Nacional.</p>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="ded-taxa">Taxa por boleto (R$)</Label>
+            <Label htmlFor="ded-taxa" help="Cobrada uma vez por venda.">Taxa por boleto (R$)</Label>
             <Input id="ded-taxa" inputMode="decimal" value={taxa} onChange={(e) => setTaxa(e.target.value)} />
-            <p className="text-[11px] text-muted-foreground">Cobrada uma vez por venda.</p>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="ded-pct">Vendas pagas em boleto (%)</Label>
+            <Label htmlFor="ded-pct" help="100 = toda venda gera boleto.">Vendas pagas em boleto (%)</Label>
             <Input id="ded-pct" inputMode="decimal" value={pctBoleto} onChange={(e) => setPctBoleto(e.target.value)} />
-            <p className="text-[11px] text-muted-foreground">100 = toda venda gera boleto.</p>
           </div>
         </div>
 

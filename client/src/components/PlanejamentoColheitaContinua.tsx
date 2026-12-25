@@ -571,12 +571,12 @@ export default function PlanejamentoColheitaContinua() {
 
           <div className="rounded-lg border bg-muted/20 p-4 space-y-3">
             <div>
-              <Label className="text-base">Intervalo entre lotes (dias)</Label>
-              <p className="text-xs text-muted-foreground mt-1">
-                Espaço entre o início da germinação de um lote e do seguinte (na mesma variedade). Em regime estável,
-                equivale à frequência das colheitas (ex.: 2 = colheita a cada 2 dias). O cálculo de sementes por lote
-                continua automático.
-              </p>
+              <Label
+                className="text-base"
+                help="Espaço entre o início da germinação de um lote e do seguinte (na mesma variedade). Em regime estável, equivale à frequência das colheitas (ex.: 2 = colheita a cada 2 dias). O cálculo de sementes por lote continua automático."
+              >
+                Intervalo entre lotes (dias)
+              </Label>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {INTERVALO_PRESETS.map((d) => (

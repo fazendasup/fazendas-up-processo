@@ -1954,7 +1954,7 @@ export function Relatorios() {
       <PageHeader
         kicker="Relatórios"
         title="Prioridades comerciais"
-        subtitle="Uma visão curta para decidir quem o vendedor deve chamar, o que oferecer e onde proteger margem."
+        help="Uma visão curta para decidir quem o vendedor deve chamar, o que oferecer e onde proteger margem."
         actions={
           <div className="flex flex-wrap items-end gap-2">
             <label className="flex min-w-36 flex-col gap-1 text-xs font-bold text-slate-600 dark:text-slate-300">

@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import { AlertTriangle, BarChart3, CalendarDays, PackageCheck, Search, ShoppingBasket, Users } from "lucide-react";
@@ -238,10 +239,10 @@ export function PedidosHistorico() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Pedidos</p>
-          <h1 className="text-2xl font-bold">Histórico e relatórios</h1>
-          <p className="text-sm text-muted-foreground">
-            Consulte períodos, clientes, produtos e rastreabilidade dos pedidos operacionais.
-          </p>
+          <h1 className="text-2xl font-bold">
+            Histórico e relatórios
+            <TooltipInfo label="Histórico e relatórios" text="Consulte períodos, clientes, produtos e rastreabilidade dos pedidos operacionais." />
+          </h1>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" asChild>
@@ -423,10 +424,8 @@ export function PedidosHistorico() {
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <AlertTriangle className="h-4 w-4 text-amber-700" /> Relatório de avarias
+            <TooltipInfo label="Relatório de avarias" text="Avarias lançadas na agenda por cliente, data e variedade. Estes volumes não entram nas unidades normais dos pedidos." />
           </CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Avarias lançadas na agenda por cliente, data e variedade. Estes volumes não entram nas unidades normais dos pedidos.
-          </p>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -479,10 +478,10 @@ export function PedidosHistorico() {
       {podeVerValores ? (
       <Card className="border-cyan-200/70 bg-cyan-50/40 dark:border-cyan-900/60 dark:bg-cyan-950/10">
         <CardHeader>
-          <CardTitle className="text-base">Conciliação com Conta Azul</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Compara os pedidos operacionais desta tela com as vendas reais sincronizadas do Conta Azul no mesmo período.
-          </p>
+          <CardTitle className="text-base">
+            Conciliação com Conta Azul
+            <TooltipInfo label="Conciliação com Conta Azul" text="Compara os pedidos operacionais desta tela com as vendas reais sincronizadas do Conta Azul no mesmo período." />
+          </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">

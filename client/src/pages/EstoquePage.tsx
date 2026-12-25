@@ -3,6 +3,7 @@
 // Projeções: compra sugerida, esgotamento, KPIs de custo
 // ============================================================
 
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import Header from "@/components/Header";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -514,10 +515,8 @@ export default function EstoquePage() {
             <h1 className="font-display text-2xl font-bold flex items-center gap-2">
               <Package className="w-7 h-7 text-sky-600" />
               Estoque
+              <TooltipInfo label="Estoque" text="Controle de insumos, datas sugeridas de compra e projeção de esgotamento com base no consumo." />
             </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Controle de insumos, datas sugeridas de compra e projeção de esgotamento com base no consumo.
-            </p>
           </div>
         </div>
 
@@ -894,10 +893,8 @@ export default function EstoquePage() {
                   <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground mb-2">
                     <Building2 className="w-4 h-4" />
                     Concentração por fornecedor
+                    <TooltipInfo label="Concentração por fornecedor" text="Identifique dependência de um único fornecedor e risco de ruptura." />
                   </div>
-                  <p className="text-[10px] text-muted-foreground mb-2">
-                    Identifique dependência de um único fornecedor e risco de ruptura.
-                  </p>
                   {fornecedoresAgg.length === 0 ? (
                     <p className="text-xs text-muted-foreground">Sem dados.</p>
                   ) : (
@@ -1221,7 +1218,7 @@ export default function EstoquePage() {
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <Label>Uso por evento</Label>
+                <Label help="Na mesma unidade da quantidade">Uso por evento</Label>
                 <Input
                   type="text"
                   inputMode="decimal"
@@ -1229,10 +1226,9 @@ export default function EstoquePage() {
                   value={form.usoPorEvento}
                   onChange={(e) => setForm({ ...form, usoPorEvento: e.target.value })}
                 />
-                <p className="text-[10px] text-muted-foreground mt-0.5">Na mesma unidade da quantidade</p>
               </div>
               <div>
-                <Label>Frequência (dias)</Label>
+                <Label help="Use 1 para descontar todos os dias">Frequência (dias)</Label>
                 <Input
                   type="text"
                   inputMode="decimal"
@@ -1240,7 +1236,6 @@ export default function EstoquePage() {
                   value={form.frequenciaDias}
                   onChange={(e) => setForm({ ...form, frequenciaDias: e.target.value })}
                 />
-                <p className="text-[10px] text-muted-foreground mt-0.5">Use 1 para descontar todos os dias</p>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -1255,7 +1250,7 @@ export default function EstoquePage() {
                 />
               </div>
               <div>
-                <Label>Margem antes do esgotamento (dias)</Label>
+                <Label help="Antecedência para encomendar">Margem antes do esgotamento (dias)</Label>
                 <Input
                   type="text"
                   inputMode="numeric"
@@ -1263,7 +1258,6 @@ export default function EstoquePage() {
                   value={form.diasMargemCompra}
                   onChange={(e) => setForm({ ...form, diasMargemCompra: e.target.value })}
                 />
-                <p className="text-[10px] text-muted-foreground mt-0.5">Antecedência para encomendar</p>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-2">

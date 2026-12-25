@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
@@ -51,7 +52,6 @@ import {
   Trash2,
   TrendingDown,
   TrendingUp,
-  Wallet,
 } from "lucide-react";
 
 const fmtMoney = (n: number | null | undefined) =>
@@ -825,42 +825,6 @@ export function CustosRentabilidadePanel() {
 
   return (
     <div className="space-y-4 mt-4">
-      <Card className="border-indigo-200/60 bg-indigo-50/30 dark:border-indigo-900 dark:bg-indigo-950/20">
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base flex items-center gap-2">
-            <Wallet className="h-4 w-4" />
-            Como funciona o custo total
-          </CardTitle>
-          <CardDescription>
-            O lucro real junta <strong>três peças</strong>. Você não preenche tudo na Rentabilidade — a
-            maior parte vem de outras abas.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3 text-sm">
-          <ol className="list-decimal list-inside space-y-2 text-muted-foreground">
-            <li>
-              <strong className="text-foreground">Receita por produto</strong> — valor do item na CA
-              (preço × quantidade), no mesmo critério do ABC de produtos nos Relatórios —{" "}
-              <strong>sem ratear frete</strong>. Frete e desconto do mês aparecem no resumo; com
-              filtro, ficam rateados pela receita dos SKUs selecionados.
-            </li>
-            <li>
-              <strong className="text-foreground">CMV por unidade (ficha)</strong> — matéria-prima + etapas com{" "}
-              <strong>minutos/unidade</strong> × R$/h das equipes CLT/PJ em <strong>Equipes MO</strong>.
-            </li>
-            <li>
-              <strong className="text-foreground">Overhead do mês</strong> — importe pagamentos reais
-              do Conta Azul, ajuste rubricas (admin, combustível, BPO, consultorias) e exclua o que
-              já está no CMV ou duplicaria folha/MO.
-            </li>
-          </ol>
-          <p className="rounded-md border bg-background/80 px-3 py-2 font-mono text-xs">
-            Lucro bruto = Receita − CMV · Contribuição = Lucro bruto − rateio operacional · Resultado
-            do mês = Lucro bruto − custo operacional total
-          </p>
-        </CardContent>
-      </Card>
-
       <div className="flex flex-wrap items-center gap-2">
         <Select
           value={periodoId != null ? String(periodoId) : "__novo__"}
@@ -904,7 +868,13 @@ export function CustosRentabilidadePanel() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Período e custos da operação</CardTitle>
+          <CardTitle className="text-base">
+            Período e custos da operação
+            <TooltipInfo label="Custo total">
+              Importe os pagamentos do mês da Conta Azul e ajuste as rubricas. Exclua gastos já incluídos
+              no CMV, como a mão de obra de processamento, para evitar duplicidade.
+            </TooltipInfo>
+          </CardTitle>
           <CardDescription>
             {modoOverhead === "itens"
               ? `Overhead curado: ${fmtMoney(custoOpAtual)} (${overheadItens.filter((i) => i.incluido).length} item(ns) incluídos).`
@@ -1115,11 +1085,12 @@ export function CustosRentabilidadePanel() {
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
           <div>
-            <CardTitle className="text-base">Linhas para análise</CardTitle>
-            <CardDescription>
-              Importe do Conta Azul ou ajuste manualmente. Vincule à ficha para CMV automático — ao
-              escolher a ficha, produto, qtd. e receita do mês são preenchidos sozinhos.
-            </CardDescription>
+            <CardTitle className="text-base">
+              Linhas para análise
+              <TooltipInfo label="Linhas para análise">
+                Importe do Conta Azul ou ajuste manualmente. Vincule à ficha para CMV automático — ao escolher a ficha, produto, qtd. e receita do mês são preenchidos sozinhos.
+              </TooltipInfo>
+            </CardTitle>
           </div>
           <Button
             size="sm"
@@ -1262,7 +1233,13 @@ export function CustosRentabilidadePanel() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <Card>
             <CardHeader className="pb-1">
-              <CardTitle className="text-xs text-muted-foreground">Receita</CardTitle>
+              <CardTitle className="text-xs text-muted-foreground">
+                Receita
+                <TooltipInfo label="Receita">
+                  Preço × quantidade por produto na Conta Azul, sem rateio de frete. O resumo inclui frete e
+                  desconto do mês. Com filtros, o rateio segue a receita dos produtos selecionados.
+                </TooltipInfo>
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-xl font-bold tabular-nums">{fmtMoney(resumoExibido.totais.receita)}</p>
@@ -1348,7 +1325,10 @@ export function CustosRentabilidadePanel() {
           </Card>
           <Card>
             <CardHeader className="pb-1">
-              <CardTitle className="text-xs text-muted-foreground">CMV (fichas)</CardTitle>
+              <CardTitle className="text-xs text-muted-foreground">
+                CMV (fichas)
+                <TooltipInfo label="CMV" text="Custo por unidade da ficha: matéria-prima e etapas de processamento, com mão de obra calculada pelo tempo e pelo custo por hora das equipes CLT/PJ." />
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-xl font-bold tabular-nums">{fmtMoney(resumoExibido.totais.cmv)}</p>
@@ -1356,7 +1336,14 @@ export function CustosRentabilidadePanel() {
           </Card>
           <Card>
             <CardHeader className="pb-1">
-              <CardTitle className="text-xs text-muted-foreground">Lucro bruto</CardTitle>
+              <CardTitle className="text-xs text-muted-foreground">
+                Lucro bruto
+                <TooltipInfo label="Lucro bruto">
+                  Lucro bruto = receita − CMV.<br />
+                  Contribuição = lucro bruto − rateio operacional.<br />
+                  Resultado do mês = lucro bruto − custo operacional total.
+                </TooltipInfo>
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <p className="text-xl font-bold tabular-nums">
@@ -1426,12 +1413,12 @@ export function CustosRentabilidadePanel() {
             <CardTitle className="text-base">
               Viabilidade — ponto de equilíbrio do mês
               {resumoExibido.filtrado ? " (mix filtrado)" : ""}
+              <TooltipInfo label="Viabilidade — ponto de equilíbrio do mês">
+                {resumoExibido.filtrado
+                  ? "Com o mix filtrado e preços atuais, quanto falta vender para cobrir o overhead fixo do período."
+                  : "Com o mix e preços atuais, quanto falta vender para cobrir o overhead fixo do período."}
+              </TooltipInfo>
             </CardTitle>
-            <CardDescription>
-              {resumoExibido.filtrado
-                ? "Com o mix filtrado e preços atuais, quanto falta vender para cobrir o overhead fixo do período."
-                : "Com o mix e preços atuais, quanto falta vender para cobrir o overhead fixo do período."}
-            </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div>

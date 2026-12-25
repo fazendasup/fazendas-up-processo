@@ -43,7 +43,7 @@ import {
 import { useDashboardTour } from "@/components/comercial/dashboard/DashboardTour";
 import { PeriodoFiltro } from "@/components/comercial/ui/PeriodoFiltro";
 import { Spinner } from "@/components/comercial/ui/Spinner";
-import { TooltipInfo } from "@/components/comercial/ui/TooltipInfo";
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import {
   fuEyebrow,
   fuGlass,

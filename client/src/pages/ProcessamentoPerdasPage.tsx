@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import Header from "@/components/Header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -216,11 +217,11 @@ export default function ProcessamentoPerdasPage() {
             <h1 className="font-display text-2xl flex items-center gap-2">
               <Scale className="w-6 h-6 text-primary" />
               Perdas de processamento
+              <TooltipInfo label="Perdas de processamento">
+                Produtos da linha de legumes / minimamente processados (catálogo comercial). Separe{" "}
+                <strong>desperdício natural</strong> de <strong>avaria de processo</strong>.
+              </TooltipInfo>
             </h1>
-            <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
-              Produtos da linha de legumes / minimamente processados (catálogo comercial). Separe{" "}
-              <strong>desperdício natural</strong> de <strong>avaria de processo</strong>.
-            </p>
           </div>
           <Button onClick={() => setShowForm(true)} className="gap-1.5">
             <Plus className="w-4 h-4" />
@@ -446,10 +447,10 @@ export default function ProcessamentoPerdasPage() {
           <TabsContent value="padroes" className="space-y-3 mt-4">
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-base">Padrão de desperdício natural por produto</CardTitle>
-                <CardDescription>
-                  Ex.: cenoura descascada 20–25%. Só admin altera.
-                </CardDescription>
+                <CardTitle className="text-base">
+                  Padrão de desperdício natural por produto
+                  <TooltipInfo label="Padrão de desperdício natural por produto" text="Ex.: cenoura descascada 20–25%. Só admin altera." />
+                </CardTitle>
               </CardHeader>
               <CardContent>
                 {!isAdmin && (

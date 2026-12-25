@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useState, type ReactNode } from 'react';
 import { useFazenda } from '@/contexts/FazendaContext';
 import { useFazendaMutations } from '@/hooks/useFazendaMutations';
@@ -134,11 +135,11 @@ export function VariedadesCadastroTable({ notaTopo }: Props) {
           <h2 className="font-display text-lg font-bold flex items-center gap-2">
             <Leaf className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
             Variedades
+            <TooltipInfo label="Variedades">
+              Cadastro da espécie/cultivar. Marque <strong>Baby leaf</strong> para torres 12×6 (2 células/furo em
+              vegetativa e maturação). Prazos por fase ficam na <strong>receita</strong>.
+            </TooltipInfo>
           </h2>
-          <p className="text-sm text-muted-foreground">
-            Cadastro da espécie/cultivar. Marque <strong>Baby leaf</strong> para torres 12×6 (2 células/furo em
-            vegetativa e maturação). Prazos por fase ficam na <strong>receita</strong>.
-          </p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" className="text-xs" onClick={exportarRelatorioLotes}>
@@ -273,9 +274,9 @@ export function VariedadesCadastroTable({ notaTopo }: Props) {
             <DialogTitle>Rastreabilidade da variedade</DialogTitle>
           </DialogHeader>
           <div className="space-y-1">
-            <p className="text-sm font-semibold">{historicoVariedade?.nome}</p>
-            <p className="text-xs text-muted-foreground">
-              Linha do tempo operacional com referência de lote para plantio, transplantios, descartes e colheitas.
+            <p className="text-sm font-semibold">
+              {historicoVariedade?.nome}
+              <TooltipInfo label="Rastreabilidade" text="Linha do tempo operacional com referência de lote para plantio, transplantios, descartes e colheitas." />
             </p>
           </div>
           {historicoQuery.isLoading ? (

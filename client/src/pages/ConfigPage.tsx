@@ -2,6 +2,7 @@
 // ConfigPage — Migrado para tRPC mutations
 // ============================================================
 
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import Header from '@/components/Header';
 import HidroponiaConfigBancadas from '@/components/HidroponiaConfigBancadas';
 import { VariedadesCadastroTable } from '@/components/VariedadesCadastroTable';
@@ -412,10 +413,8 @@ export default function ConfigPage() {
             <h1 className="font-display text-2xl font-bold flex items-center gap-2">
               <Settings className="w-6 h-6" />
               Configurações
+              <TooltipInfo label="Configurações" text="Regras do sistema, parâmetros globais e cadastros-base" />
             </h1>
-            <p className="text-sm text-muted-foreground">
-              Regras do sistema, parâmetros globais e cadastros-base
-            </p>
           </div>
           <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={handleResetConfig}>
             <RotateCcw className="w-3.5 h-3.5" />
@@ -580,7 +579,11 @@ export default function ConfigPage() {
                     />
                   </div>
                   <div>
-                    <Label>N.º operacional</Label>
+                    <Label
+                      help="Número fixo por projeto (único). Ordenação em listas e relatórios — o nome pode mudar sem alterar este n.º."
+                    >
+                      N.º operacional
+                    </Label>
                     <Input
                       type="number"
                       min={1}
@@ -594,9 +597,6 @@ export default function ConfigPage() {
                       }
                       required
                     />
-                    <p className="text-[10px] text-muted-foreground mt-1">
-                      Número fixo por projeto (único). Ordenação em listas e relatórios — o nome pode mudar sem alterar este n.º.
-                    </p>
                   </div>
                   <div>
                     <Label>Fase</Label>
@@ -662,7 +662,11 @@ export default function ConfigPage() {
                   </div>
                   {!isMicroverdes && formData.fase !== 'mudas' && (
                     <div>
-                      <Label>Modelo de grelha (físico)</Label>
+                      <Label
+                        help="Use 12×6 para torres com estrutura reformada (ex.: Maturação 1 e 2 — baby leaf). Ajuste os andares no solo se a contagem de furos no BD não coincidir."
+                      >
+                        Modelo de grelha (físico)
+                      </Label>
                       <select
                         value={formData.modeloEstrutura}
                         onChange={(e) =>
@@ -676,9 +680,6 @@ export default function ConfigPage() {
                         <option value="padrao">Padrão FV (veg 12×9 / mat 6×6)</option>
                         <option value="fv_12x6">12 perfis × 6 furos (veg e mat — torres alteradas)</option>
                       </select>
-                      <p className="text-[10px] text-muted-foreground mt-1">
-                        Use 12×6 para torres com estrutura reformada (ex.: Maturação 1 e 2 — baby leaf). Ajuste os andares no solo se a contagem de furos no BD não coincidir.
-                      </p>
                     </div>
                   )}
                   {!microOmitCaixaAgua && (

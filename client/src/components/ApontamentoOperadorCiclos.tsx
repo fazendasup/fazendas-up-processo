@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, Droplets, FlaskConical, Leaf } from "lucide-react";
@@ -299,11 +300,10 @@ export default function ApontamentoOperadorCiclos() {
     <div className="mb-8 space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="font-display text-xl font-bold">Aplicações do dia</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Marque o que foi feito. Escolha a data abaixo se for registro retroativo —
-            o histórico não é apagado.
-          </p>
+          <h2 className="font-display text-xl font-bold">
+            Aplicações do dia
+            <TooltipInfo label="Aplicações do dia" text="Marque o que foi feito. Escolha a data abaixo se for registro retroativo — o histórico não é apagado." />
+          </h2>
         </div>
         <div className="w-full max-w-[11rem]">
           <Label className="text-xs">Data da aplicação</Label>

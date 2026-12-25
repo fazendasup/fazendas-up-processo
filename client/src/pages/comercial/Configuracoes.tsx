@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/comercial/ui/PageHeader";
 import { Spinner } from "@/components/comercial/ui/Spinner";
-import { TooltipInfo } from "@/components/comercial/ui/TooltipInfo";
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useSyncContaAzul } from "@/hooks/useSyncContaAzul";
 import { trpc } from "@/lib/trpc";
 
@@ -30,11 +30,13 @@ function ContaAzulEnvioConfigPanel() {
       className="rounded-lg border border-[#E5E7EB] bg-white p-6 shadow-[0_1px_3px_#00000014]"
     >
       <p className="text-xs font-bold uppercase tracking-wide text-[#1E40AF]">Envio de vendas</p>
-      <h2 className="mt-1 text-lg font-bold text-[#1E40AF]">Conta financeira (boleto)</h2>
-      <p className="mt-1 text-sm text-[#6B7280]">
-        Necessária para criar <strong>venda</strong> na Conta Azul a partir do pedido. Orçamentos de
-        clientes com acúmulo não usam esta conta.
-      </p>
+      <h2 className="mt-1 text-lg font-bold text-[#1E40AF]">
+        Conta financeira (boleto)
+        <TooltipInfo label="Conta financeira (boleto)">
+          Necessária para criar <strong>venda</strong> na Conta Azul a partir do pedido. Orçamentos de
+          clientes com acúmulo não usam esta conta.
+        </TooltipInfo>
+      </h2>
       {contas.isLoading ? (
         <div className="mt-4 flex justify-center py-4">
           <Spinner className="h-6 w-6" />
@@ -139,11 +141,10 @@ export function Configuracoes() {
     <div className="space-y-6 p-4 lg:p-6">
       <PageHeader
         title="Configurações"
-        subtitle={
+        help={
           <>
             Integrações OAuth, templates aprovados e políticas de classificação. Alterações sensíveis ficam restritas a
-            perfis administrativos.
-            <TooltipInfo text="Chaves de API ficam no servidor (.env); a UI só dispara testes e OAuth seguro." />
+            perfis administrativos. Chaves de API ficam no servidor (.env); a UI só dispara testes e OAuth seguro.
           </>
         }
       />
@@ -154,11 +155,13 @@ export function Configuracoes() {
         className="rounded-lg border-2 border-[#1E40AF]/25 bg-white p-6 shadow-[0_1px_3px_#00000014]"
       >
         <p className="text-xs font-bold uppercase tracking-wide text-[#1E40AF]">Integração</p>
-        <h2 className="mt-1 text-lg font-bold text-[#1E40AF]">Conta Azul</h2>
-        <p className="mt-1 text-sm text-[#6B7280]">
-          Conecte via OAuth. Pedidos e o painel atualizam as vendas ao abrir. A carteira atualiza os clientes ao abrir. O botão abaixo sincroniza os dois juntos. O servidor também faz uma passagem completa a cada{" "}
-          <strong>5 minutos</strong>.
-        </p>
+        <h2 className="mt-1 text-lg font-bold text-[#1E40AF]">
+          Conta Azul
+          <TooltipInfo label="Conta Azul">
+            Conecte via OAuth. Pedidos e o painel atualizam as vendas ao abrir. A carteira atualiza os clientes ao abrir. O botão abaixo sincroniza os dois juntos. O servidor também faz uma passagem completa a cada{" "}
+            <strong>5 minutos</strong>.
+          </TooltipInfo>
+        </h2>
         <div className="mt-4 flex flex-wrap gap-3">
           <button
             type="button"
@@ -217,8 +220,10 @@ export function Configuracoes() {
               animate={{ opacity: 1, y: 0 }}
               className="rounded-lg border border-[#E5E7EB] bg-white p-6 shadow-[0_1px_3px_#00000014]"
             >
-              <h2 className="text-lg font-bold text-[#1E40AF]">Templates de mensagem</h2>
-              <p className="mt-1 text-sm text-[#6B7280]">Textos aprovados para campanhas e respostas rápidas.</p>
+              <h2 className="text-lg font-bold text-[#1E40AF]">
+                Templates de mensagem
+                <TooltipInfo label="Templates de mensagem" text="Textos aprovados para campanhas e respostas rápidas." />
+              </h2>
               {templates.isLoading ? (
                 <div className="mt-6 flex justify-center py-8">
                   <Spinner className="h-8 w-8" />
@@ -257,8 +262,10 @@ export function Configuracoes() {
               animate={{ opacity: 1, y: 0 }}
               className="rounded-lg border border-[#E5E7EB] bg-white p-6 shadow-[0_1px_3px_#00000014]"
             >
-              <h2 className="text-lg font-bold text-[#1E40AF]">Regras de classificação</h2>
-              <p className="mt-1 text-sm text-[#6B7280]">Regras ativas que alimentam score e status do cliente.</p>
+              <h2 className="text-lg font-bold text-[#1E40AF]">
+                Regras de classificação
+                <TooltipInfo label="Regras de classificação" text="Regras ativas que alimentam score e status do cliente." />
+              </h2>
               {regras.isLoading ? (
                 <div className="mt-6 flex justify-center py-8">
                   <Spinner className="h-8 w-8" />
@@ -394,10 +401,10 @@ export function Configuracoes() {
             >
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <h2 className="text-lg font-bold text-[#1E40AF]">Execuções de API</h2>
-                  <p className="mt-1 text-sm text-[#6B7280]">
-                    Auditoria técnica de sincronizações e integrações — não é indicador comercial.
-                  </p>
+                  <h2 className="text-lg font-bold text-[#1E40AF]">
+                    Execuções de API
+                    <TooltipInfo label="Execuções de API" text="Auditoria técnica de sincronizações e integrações — não é indicador comercial." />
+                  </h2>
                 </div>
                 <Link
                   href="/comercial/execucoes"

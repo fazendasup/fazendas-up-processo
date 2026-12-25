@@ -2,6 +2,7 @@
 // Analytics Page — Gráficos e análises operacionais
 // ============================================================
 
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import Header from '@/components/Header';
 import { ExportMenu } from '@/components/ui/export-menu';
 import { exportTableDocument } from '@/lib/exportTableDocument';
@@ -348,10 +349,8 @@ export default function AnalyticsPage() {
             <h1 className="font-display text-2xl font-bold flex items-center gap-2">
               <BarChart3 className="w-6 h-6 text-primary" />
               Analytics
+              <TooltipInfo label="Analytics" text="Acompanhe a evolução dos indicadores da fazenda" />
             </h1>
-            <p className="text-sm text-muted-foreground mt-1">
-              Acompanhe a evolução dos indicadores da fazenda
-            </p>
           </div>
           <Select value={period} onValueChange={(v) => setPeriod(v as PeriodFilter)}>
             <SelectTrigger className="w-[160px]">
@@ -506,8 +505,10 @@ function ECpHSectionHidroponia() {
 
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-sm flex items-center gap-2"><Droplet className="w-4 h-4 text-sky-600" /> EC / pH por bancada</CardTitle>
-          <CardDescription>Última leitura registrada de cada bancada, comparada à faixa ideal da fase.</CardDescription>
+          <CardTitle className="text-sm flex items-center gap-2">
+            <Droplet className="w-4 h-4 text-sky-600" /> EC / pH por bancada
+            <TooltipInfo label="EC / pH por bancada" text="Última leitura registrada de cada bancada, comparada à faixa ideal da fase." />
+          </CardTitle>
         </CardHeader>
         <CardContent className="p-0 overflow-x-auto">
           {bancadas.length === 0 ? (
@@ -694,7 +695,12 @@ function ECpHSection({ data, period }: { data: FazendaData; period: PeriodFilter
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
         <div className="space-y-1">
-          <Label className="text-xs text-muted-foreground">Caixa d&apos;água</Label>
+          <Label
+            className="text-xs text-muted-foreground"
+            help="Uma opção por caixa física. Duplas (2 torres na mesma caixa) aparecem juntas."
+          >
+            Caixa d&apos;água
+          </Label>
           <Select value={selectedCaixa} onValueChange={setSelectedCaixa}>
             <SelectTrigger className="w-[min(100%,320px)] sm:w-[320px]">
               <SelectValue placeholder="Selecionar caixa d'água" />
@@ -709,9 +715,6 @@ function ECpHSection({ data, period }: { data: FazendaData; period: PeriodFilter
               ))}
             </SelectContent>
           </Select>
-          <p className="text-[11px] text-muted-foreground max-w-[320px]">
-            Uma opção por caixa física. Duplas (2 torres na mesma caixa) aparecem juntas.
-          </p>
         </div>
         <div className="space-y-1">
           <Label className="text-xs text-muted-foreground">Agrupamento</Label>
@@ -1189,12 +1192,14 @@ function GerminacaoSection({ data, period }: { data: FazendaData; period: Period
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">Perfil de status</CardTitle>
-              <CardDescription className="text-xs">
-                {showStatusRadar
-                  ? "Comparativo angular entre etapas"
-                  : "Barras horizontais — melhor leitura com poucas categorias"}
-              </CardDescription>
+              <CardTitle className="text-sm font-medium">
+                Perfil de status
+                <TooltipInfo label="Perfil de status">
+                  {showStatusRadar
+                    ? "Comparativo angular entre etapas"
+                    : "Barras horizontais — melhor leitura com poucas categorias"}
+                </TooltipInfo>
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <ChartPlotChrome className="mx-auto max-w-md">
@@ -1380,8 +1385,10 @@ function ManutencaoSection({ data, period }: { data: FazendaData; period: Period
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">Frequência por tipo</CardTitle>
-              <CardDescription className="text-xs">Barras ranqueadas (cor sólida por linha)</CardDescription>
+              <CardTitle className="text-sm font-medium">
+                Frequência por tipo
+                <TooltipInfo label="Frequência por tipo" text="Barras ranqueadas (cor sólida por linha)" />
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <ChartPlotChrome>
@@ -1494,12 +1501,14 @@ function OcupacaoSection({ data }: { data: FazendaData }) {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Ocupação por fase</CardTitle>
-            <CardDescription className="text-xs">
-              {showOcupacaoRadar
-                ? "Triângulo operacional: as três fases no mesmo gráfico polar"
-                : "Barras horizontais — leitura mais estável quando há pouca variação entre fases"}
-            </CardDescription>
+            <CardTitle className="text-sm font-medium">
+              Ocupação por fase
+              <TooltipInfo label="Ocupação por fase">
+                {showOcupacaoRadar
+                  ? "Triângulo operacional: as três fases no mesmo gráfico polar"
+                  : "Barras horizontais — leitura mais estável quando há pouca variação entre fases"}
+              </TooltipInfo>
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
             <ChartPlotChrome className="mx-auto max-w-sm">
@@ -1558,8 +1567,10 @@ function OcupacaoSection({ data }: { data: FazendaData }) {
         {/* Variedades mais plantadas */}
         <Card>
             <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium">Variedades mais plantadas</CardTitle>
-            <CardDescription className="text-xs">Ranking em barras horizontais (cores sólidas)</CardDescription>
+            <CardTitle className="text-sm font-medium">
+              Variedades mais plantadas
+              <TooltipInfo label="Variedades mais plantadas" text="Ranking em barras horizontais (cores sólidas)" />
+            </CardTitle>
           </CardHeader>
           <CardContent>
             {variedadesPlantadas.length === 0 ? (
@@ -1675,8 +1686,10 @@ function DesperdicioSection({ data, period }: { data: FazendaData; period: Perio
           {/* Taxa por variedade */}
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">Taxa de Desperdício por Variedade</CardTitle>
-              <CardDescription className="text-xs">Percentual de plantas perdidas no transplantio</CardDescription>
+              <CardTitle className="text-sm font-medium">
+                Taxa de Desperdício por Variedade
+                <TooltipInfo label="Taxa de Desperdício por Variedade" text="Percentual de plantas perdidas no transplantio" />
+              </CardTitle>
             </CardHeader>
             <CardContent>
               {porVariedade.length === 0 ? (
@@ -1713,10 +1726,10 @@ function DesperdicioSection({ data, period }: { data: FazendaData; period: Perio
           {/* Por motivo */}
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">Pareto de motivos (barras ranqueadas)</CardTitle>
-              <CardDescription className="text-xs">
-                Ordenação por volume — formato clássico de análise de causa (sem pizza)
-              </CardDescription>
+              <CardTitle className="text-sm font-medium">
+                Pareto de motivos (barras ranqueadas)
+                <TooltipInfo label="Pareto de motivos (barras ranqueadas)" text="Ordenação por volume — formato clássico de análise de causa (sem pizza)" />
+              </CardTitle>
             </CardHeader>
             <CardContent>
               {porMotivo.length === 0 ? (
@@ -1867,8 +1880,10 @@ function YieldSection({ data, period }: { data: FazendaData; period: PeriodFilte
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">Yield por Variedade (g/planta)</CardTitle>
-              <CardDescription className="text-xs">Real vs Esperado (da receita)</CardDescription>
+              <CardTitle className="text-sm font-medium">
+                Yield por Variedade (g/planta)
+                <TooltipInfo label="Yield por Variedade (g/planta)" text="Real vs Esperado (da receita)" />
+              </CardTitle>
             </CardHeader>
             <CardContent>
               {useScatter ? (
@@ -1934,12 +1949,14 @@ function YieldSection({ data, period }: { data: FazendaData; period: PeriodFilte
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">Qualidade da colheita</CardTitle>
-              <CardDescription className="text-xs">
-                {showQualRadar
-                  ? "Forma do polígono mostra o mix A/B/C"
-                  : "Barras — radar fica frágil com poucos pontos ou uma nota dominante"}
-              </CardDescription>
+              <CardTitle className="text-sm font-medium">
+                Qualidade da colheita
+                <TooltipInfo label="Qualidade da colheita">
+                  {showQualRadar
+                    ? "Forma do polígono mostra o mix A/B/C"
+                    : "Barras — radar fica frágil com poucos pontos ou uma nota dominante"}
+                </TooltipInfo>
+              </CardTitle>
             </CardHeader>
             <CardContent>
               {qualidadeData.length === 0 ? (
@@ -2102,12 +2119,14 @@ function PlanejadoVsRealizadoSection({ data, period }: { data: FazendaData; peri
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium">Pipeline de planos</CardTitle>
-              <CardDescription className="text-xs">
-                {showPlanoRadar
-                  ? "Forma do polígono = mix de etapas (substitui o donut)"
-                  : "Barras horizontais — melhor com poucos status ou concentração em uma etapa"}
-              </CardDescription>
+              <CardTitle className="text-sm font-medium">
+                Pipeline de planos
+                <TooltipInfo label="Pipeline de planos">
+                  {showPlanoRadar
+                    ? "Forma do polígono = mix de etapas (substitui o donut)"
+                    : "Barras horizontais — melhor com poucos status ou concentração em uma etapa"}
+                </TooltipInfo>
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <ChartPlotChrome className="mx-auto max-w-md">

@@ -19,7 +19,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { PageHeader } from "@/components/comercial/ui/PageHeader";
-import { TooltipInfo } from "@/components/comercial/ui/TooltipInfo";
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { comercialPath } from "@/lib/comercial/routes";
 import { trpc } from "@/lib/trpc";
 
@@ -169,11 +169,10 @@ export function Oportunidades() {
     <div className="space-y-6 p-4 lg:p-6">
       <PageHeader
         title="Oportunidades"
-        subtitle={
+        help={
           <>
             Priorize upsell e cross-sell com base na Conta Azul. Arraste a ordem
-            localmente para o time alinhar o dia.
-            <TooltipInfo text="A ordem por arraste é salva só neste navegador; o backend continua com a prioridade cadastrada." />
+            localmente para o time alinhar o dia. A ordem por arraste é salva só neste navegador; o backend continua com a prioridade cadastrada.
           </>
         }
       />

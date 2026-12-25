@@ -1,6 +1,7 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -418,7 +419,12 @@ function FormPorModo({
             <Input type="number" min={1} value={p.duracaoMinPorTorre ?? 8} onChange={(e) => onChange(patch(p, { duracaoMinPorTorre: Number(e.target.value) }))} />
           </div>
           <div className="space-y-2">
-            <Label className="text-xs">Fila de torres</Label>
+            <Label
+              className="text-xs"
+              help="A ordem segue a ordem de marcação — use “Bloco” com setas se precisar reordenar com precisão."
+            >
+              Fila de torres
+            </Label>
             <div className="flex flex-wrap gap-2">
               {torres.map((t) => {
                 const list = p.torreIdsOrdem ?? [];
@@ -437,9 +443,6 @@ function FormPorModo({
                 );
               })}
             </div>
-            <p className="text-[11px] text-muted-foreground">
-              A ordem segue a ordem de marcação — use “Bloco” com setas se precisar reordenar com precisão.
-            </p>
           </div>
         </div>
       );
@@ -775,17 +778,17 @@ export function PainelProgramacoesVertical({
           <CardTitle className="text-base flex items-center gap-2">
             <CalendarClock className="w-4 h-4 text-primary" />
             Programações por torre e por modo
+            <TooltipInfo label="Programações por torre e por modo">
+              Cada linha é uma programação independente — a mesma torre pode ter várias (ex.: vários horários semanais + um temporizador de névoa). Dados ficam salvos neste navegador por projeto até existir sincronização no servidor.
+            </TooltipInfo>
           </CardTitle>
-          <CardDescription>
-            Cada linha é uma programação independente — a mesma torre pode ter várias (ex.: vários horários semanais + um temporizador de névoa). Dados ficam salvos neste navegador por projeto até existir sincronização no servidor.
-          </CardDescription>
         </CardHeader>
         <CardContent className="px-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/25 p-3">
             <div className="space-y-1">
-              <p className="text-sm font-semibold">Supervisor operacional</p>
-              <p className="text-xs text-muted-foreground">
-                Pausado = não dispara execução automática simulada; configurações continuam salvas.
+              <p className="text-sm font-semibold">
+                Supervisor operacional
+                <TooltipInfo label="Supervisor operacional" text="Pausado = não dispara execução automática simulada; configurações continuam salvas." />
               </p>
             </div>
             <Button

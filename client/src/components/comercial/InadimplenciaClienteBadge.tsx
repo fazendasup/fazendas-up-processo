@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, Download, Loader2, MessageCircle } from "lucide-react";
@@ -368,16 +369,15 @@ export function InadimplenciaClienteBadge({
                 <div className="rounded-lg border border-emerald-200 bg-emerald-50/50 p-2.5 dark:border-emerald-900 dark:bg-emerald-950/20">
                   <p className="mb-1 text-[10px] font-bold uppercase tracking-wide text-emerald-800 dark:text-emerald-300">
                     Prévia da mensagem no WhatsApp
+                    <TooltipInfo label="Prévia da mensagem no WhatsApp">
+                      O botão abre o WhatsApp Web/app com essa mensagem. Não usa API paga — o WhatsApp precisa estar logado; você só confere e envia.
+                    </TooltipInfo>
                   </p>
                   <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap font-sans text-[11px] leading-relaxed text-foreground">
                     {previewMensagem}
                   </pre>
                 </div>
               ) : null}
-              <p className="rounded-md border border-dashed border-emerald-200 bg-emerald-50/60 px-2.5 py-2 text-[11px] text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/20 dark:text-emerald-100">
-                O botão abre o WhatsApp Web/app com essa mensagem. Não usa API paga — o
-                WhatsApp precisa estar logado; você só confere e envia.
-              </p>
             </div>
           ) : null}
 

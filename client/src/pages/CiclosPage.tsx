@@ -772,7 +772,12 @@ export default function CiclosPage() {
               </DialogTitle>
             </DialogHeader>
             <div>
-              <Label className="text-xs">Data da aplicação</Label>
+              <Label
+                className="text-xs"
+                help="Pode ser retroativa. Não apaga registros anteriores."
+              >
+                Data da aplicação
+              </Label>
               <Input
                 type="date"
                 className="mt-1 h-9 text-sm"
@@ -780,9 +785,6 @@ export default function CiclosPage() {
                 max={hojeYmdSaoPaulo() || hojeYmdLocal()}
                 onChange={(e) => setFeitoDataYmd(e.target.value)}
               />
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                Pode ser retroativa. Não apaga registros anteriores.
-              </p>
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setFeitoDialogId(null)}>
@@ -888,7 +890,12 @@ export default function CiclosPage() {
 
                 {editingId && (
                   <div>
-                    <Label className="text-xs">Última aplicação registrada (opcional)</Label>
+                    <Label
+                      className="text-xs"
+                      help="Informe uma data passada se a aplicação já tiver sido feita e você estiver só alinhando o registro."
+                    >
+                      Última aplicação registrada (opcional)
+                    </Label>
                     <Input
                       type="date"
                       value={ultimaExecucaoYmd}
@@ -898,9 +905,6 @@ export default function CiclosPage() {
                       }}
                       className="h-9 text-sm mt-1"
                     />
-                    <p className="text-[10px] text-muted-foreground mt-1">
-                      Informe uma data passada se a aplicação já tiver sido feita e você estiver só alinhando o registro.
-                    </p>
                   </div>
                 )}
 

@@ -1,3 +1,4 @@
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 import { useEffect, useMemo, useState } from "react";
 import type { ProjetoListItem } from "@/contexts/ProjetoContext";
 import { useForm } from "react-hook-form";
@@ -542,12 +543,12 @@ export default function ProjetosPage() {
             <p className="flex items-center gap-2 font-medium text-foreground text-sm">
               <Plus className="h-4 w-4 shrink-0" />
               Novo projeto
-            </p>
-            <p className="text-sm text-muted-foreground">
-              Crie um espaço vazio para fazenda vertical, microverdes (torres até 6 andares, rega manual por padrão) ou
-              hidroponia. O projeto herdado com os
-              seus dados costuma chamar-se <strong>Fazenda Vertical Principal</strong> (criado na migração ou na inicialização
-              do servidor).
+              <TooltipInfo label="Novo projeto">
+                Crie um espaço vazio para fazenda vertical, microverdes (torres até 6 andares, rega manual por padrão) ou
+                hidroponia. O projeto herdado com os
+                seus dados costuma chamar-se <strong>Fazenda Vertical Principal</strong> (criado na migração ou na inicialização
+                do servidor).
+              </TooltipInfo>
             </p>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -683,9 +684,9 @@ export default function ProjetosPage() {
                 {projetoParaEditar?.tipo === "microverdes" && (
                   <div className="flex flex-row items-center justify-between rounded-lg border border-border/70 px-3 py-2 gap-3">
                     <div className="space-y-0.5 min-w-0">
-                      <p className="text-sm font-medium">Caixa d&apos;água nas torres</p>
-                      <p className="text-[11px] text-muted-foreground leading-snug">
-                        Quando desligado, o painel omite caixas e medições até voltar a ligar (útil com rega manual).
+                      <p className="text-sm font-medium">
+                        Caixa d&apos;água nas torres
+                        <TooltipInfo label="Caixa d'água nas torres" text="Quando desligado, o painel omite caixas e medições até voltar a ligar (útil com rega manual)." />
                       </p>
                     </div>
                     <Switch checked={editUsarCaixaAgua} onCheckedChange={setEditUsarCaixaAgua} />

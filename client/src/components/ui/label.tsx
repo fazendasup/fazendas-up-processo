@@ -2,12 +2,14 @@ import * as React from "react";
 import * as LabelPrimitive from "@radix-ui/react-label";
 
 import { cn } from "@/lib/utils";
+import { TooltipInfo } from "@/components/ui/TooltipInfo";
 
 function Label({
   className,
+  help,
   ...props
-}: React.ComponentProps<typeof LabelPrimitive.Root>) {
-  return (
+}: React.ComponentProps<typeof LabelPrimitive.Root> & { help?: React.ReactNode }) {
+  const label = (
     <LabelPrimitive.Root
       data-slot="label"
       className={cn(
@@ -16,6 +18,17 @@ function Label({
       )}
       {...props}
     />
+  );
+  if (!help) return label;
+
+  // O botão é irmão do rótulo para não ativar o campo ao consultar a ajuda.
+  return (
+    <span className="flex items-center gap-1">
+      {label}
+      <TooltipInfo label={typeof props.children === "string" ? props.children : undefined}>
+        {help}
+      </TooltipInfo>
+    </span>
   );
 }
 
