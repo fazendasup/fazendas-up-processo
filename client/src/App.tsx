@@ -13,6 +13,8 @@ import { ProjetoOnboardingRedirect } from "./components/ProjetoOnboardingRedirec
 import { TipoProjetoRouteGuard } from "./components/TipoProjetoRouteGuard";
 import { ModuloProjetoRouteGuard } from "./components/ModuloProjetoRouteGuard";
 import { SyncDocumentTitle } from "./components/SyncDocumentTitle";
+import BarraProducao from "./components/BarraProducao";
+import AcaoCaixaPage from "./pages/AcaoCaixaPage";
 import { RoutePageFallback } from "./components/RoutePageFallback";
 import { useAuth } from "./_core/hooks/useAuth";
 import { isProcessAccessRole } from "@shared/const";
@@ -154,6 +156,18 @@ function Router() {
             </ProtectedRoute>
           </Route>
 
+          <Route path="/medir">
+            <ProtectedRoute requiredRole="processo">
+              <AcaoCaixaPage acao="medir" />
+            </ProtectedRoute>
+          </Route>
+
+          <Route path="/aplicar">
+            <ProtectedRoute requiredRole="processo">
+              <AcaoCaixaPage acao="aplicar" />
+            </ProtectedRoute>
+          </Route>
+
           <Route path="/analytics">
             <ProtectedRoute requiredRole="processo">
               <AnalyticsPage />
@@ -219,7 +233,7 @@ function Router() {
             </ProtectedRoute>
           </Route>
           <Route path="/estoque">
-            <ProtectedRoute requiredRole="comercial">
+            <ProtectedRoute requiredRole="operacao">
               <ModuloProjetoRouteGuard modulo="estoque">
                 <ComercialPerfilRouteGuard path="/estoque">
                   <EstoquePage />
@@ -430,6 +444,7 @@ function App() {
                 <AppChrome />
                 <ProjetoOnboardingRedirect>
                   <Router />
+                  <BarraProducao />
                 </ProjetoOnboardingRedirect>
               </TooltipProvider>
             </AgendaModalProvider>

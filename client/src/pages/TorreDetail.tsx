@@ -81,6 +81,8 @@ export default function TorreDetail() {
   const isReadOnly = roleLoading || isVisitante || mutations.isReadOnly;
   const resolver = useDbIdResolver();
   const [selectedAndar, setSelectedAndar] = useState<string | null>(null);
+  const acaoQuery = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("acao") : null;
+  const [abaCaixa, setAbaCaixa] = useState(acaoQuery === "aplicar" ? "aplicar" : "medir");
   const [tipoCaixa, setTipoCaixa] = useState<string>('');
   const [tipoAndar, setTipoAndar] = useState<string>('');
   const [modoFuros, setModoFuros] = useState<'visualizacao' | 'transplantio' | 'colheita'>('visualizacao');
@@ -190,6 +192,16 @@ export default function TorreDetail() {
     if (!aid) return;
     if (andaresList.some((a) => a.id === aid)) setSelectedAndar(aid);
   }, [torre?.id, torre?.ativa, id, data.andares]);
+
+  useEffect(() => {
+    if (!torre || torre.ativa === false) return;
+    const params = new URLSearchParams(window.location.search);
+    const acao = params.get("acao");
+    if (acao !== "medir" && acao !== "aplicar") return;
+    setAbaCaixa(acao);
+    const alvo = document.getElementById("caixa-agua");
+    alvo?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [torre?.id, torre?.ativa, id]);
   if (!torre) {
     return (
       <div className="min-h-screen bg-background">
@@ -1511,7 +1523,7 @@ export default function TorreDetail() {
           <div className="lg:col-span-2 space-y-6">
             {/* Caixa d'água */}
             {caixa && (
-              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="bg-card rounded-xl shadow-sm border overflow-hidden">
+              <motion.div id="caixa-agua" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="bg-card rounded-xl shadow-sm border overflow-hidden scroll-mt-20">
                 <div className="p-4 border-b flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Droplets className="w-5 h-5 text-blue-500" />
@@ -1595,7 +1607,7 @@ export default function TorreDetail() {
                     </Alert>
                   )}
 
-                  <Tabs defaultValue="medir">
+                  <Tabs value={abaCaixa} onValueChange={setAbaCaixa}>
                     <TabsList className="w-full mb-3">
                       <TabsTrigger value="medir" className="flex-1 text-xs">Medição</TabsTrigger>
                       <TabsTrigger value="aplicar" className="flex-1 text-xs">Aplicação</TabsTrigger>

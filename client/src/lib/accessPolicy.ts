@@ -39,11 +39,11 @@ export function homeForUserRole(
   if (isOperationalAdminRole(role)) return "/projetos";
   if (role === "comercial") {
     if (isFinanceiroPerfil(comercialPerfil)) return "/financeiro-cfo";
-    // Operador + Pedidos entra na operação, não no hub comercial.
-    if (isOperadorComPedidosPerfil(comercialPerfil)) return "/";
+    // Operador + Pedidos entra na produção, não no hub comercial.
+    if (isOperadorComPedidosPerfil(comercialPerfil)) return "/hoje";
     return "/comercial";
   }
-  return "/";
+  return "/hoje";
 }
 
 /** Painel operacional quando o projeto já está selecionado (Dashboard no menu). */

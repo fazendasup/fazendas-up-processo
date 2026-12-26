@@ -1,16 +1,128 @@
-// Redireciona para o dashboard e abre o modal da agenda (substitui a página dedicada).
-import { useEffect } from "react";
-import { useLocation } from "wouter";
-import { useAgendaModal } from "@/contexts/AgendaModalContext";
+import { useMemo, useState } from "react";
+import { Link } from "wouter";
+import Header from "@/components/Header";
+import { useFazenda } from "@/contexts/FazendaContext";
+import { useProjeto } from "@/contexts/ProjetoContext";
+import { trpc } from "@/lib/trpc";
+import {
+  montarGruposHoje,
+  rotuloSecaoHoje,
+  ymdManaus,
+  type GrupoHoje,
+  type SecaoHoje,
+} from "@/lib/hojeProducao";
+import { Button } from "@/components/ui/button";
+import { ChevronDown, ClipboardList } from "lucide-react";
+
+const ORDEM: SecaoHoje[] = [
+  "medicao",
+  "faixa",
+  "aplicacao",
+  "ciclo",
+  "transplantio",
+  "colheita",
+  "manutencao",
+  "estoque",
+];
 
 export default function HojePage() {
-  const [, setLocation] = useLocation();
-  const { openAgenda } = useAgendaModal();
+  const { data, loading } = useFazenda();
+  const { activeProjeto, ready } = useProjeto();
+  const planosQuery = trpc.planosPlantio.list.useQuery();
+  const grupos = useMemo(
+    () => montarGruposHoje({ data, planos: (planosQuery.data ?? []) as never[] }),
+    [data, planosQuery.data],
+  );
+  const hoje = ymdManaus().split("-").reverse().join("/");
 
-  useEffect(() => {
-    openAgenda();
-    setLocation("/");
-  }, [openAgenda, setLocation]);
+  return (
+    <div className="min-h-screen bg-background">
+      <Header />
+      <main className="container max-w-lg space-y-4 py-4 pb-24 md:pb-6">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Hoje · {hoje}</p>
+          <h1 className="font-display text-2xl font-bold">Produção</h1>
+          <p className="text-sm text-muted-foreground">
+            {activeProjeto?.nome ?? "Projeto ativo"} · o que precisa ser feito, na ordem da fazenda.
+          </p>
+        </div>
 
-  return null;
+        <div className="grid grid-cols-2 gap-2">
+          <Button asChild className="h-12 text-base">
+            <Link href="/medir">Medir</Link>
+          </Button>
+          <Button asChild variant="outline" className="h-12 text-base">
+            <Link href="/aplicar">Aplicar</Link>
+          </Button>
+        </div>
+
+        {!ready || loading || planosQuery.isLoading ? (
+          <p className="text-sm text-muted-foreground">Carregando o trabalho de hoje…</p>
+        ) : grupos.length === 0 ? (
+          <div className="rounded-xl border bg-card px-4 py-8 text-center">
+            <ClipboardList className="mx-auto mb-2 h-8 w-8 text-muted-foreground/40" />
+            <p className="text-sm font-medium">Nada pendente agora.</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Medições, aplicações, plantio, manutenção e estoque deste projeto estão em dia.
+            </p>
+          </div>
+        ) : (
+          ORDEM.map((secao) => {
+            const daSecao = grupos.filter((g) => g.secao === secao);
+            if (daSecao.length === 0) return null;
+            return (
+              <section key={secao} className="space-y-2">
+                <h2 className="font-display text-base font-bold">{rotuloSecaoHoje(secao)}</h2>
+                {daSecao.map((grupo) => (
+                  <GrupoCard key={grupo.id} grupo={grupo} />
+                ))}
+              </section>
+            );
+          })
+        )}
+      </main>
+    </div>
+  );
+}
+
+function GrupoCard({ grupo }: { grupo: GrupoHoje }) {
+  const [aberto, setAberto] = useState(grupo.itens.length <= 2);
+  const unico = grupo.itens.length === 1 ? grupo.itens[0] : null;
+  if (unico) {
+    return (
+      <Link href={unico.href} className="block rounded-xl border bg-card px-3 py-3 no-underline">
+        <p className="text-sm font-semibold text-foreground">{grupo.causa}</p>
+        <p className="text-sm text-foreground">{unico.titulo}</p>
+        <p className="text-xs text-muted-foreground">{unico.detalhe}</p>
+      </Link>
+    );
+  }
+  return (
+    <div className="rounded-xl border bg-card">
+      <button
+        type="button"
+        className="flex w-full items-center justify-between gap-2 px-3 py-3 text-left"
+        onClick={() => setAberto((v) => !v)}
+        aria-expanded={aberto}
+      >
+        <span>
+          <span className="block text-sm font-semibold">{grupo.causa}</span>
+          <span className="text-xs text-muted-foreground">{grupo.itens.length} afetados</span>
+        </span>
+        <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${aberto ? "rotate-180" : ""}`} />
+      </button>
+      {aberto ? (
+        <ul className="space-y-1 border-t px-2 py-2">
+          {grupo.itens.map((item) => (
+            <li key={item.id}>
+              <Link href={item.href} className="block rounded-lg px-2 py-2 no-underline hover:bg-muted/60">
+                <span className="block text-sm font-medium text-foreground">{item.titulo}</span>
+                <span className="block text-xs text-muted-foreground">{item.detalhe}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
 }

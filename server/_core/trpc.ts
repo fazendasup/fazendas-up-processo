@@ -5,6 +5,7 @@ import {
   isCommercialAccessRole,
   isOperationalAdminRole,
   isPlatformCommercialRole,
+  isProcessAccessRole,
   isVisitorRole,
   PROJETO_ATIVO_COOKIE,
   PROJETO_FORBIDDEN_ERR_MSG,
@@ -217,6 +218,33 @@ export const platformAdminProcedure = t.procedure
 /** Projeto ativo + role global admin (sem exigir tipo de projeto específico). */
 export const adminProjectProcedure = projectProcedure.use(requireGlobalAdmin);
 
+const requireEstoqueLeitura = t.middleware(async ({ ctx, next }) => {
+  if (!ctx.user) {
+    throw new TRPCError({ code: "UNAUTHORIZED", message: UNAUTHED_ERR_MSG });
+  }
+  if (isOperationalAdminRole(ctx.user.role) || ctx.user.role === "user" || isVisitorRole(ctx.user.role)) {
+    return next({ ctx: { ...ctx, user: ctx.user } });
+  }
+  if (ctx.user.role !== "comercial") {
+    throw new TRPCError({ code: "FORBIDDEN", message: NOT_ADMIN_ERR_MSG });
+  }
+  const comercialUsuario = await resolveComercialUsuario(ctx.user);
+  if (isProcessAccessRole(ctx.user.role, comercialUsuario?.perfil ?? null)) {
+    return next({ ctx: { ...ctx, user: ctx.user, comercialUsuario } });
+  }
+  if (
+    !comercialUsuario ||
+    comercialUsuario.perfil === "PROMOTER" ||
+    comercialUsuario.perfil === "VENDEDOR" ||
+    comercialUsuario.perfil === "LIDER_COLHEITA" ||
+    comercialUsuario.perfil === "FINANCEIRO" ||
+    comercialUsuario.perfil === "LOGISTICA"
+  ) {
+    throw new TRPCError({ code: "FORBIDDEN", message: "Perfil restrito acessa somente Pedidos e Acompanhamento de avarias." });
+  }
+  return next({ ctx: { ...ctx, user: ctx.user, comercialUsuario } });
+});
+
 const requireEstoqueAccess = t.middleware(async ({ ctx, next }) => {
   if (!ctx.user) {
     throw new TRPCError({ code: "UNAUTHORIZED", message: UNAUTHED_ERR_MSG });
@@ -268,6 +296,7 @@ const requireOperationalOrCommercialEditor = t.middleware(async ({ ctx, next }) 
 });
 
 export const adminEstoqueProjectProcedure = estoqueModuleProcedure.use(requireGlobalAdmin);
+export const estoqueLeituraProjectProcedure = estoqueModuleProcedure.use(requireEstoqueLeitura);
 export const estoqueAccessProjectProcedure = estoqueModuleProcedure.use(requireEstoqueAccess);
 export const adminAutomacaoModuleProcedure = automacaoModuleProcedure.use(requireGlobalAdmin);
 export const adminInteligenciaProjectProcedure = inteligenciaModuleProcedure.use(requireGlobalAdmin);

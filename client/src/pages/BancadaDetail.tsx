@@ -173,6 +173,8 @@ export default function BancadaDetail() {
 
   const [bulkVariedade, setBulkVariedade] = useState("");
   const [bulkDataEntrada, setBulkDataEntrada] = useState("");
+  const acaoQuery = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("acao") : null;
+  const [abaSolucao, setAbaSolucao] = useState(acaoQuery === "aplicar" ? "aplicar" : "medir");
   const [modoDataPlantio, setModoDataPlantio] = useState<ModoDataPlantio>("plantio");
 
   const plantioVarSlug = useMemo(() => {
@@ -182,6 +184,13 @@ export default function BancadaDetail() {
     }
     return undefined;
   }, [b?.plantioVariedadeId, data.variedades, resolver.varSlugToId]);
+
+  useEffect(() => {
+    const acao = new URLSearchParams(window.location.search).get("acao");
+    if (acao !== "medir" && acao !== "aplicar") return;
+    setAbaSolucao(acao);
+    document.getElementById("solucao-bancada")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [b?.id]);
 
   useEffect(() => {
     if (!b) return;
@@ -906,16 +915,17 @@ export default function BancadaDetail() {
         </motion.div>
 
         <motion.div
+          id="solucao-bancada"
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          className="bg-card rounded-xl border shadow-sm overflow-hidden"
+          className="bg-card rounded-xl border shadow-sm overflow-hidden scroll-mt-20"
         >
           <div className="p-4 border-b flex items-center gap-2">
             <Leaf className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             <h2 className="font-display font-semibold text-sm">Solução (EC / pH) e aplicações</h2>
           </div>
           <div className="p-4">
-            <Tabs defaultValue="medir">
+            <Tabs value={abaSolucao} onValueChange={setAbaSolucao}>
               <TabsList className="w-full mb-3">
                 <TabsTrigger value="medir" className="flex-1 text-xs">
                   Medição

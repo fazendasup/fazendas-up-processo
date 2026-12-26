@@ -303,11 +303,26 @@ export default function PlanejamentoPage() {
   }, [agendaFilter]);
 
   useEffect(() => {
-    const tab = new URLSearchParams(window.location.search).get('tab');
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get('tab');
     if (tab === 'lista' || tab === 'calendario' || (tab === 'colheita2' && !isHidroponia)) {
       setActiveTab(tab);
     }
+    const planoId = params.get('plano');
+    if (!planoId) return;
+    setActiveTab('lista');
+    setAgendaFilter('todos');
+    setStatusFilter('all');
   }, [isHidroponia]);
+
+  useEffect(() => {
+    const planoId = new URLSearchParams(window.location.search).get('plano');
+    if (!planoId || planosQuery.isLoading) return;
+    const timer = window.setTimeout(() => {
+      document.getElementById(`plano-${planoId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [planosQuery.isLoading, planosQuery.data]);
 
   const selectedReceita = useMemo(() => {
     if (!selectedReceitaId) return null;
@@ -720,7 +735,15 @@ export default function PlanejamentoPage() {
                   const isOverdue = isPlanoAtrasado(plano, hojeStartLive);
                   const marcoHoje = isPlanoMarcoHoje(plano, hojeYmdLive);
                   return (
-                    <Card key={plano.id} className={`${isOverdue ? 'border-red-300 bg-red-50/30' : ''}`}>
+                    <Card
+                      key={plano.id}
+                      id={`plano-${plano.id}`}
+                      className={`${isOverdue ? 'border-red-300 bg-red-50/30' : ''} ${
+                        typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('plano') === String(plano.id)
+                          ? 'ring-2 ring-primary'
+                          : ''
+                      }`}
+                    >
                       <CardContent className="p-4">
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                           <div className="flex-1 min-w-0">

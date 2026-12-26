@@ -1,4 +1,4 @@
-import { estoqueAccessProjectProcedure, projetoIdFromCtx, router } from "../_core/trpc";
+import { estoqueAccessProjectProcedure, estoqueLeituraProjectProcedure, projetoIdFromCtx, router } from "../_core/trpc";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import * as db from "../db";
@@ -80,13 +80,13 @@ function enrich(row: EstoqueItemRow) {
 }
 
 export const estoqueRouter = router({
-  list: estoqueAccessProjectProcedure.query(async ({ ctx }) => {
+  list: estoqueLeituraProjectProcedure.query(async ({ ctx }) => {
     const pid = projetoIdFromCtx(ctx);
     const rows = await db.getAllEstoqueItens(pid);
     return rows.map(r => enrich(normalizeLegacyUnits(r)));
   }),
 
-  listCategorias: estoqueAccessProjectProcedure.query(async ({ ctx }) => {
+  listCategorias: estoqueLeituraProjectProcedure.query(async ({ ctx }) => {
     const pid = projetoIdFromCtx(ctx);
     const rows = await listEstoqueCategorias(pid);
     return rows.map(r => ({
@@ -158,7 +158,7 @@ export const estoqueRouter = router({
       }
     }),
 
-  kpis: estoqueAccessProjectProcedure.query(async ({ ctx }) => {
+  kpis: estoqueLeituraProjectProcedure.query(async ({ ctx }) => {
     const pid = projetoIdFromCtx(ctx);
     const [rows, cats] = await Promise.all([
       db.getAllEstoqueItens(pid),

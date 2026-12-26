@@ -16,7 +16,9 @@ export type ChatPageEntry = {
 
 const PAGINAS_CORE: ChatPageEntry[] = [
   { rota: "/", nome: "Início", area: "core", descricao: "Visão geral das torres, bancadas e indicadores do dia." },
-  { rota: "/hoje", nome: "Hoje", area: "core", descricao: "Agenda operacional do dia: tarefas, colheitas e prioridades." },
+  { rota: "/hoje", nome: "Hoje", area: "core", descricao: "Trabalho da produção no dia: medições, correções, aplicações, plantio, manutenção e estoque." },
+  { rota: "/medir", nome: "Medir", area: "core", descricao: "Lista de caixas para registrar medição de EC, pH e temperatura." },
+  { rota: "/aplicar", nome: "Aplicar", area: "core", descricao: "Lista de caixas para registrar aplicação." },
   { rota: "/planejamento", nome: "Plantio", area: "core", descricao: "Planos de plantio, germinação inicial e fila de produção." },
   { rota: "/tarefas", nome: "Tarefas", area: "core", descricao: "Checklist e tabela de tarefas operacionais por vencimento." },
   { rota: "/analytics", nome: "Analytics", area: "core", descricao: "Gráficos e tendências de produção, colheita e ocupação." },

@@ -53,7 +53,8 @@ import {
   Search,
   Building2,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRole } from "@/hooks/useRole";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
@@ -259,7 +260,11 @@ function toExportRow(r: ItemEnriquecido): LinhaEstoqueExport {
   };
 }
 
+const PERFIS_ESTOQUE_ESCRITA = new Set(["OPERACOES", "COMERCIAL", "GERENTE_COMERCIAL", "ADMIN"]);
+
 export default function EstoquePage() {
+  const { isAdmin, isComercial, comercialPerfil } = useRole();
+  const podeEditar = isAdmin || (isComercial && PERFIS_ESTOQUE_ESCRITA.has(comercialPerfil ?? ""));
   const utils = trpc.useUtils();
   const { data: itens = [], isLoading } = trpc.estoque.list.useQuery();
   const { data: kpis } = trpc.estoque.kpis.useQuery();
@@ -278,6 +283,17 @@ export default function EstoquePage() {
   const [formCategoria, setFormCategoria] = useState<EstoqueCategoria>("sementes");
   const [overviewSearch, setOverviewSearch] = useState("");
   const [overviewFiltroCategoria, setOverviewFiltroCategoria] = useState<"todas" | EstoqueCategoria>("todas");
+  const itemDestaque = typeof window !== "undefined" ? Number(new URLSearchParams(window.location.search).get("item")) : NaN;
+
+  useEffect(() => {
+    if (!Number.isFinite(itemDestaque) || itemDestaque <= 0 || isLoading) return;
+    const row = (itens as ItemEnriquecido[]).find((r) => r.id === itemDestaque);
+    if (row) setOverviewSearch(row.nome);
+    const timer = window.setTimeout(() => {
+      document.getElementById(`estoque-item-${itemDestaque}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 200);
+    return () => window.clearTimeout(timer);
+  }, [itemDestaque, isLoading, itens]);
 
   const atencaoPainel = useMemo(() => {
     const rows = itens as ItemEnriquecido[];
@@ -584,6 +600,7 @@ export default function EstoquePage() {
                 </TabsTrigger>
               ))}
             </TabsList>
+            {podeEditar ? (
             <div className="flex flex-wrap gap-2 shrink-0">
               <Button
                 size="sm"
@@ -612,6 +629,9 @@ export default function EstoquePage() {
                 Novo item
               </Button>
             </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">Consulta do estoque. Ajustes ficam com o perfil autorizado.</p>
+            )}
           </div>
 
           <TabsContent value={TAB_GERAL} className="space-y-4 mt-0">
@@ -781,7 +801,7 @@ export default function EstoquePage() {
                       overviewFiltered.map((row) => {
                         const abc = abcMap[row.id] ?? "C";
                         return (
-                          <TableRow key={row.id}>
+                          <TableRow key={row.id} id={`estoque-item-${row.id}`} className={itemDestaque === row.id ? "bg-primary/5" : undefined}>
                             <TableCell className="px-1.5 align-top whitespace-normal break-words">
                               {labelCat(row.categoria)}
                             </TableCell>
@@ -865,6 +885,7 @@ export default function EstoquePage() {
                               </span>
                             </TableCell>
                             <TableCell className="px-0.5 align-top">
+                              {podeEditar ? (
                               <div className="flex gap-0 justify-end">
                                 <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={() => openEdit(row)}>
                                   <Pencil className="w-3 h-3" />
@@ -880,6 +901,7 @@ export default function EstoquePage() {
                                   <Trash2 className="w-3 h-3" />
                                 </Button>
                               </div>
+                              ) : null}
                             </TableCell>
                           </TableRow>
                         );
@@ -1040,7 +1062,7 @@ export default function EstoquePage() {
                       )}
                       {!isLoading &&
                         rows.map((row) => (
-                          <TableRow key={row.id}>
+                          <TableRow key={row.id} id={`estoque-item-${row.id}`} className={itemDestaque === row.id ? "bg-primary/5" : undefined}>
                             <TableCell className="px-1.5 align-top font-medium min-w-0 max-w-0">
                               <div className="flex items-start gap-1.5 min-w-0">
                                 <div className="min-w-0 flex-1">
@@ -1099,6 +1121,7 @@ export default function EstoquePage() {
                               </span>
                             </TableCell>
                             <TableCell className="px-0.5 align-top">
+                              {podeEditar ? (
                               <div className="flex gap-0 justify-end">
                                 <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={() => openEdit(row)}>
                                   <Pencil className="w-3 h-3" />
@@ -1114,6 +1137,7 @@ export default function EstoquePage() {
                                   <Trash2 className="w-3 h-3" />
                                 </Button>
                               </div>
+                              ) : null}
                             </TableCell>
                           </TableRow>
                         ))}

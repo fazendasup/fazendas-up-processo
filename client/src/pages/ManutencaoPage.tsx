@@ -27,7 +27,7 @@ import {
 import {
   Wrench, Plus, Trash2, CheckCircle2, AlertTriangle, Play,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
 
@@ -182,6 +182,12 @@ export default function ManutencaoPage() {
   const vencidas = data.manutencoes.filter(
     (m) => m.status !== 'concluida' && m.prazo && new Date(m.prazo) < hoje
   );
+  const destaqueId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("id") : null;
+
+  useEffect(() => {
+    if (!destaqueId) return;
+    document.getElementById(`manutencao-${destaqueId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [destaqueId, data.manutencoes.length]);
 
   return (
     <div className="min-h-screen bg-background">
@@ -307,6 +313,7 @@ export default function ManutencaoPage() {
                 key={m.id}
                 m={m}
                 unidade={nomeUnidade(m)}
+                destaque={destaqueId === m.id}
                 onIniciar={handleIniciar}
                 onConcluir={(id) => setShowConcluir(id)}
                 onDelete={isAdmin ? handleDelete : undefined}
@@ -323,6 +330,7 @@ export default function ManutencaoPage() {
                 key={m.id}
                 m={m}
                 unidade={nomeUnidade(m)}
+                destaque={destaqueId === m.id}
                 onConcluir={(id) => setShowConcluir(id)}
                 onDelete={isAdmin ? handleDelete : undefined}
               />
@@ -339,7 +347,7 @@ export default function ManutencaoPage() {
             </div>
           ) : (
             concluidas.slice(0, 20).map((m) => (
-              <ManutencaoCard key={m.id} m={m} unidade={nomeUnidade(m)} onDelete={isAdmin ? handleDelete : undefined} />
+              <ManutencaoCard key={m.id} m={m} unidade={nomeUnidade(m)} destaque={destaqueId === m.id} onDelete={isAdmin ? handleDelete : undefined} />
             ))
           )}
         </Section>
@@ -391,12 +399,14 @@ function Section({ title, count, icon, children }: { title: string; count: numbe
 function ManutencaoCard({
   m,
   unidade,
+  destaque,
   onIniciar,
   onConcluir,
   onDelete,
 }: {
   m: Manutencao;
   unidade: string;
+  destaque?: boolean;
   onIniciar?: (id: string) => void;
   onConcluir?: (id: string) => void;
   onDelete?: (id: string) => void;
@@ -407,9 +417,10 @@ function ManutencaoCard({
 
   return (
     <motion.div
+      id={`manutencao-${m.id}`}
       initial={{ opacity: 0, y: 5 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`p-3 rounded-xl border transition-all ${
+      className={`p-3 rounded-xl border transition-all scroll-mt-24 ${destaque ? "ring-2 ring-primary " : ""}${
         vencida
           ? 'bg-red-50 border-red-200'
           : m.status === 'em_andamento'

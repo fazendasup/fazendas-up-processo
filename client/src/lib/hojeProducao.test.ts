@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+import { EMPTY_FAZENDA_DATA } from "./fazendaTransform";
+import { montarGruposHoje, ymdManaus } from "./hojeProducao";
+import type { FazendaData } from "./types";
+
+function fazendaBase(): FazendaData {
+  return {
+    ...EMPTY_FAZENDA_DATA,
+    torres: [
+      {
+        id: "t-1",
+        nome: "Torre 1",
+        fase: "vegetativa",
+        numeroTorre: 1,
+        caixaAguaId: "cx-1",
+        ativa: true,
+      },
+    ],
+    caixasAgua: [
+      {
+        id: "cx-1",
+        nome: "Caixa Vegetativa 1",
+        fase: "vegetativa",
+        torreIds: ["t-1"],
+        medicoes: [],
+        aplicacoes: [],
+      },
+    ],
+    manutencoes: [
+      {
+        id: "m-1",
+        torreId: "t-1",
+        tipo: "outro",
+        descricao: "Vazamento no coletor",
+        dataAbertura: "2026-12-20T12:00:00.000Z",
+        prazo: "2026-12-24T12:00:00.000Z",
+        status: "aberta",
+        abertoPorNome: "Karla",
+      },
+    ],
+    estoqueItens: [
+      {
+        id: 9,
+        categoria: "nutrientes",
+        nome: "Nitrato",
+        quantidadeTotal: 1,
+        unidadeTipo: "kg",
+        usoPorEvento: 1,
+        frequenciaDias: 7,
+        prazoEntregaDias: 3,
+        diasMargemCompra: 2,
+        nivelMinimo: 2,
+        precoUnitario: null,
+        fornecedor: null,
+        observacoes: null,
+        consumoAplicadoAte: null,
+        createdAt: null,
+        updatedAt: null,
+      },
+    ],
+  };
+}
+
+describe("hoje da produção", () => {
+  it("agrupa caixas sem medição e mostra manutenção aberta com responsável e prazo", () => {
+    const grupos = montarGruposHoje({
+      data: fazendaBase(),
+      planos: [],
+      agora: new Date("2026-12-26T16:00:00-04:00"),
+    });
+    const medicao = grupos.find((g) => g.causa === "Caixa sem medição registrada");
+    expect(medicao?.itens).toHaveLength(1);
+    expect(medicao?.itens[0]?.href).toBe("/torre/t-1?acao=medir");
+    const manut = grupos.find((g) => g.secao === "manutencao");
+    expect(manut?.itens[0]?.detalhe).toContain("Karla");
+    expect(manut?.itens[0]?.detalhe).toContain("Urgente");
+    const estoque = grupos.find((g) => g.secao === "estoque");
+    expect(estoque?.itens[0]?.href).toBe("/estoque?item=9");
+  });
+
+  it("agrupa EC fora da faixa pela mesma causa", () => {
+    const data = fazendaBase();
+    data.caixasAgua[0]!.medicoes = [
+      { id: "med-1", ec: 0.4, ph: 6, temperaturaAgua: 22, dataHora: "2026-12-26T12:00:00-04:00" },
+    ];
+    data.caixasAgua.push({
+      id: "cx-2",
+      nome: "Caixa Vegetativa 2",
+      fase: "vegetativa",
+      torreIds: ["t-2"],
+      medicoes: [{ id: "med-2", ec: 0.5, ph: 6, temperaturaAgua: 22, dataHora: "2026-12-26T12:00:00-04:00" }],
+      aplicacoes: [],
+    });
+    data.torres.push({
+      id: "t-2",
+      nome: "Torre 2",
+      fase: "vegetativa",
+      numeroTorre: 2,
+      caixaAguaId: "cx-2",
+      ativa: true,
+    });
+    const grupos = montarGruposHoje({
+      data,
+      planos: [],
+      agora: new Date("2026-12-26T16:00:00-04:00"),
+    });
+    const ec = grupos.find((g) => g.causa === "EC abaixo da faixa");
+    expect(ec?.itens).toHaveLength(2);
+  });
+
+  it("usa o dia de Manaus", () => {
+    expect(ymdManaus(new Date("2026-12-26T03:30:00.000Z"))).toBe("2026-12-25");
+  });
+});

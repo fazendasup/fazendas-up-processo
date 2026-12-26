@@ -66,6 +66,7 @@ import {
   ScrollText,
   FlaskConical,
   Scale,
+  ClipboardList,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -91,6 +92,7 @@ type NavItem = {
 
 /** Atalhos diários no topo (1 clique). */
 const OPERACAO_TOP_ITEMS: NavItem[] = [
+  { href: "/hoje", label: "Hoje", icon: ClipboardList },
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/ciclos", label: "Ciclos", icon: CalendarClock },
   { href: "/testes", label: "Testes", icon: FlaskConical },
@@ -108,8 +110,6 @@ const OPERACAO_MENU_ITEMS: NavItem[] = [
     href: "/estoque",
     label: "Estoque",
     icon: Package,
-    requiredRole: "comercial",
-    comercialPerfis: ["OPERACOES", "COMERCIAL", "GERENTE_COMERCIAL", "ADMIN"],
   },
 ];
 
@@ -335,10 +335,13 @@ export default function Header() {
       if (item.requiredRole === "comercial" && !canAccessComercial)
         return false;
       if (item.comercialPerfis && !isAdmin && (!comercialPerfil || !item.comercialPerfis.includes(comercialPerfil as any))) return false;
+      if (item.href === "/estoque" && !canAccessProcesso && !canAccessCommercialPath("/estoque", comercialPerfil)) {
+        return false;
+      }
       // Operador vê tudo; comercial (ex.: OPERACOES) só itens liberados no perfil.
       if (!canAccessProcesso) {
-        if (item.requiredRole === "comercial") {
-          // ok
+        if (item.requiredRole === "comercial" || item.href === "/estoque") {
+          // estoque comercial continua liberado pelo perfil acima
         } else if (!canAccessCommercialPath(item.href, comercialPerfil)) {
           return false;
         }

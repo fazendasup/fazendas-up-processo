@@ -47,6 +47,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { toast } from "sonner";
 import { hrefBpf } from "@shared/bpfDocumento";
+import { ultimaMedicaoPorData } from "@/lib/utils-farm";
+import { caixaSlugParaQuimica } from "@shared/maturacaoCaixaPrincipal";
 import {
   applyCalculadoraPublicManifest,
   projetoIdFromSearch,
@@ -369,6 +371,34 @@ export default function CorrecaoEcPage({ publicMode = false }: { publicMode?: bo
     setEcAlvo(formatDecimalForInput(ec, 2));
     setPhAlvo(formatDecimalForInput(ph, 2));
   };
+
+  useEffect(() => {
+    if (publicMode) return;
+    const params = new URLSearchParams(window.location.search);
+    const fase = params.get("fase");
+    const caixaId = params.get("caixa");
+    if (fase === "mudas" || fase === "vegetativa" || fase === "maturacao") {
+      aplicarFase(fase);
+    }
+    if (!caixaId) return;
+    const caixa = fazendaData.caixasAgua.find((c) => c.id === caixaId);
+    if (!caixa) return;
+    const efetivaId = caixaSlugParaQuimica(caixa);
+    const efetiva = fazendaData.caixasAgua.find((c) => c.id === efetivaId) ?? caixa;
+    if (fase !== "mudas" && fase !== "vegetativa" && fase !== "maturacao") {
+      aplicarFase(efetiva.fase);
+    }
+    if (efetiva.volumeLitros != null && efetiva.volumeLitros > 0) {
+      const volume = formatDecimalForInput(efetiva.volumeLitros, 0);
+      setVolumeEc(volume);
+      setVolumePh(volume);
+    }
+    const ultima = ultimaMedicaoPorData(efetiva.medicoes ?? []);
+    if (ultima) {
+      setEcAtual(formatDecimalForInput(ultima.ec, 2));
+      setPhAtual(formatDecimalForInput(ultima.ph, 2));
+    }
+  }, [publicMode, fazendaData.caixasAgua]);
 
   const resultadoEc = useMemo(() => {
     const v = parseOptDecimal(volumeEc);

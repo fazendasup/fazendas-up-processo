@@ -311,3 +311,9 @@
     @apply text-green-700 dark:text-green-300;
   }
 }
+
+@media (max-width: 767px) {
+  body:has(nav[aria-label="Atalhos da produção"]) {
+    padding-bottom: calc(3.5rem + env(safe-area-inset-bottom));
+  }
+}

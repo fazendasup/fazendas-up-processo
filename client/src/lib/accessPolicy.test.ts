@@ -13,7 +13,8 @@ describe("accessPolicy", () => {
     expect(homeForUserRole("platform_admin")).toBe("/projetos");
     expect(homeForUserRole("comercial")).toBe("/comercial");
     expect(homeForUserRole("comercial", "FINANCEIRO")).toBe("/financeiro-cfo");
-    expect(homeForUserRole("user")).toBe("/");
+    expect(homeForUserRole("user")).toBe("/hoje");
+    expect(homeForUserRole("comercial", "LIDER_COLHEITA")).toBe("/hoje");
   });
 
   it("mantem dashboard operacional em / para admin com projeto selecionado", () => {
