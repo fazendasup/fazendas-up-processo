@@ -5,14 +5,12 @@ import type { AppRouter } from "../../../../server/routers";
 import { trpc } from "@/lib/trpc";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 type Saidas = inferRouterOutputs<AppRouter>["custosProducao"]["insumos"];
 export type ReceitaMixLinha = Saidas["receitasMix"][number];
 type InsumoOpcao = Pick<Saidas["listar"][number], "id" | "nome" | "preco" | "modoCompra">;
 
-const fmtMoney = (n: number | null | undefined) =>
-  n == null ? "—" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(n);
 const fmtG = (n: number) => new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(n);
 
 const AUTO = "__auto__";
@@ -52,13 +50,11 @@ export function ReceitaMixInsumos({
               <TableHead>Item da receita</TableHead>
               <TableHead className="text-right w-20">Gramas</TableHead>
               <TableHead className="w-[17rem]">
-                Insumo (preço)
-                <TooltipInfo label="Insumo (preço)">
+                Insumo vinculado
+                <TooltipInfo label="Insumo vinculado">
                   A escolha do insumo de cada ingrediente vale para todos os mixes que usam esse item. Insumo comprado por unidade precisa do kg por unidade preenchido na aba Insumos.
                 </TooltipInfo>
               </TableHead>
-              <TableHead className="text-right w-24">R$/kg</TableHead>
-              <TableHead className="text-right w-24">Custo</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -92,9 +88,7 @@ export function ReceitaMixInsumos({
                         {insumos.map((i) => (
                           <SelectItem key={i.id} value={String(i.id)}>
                             {i.nome}
-                            {i.preco != null
-                              ? ` — ${fmtMoney(i.preco)}/${i.modoCompra === "unidade" ? "un" : "kg"}`
-                              : " — sem preço"}
+                            {i.preco == null && " — sem preço"}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -105,26 +99,10 @@ export function ReceitaMixInsumos({
                       </Badge>
                     )}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums text-xs">{fmtMoney(c.custoKg)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{fmtMoney(c.custo)}</TableCell>
                 </TableRow>
               );
             })}
           </TableBody>
-          <TableFooter>
-            <TableRow>
-              <TableCell className="font-medium">Matéria-prima do mix</TableCell>
-              <TableCell className="text-right tabular-nums">{fmtG(receita.gramasTotais)} g</TableCell>
-              <TableCell colSpan={2} className="text-xs text-muted-foreground">
-                {receita.perdaPct > 0
-                  ? `Perda da receita: ${fmtG(receita.perdaPct)}% (substitui as perdas dos insumos)`
-                  : "Perdas: as padrão de cada insumo"}
-              </TableCell>
-              <TableCell className="text-right tabular-nums font-semibold">
-                {receita.custoMateriaPrima != null ? fmtMoney(receita.custoMateriaPrima) : "incompleto"}
-              </TableCell>
-            </TableRow>
-          </TableFooter>
         </Table>
       </div>
     </div>

@@ -1,5 +1,5 @@
 import { ehMixReceita } from "@shared/custosInsumo";
-import { gramasTotaisReceita, insumoAutoParaProduto } from "@shared/custosMixReceita";
+import { gramasTotaisReceita, insumoAutoParaProduto, receitaEntraNoCusto } from "@shared/custosMixReceita";
 import { mapaCustoHoraProcessamento } from "@shared/custosMoEquipe";
 import type { TipoEtapaProcesso } from "@shared/custosProduto";
 import {
@@ -221,7 +221,7 @@ async function sincronizarCatalogoComFichasCustoUnico(
 
       const receita = receitas.get(p.id);
       const ehMix =
-        (receita != null && receita.componentes.length >= 2) ||
+        receitaEntraNoCusto(receita) ||
         ehMixReceita({ nome: p.nome, categoria: m.categoriaCusto });
       const insumoSugerido = !ehMix ? insumoAutoParaProduto(nomeLimpo, insumos) : null;
 
@@ -261,7 +261,7 @@ async function sincronizarCatalogoComFichasCustoUnico(
 
       const fichaId = await custosProdutoDb.insertCustoProdutoFicha({
         projetoId,
-        tipo: ehMix && receita && receita.componentes.length >= 2 ? "mix" : "revenda_processada",
+        tipo: ehMix ? "mix" : "revenda_processada",
         categoria: m.categoriaCusto,
         nome: p.nome.trim(),
         produtoComercialId: p.id,

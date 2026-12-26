@@ -42,6 +42,7 @@ export function ReceitaMixEditor({
   produtoNomePadrao,
   produtosOpcoes,
   canEdit,
+  exigeMix = false,
   iniciarEditando = false,
   onSalvo,
 }: {
@@ -53,6 +54,7 @@ export function ReceitaMixEditor({
   produtoNomePadrao?: string;
   produtosOpcoes: ProdutoOpcao[];
   canEdit: boolean;
+  exigeMix?: boolean;
   iniciarEditando?: boolean;
   onSalvo?: (mixId: string | null) => void;
 }) {
@@ -116,8 +118,10 @@ export function ReceitaMixEditor({
     const validas = linhas
       .map((l) => ({ produtoId: l.produtoId, quantidade: parseNumPt(l.gramas) }))
       .filter((l) => l.produtoId && l.quantidade > 0);
-    if (validas.length === 0) {
-      toast.error("Informe ao menos 1 ingrediente com gramas maiores que zero.");
+    if (validas.length < (exigeMix ? 2 : 1)) {
+      toast.error(exigeMix
+        ? "Informe pelo menos dois ingredientes com gramaturas positivas para o mix."
+        : "Informe ao menos 1 ingrediente com gramas maiores que zero.");
       return;
     }
     if (new Set(validas.map((v) => v.produtoId)).size !== validas.length) {
@@ -194,7 +198,9 @@ export function ReceitaMixEditor({
         </div>
         {mix.componentes.length < 2 && (
           <p className="text-[11px] text-amber-700 dark:text-amber-300">
-            Com só 1 ingrediente, Custos usa o insumo do próprio produto (receita não entra no custo).
+            {exigeMix
+              ? "Adicione outro ingrediente para calcular o custo do mix."
+              : "Com um ingrediente, o produto é tratado como porcionamento."}
           </p>
         )}
       </div>

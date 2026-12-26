@@ -335,7 +335,7 @@ export function CustosInsumosTab() {
           receitas={receitas}
           insumos={insumos}
           fichas={fichasQuery.data ?? []}
-          carregando={receitasQuery.isLoading}
+          carregando={receitasQuery.isLoading || fichasQuery.isLoading}
         />
       )}
 

@@ -257,6 +257,8 @@ export function ReceitasMixLista({
   carregando: boolean;
 }) {
   const produtosComReceita = useMemo(() => new Set(receitas.map((r) => r.produtoReferenciaId)), [receitas]);
+  const custoPorProduto = useMemo(() => new Map(fichas.map(r =>
+    [r.ficha.produtoComercialId, r.resultado.custoPorUnidade] as const)), [fichas]);
   const mixesSemReceita = useMemo(
     () =>
       fichas.filter(
@@ -272,7 +274,7 @@ export function ReceitasMixLista({
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        Escolha o insumo (preço) de cada ingrediente. Ingredientes e gramas são editados no cadastro em{" "}
+        O custo do mix pronto inclui o processamento. Edite os ingredientes e as gramaturas em{" "}
         <Link href="/comercial/produtos?aba=receitas" className="font-medium text-foreground underline-offset-2 hover:underline">
           Produtos › Receitas de mix
         </Link>
@@ -284,10 +286,10 @@ export function ReceitasMixLista({
           <summary className="flex cursor-pointer flex-wrap items-center gap-2 text-sm">
             <span className="font-medium">{r.nome}</span>
             <span className="text-xs text-muted-foreground">
-              {r.fichas.length > 0 ? `→ ${r.fichas.map((f) => f.nome).join(", ")}` : "→ sem ficha de custo"}
+              {r.gramasTotais.toLocaleString("pt-BR")} g{!r.fichas.length && " · sem ficha de custo"}
             </span>
             <span className="ml-auto tabular-nums">
-              MP {r.custoMateriaPrima != null ? fmtMoney(r.custoMateriaPrima) : "incompleta"}
+              Mix pronto: {r.pendencias ? "custo pendente" : fmtMoney(custoPorProduto.get(r.produtoReferenciaId))}
             </span>
             {r.pendencias > 0 && (
               <Badge variant="destructive" className="text-[10px]">
@@ -312,7 +314,7 @@ export function ReceitasMixLista({
           <div>
             <p className="font-medium">
               Mixes ainda sem receita ({mixesSemReceita.length})
-              <TooltipInfo label="Mixes ainda sem receita" text="Sem receita o custo usa um insumo só. Cadastre ingredientes e gramas no cadastro do produto." />
+              <TooltipInfo label="Mixes ainda sem receita" text="Para calcular o custo, cadastre a receita do mix em Produtos." />
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -320,7 +322,7 @@ export function ReceitasMixLista({
               r.ficha.produtoComercialId ? (
                 <Button key={r.ficha.id} size="sm" variant="outline" className="h-7 text-xs" asChild>
                   <Link href={`/comercial/produtos?produto=${encodeURIComponent(r.ficha.produtoComercialId)}`}>
-                    {r.ficha.nome}
+                    {r.ficha.nome} · Cadastrar receita em Produtos
                   </Link>
                 </Button>
               ) : (

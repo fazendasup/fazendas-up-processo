@@ -77,6 +77,10 @@ function ehProdutoMix(p: { nome: string; categoria: string | null }): boolean {
   );
 }
 
+function temReceitaAtiva(mix?: MixEstoqueVivo): boolean {
+  return !!mix?.ativo && mix.componentes.filter(c => Number(c.quantidade) > 0).length >= 2;
+}
+
 const ABAS: Aba[] = ["produtos", "receitas", "importar"];
 
 export function Produtos() {
@@ -143,7 +147,8 @@ export function Produtos() {
     for (const mix of mixes) {
       if (!mix.produtoReferenciaId) continue;
       const atual = m.get(mix.produtoReferenciaId);
-      if (!atual || mix.componentes.length > atual.componentes.length) {
+      if (!atual || (mix.ativo && !atual.ativo) ||
+          (mix.ativo === atual.ativo && mix.componentes.length > atual.componentes.length)) {
         m.set(mix.produtoReferenciaId, mix);
       }
     }
@@ -176,7 +181,7 @@ export function Produtos() {
     let semCusto = 0;
     let semPreco = 0;
     for (const p of produtos) {
-      if (ehProdutoMix(p) && !mixPorProduto.has(p.id)) mixSemReceita++;
+      if (ehProdutoMix(p) && !temReceitaAtiva(mixPorProduto.get(p.id))) mixSemReceita++;
       if (podeVerValores && fichasQuery.data && custoPorProduto.get(p.id)?.custoUn == null) semCusto++;
       if (numOuNull(p.precoBase) == null) semPreco++;
     }
@@ -314,7 +319,7 @@ function ProdutosOperacaoTab({
         return false;
       }
       if (classe !== "todas" && categoriaOperacaoDoProduto(p.nome, p.categoria) !== classe) return false;
-      if (filtro === "mix_sem_receita") return ehProdutoMix(p) && !mixPorProduto.has(p.id);
+      if (filtro === "mix_sem_receita") return ehProdutoMix(p) && !temReceitaAtiva(mixPorProduto.get(p.id));
       if (filtro === "sem_custo") return custosDisponiveis && custoPorProduto.get(p.id)?.custoUn == null;
       if (filtro === "sem_preco") return numOuNull(p.precoBase) == null;
       return true;
@@ -377,7 +382,7 @@ function ProdutosOperacaoTab({
           ) : (
             filtrados.map((p) => {
               const mix = ehProdutoMix(p);
-              const temReceita = mixPorProduto.has(p.id);
+              const temReceita = mix ? temReceitaAtiva(mixPorProduto.get(p.id)) : mixPorProduto.has(p.id);
               const custo = custoPorProduto.get(p.id);
               const ativo = p.id === selecionadoId;
               return (
@@ -547,7 +552,9 @@ function ProdutoDetalhe({
 
   const classeEfetiva = categoriaOperacaoDoProduto(produto.nome, categoria || null);
   const peso = pesoDoProdutoComCatalogo(produto.nome, produto.modoCompra, produtos);
-  const mostrarReceita = ehProdutoMix({ nome: produto.nome, categoria: categoria || null }) || !!mix;
+  const abrirReceita = new URLSearchParams(useSearch()).get("receita") === "1";
+  const exigeMix = abrirReceita || ehProdutoMix({ nome: produto.nome, categoria: categoria || null });
+  const mostrarReceita = exigeMix || !!mix;
 
   return (
     <div className="space-y-4">
@@ -715,13 +722,15 @@ function ProdutoDetalhe({
             <CardTitle className="text-sm">
               Receita do mix
               <TooltipInfo label="Receita do mix">
-                Ingredientes e gramas por unidade. Usada no Estoque vivo (kg a processar) e em Custos (matéria-prima, onde se escolhe o insumo de cada ingrediente).
+                Informe os ingredientes e as gramas por unidade para calcular a quantidade a processar e o custo do mix pronto.
               </TooltipInfo>
             </CardTitle>
           </CardHeader>
           <CardContent>
             <ReceitaMixEditor
               mix={mix}
+              exigeMix={exigeMix}
+              iniciarEditando={abrirReceita}
               produtoReferenciaId={produto.id}
               produtoNomePadrao={produto.nome}
               produtosOpcoes={opcoesIngrediente.filter((o) => o.id !== produto.id)}
@@ -810,7 +819,7 @@ function ReceitasTab({
   const [expandida, setExpandida] = useState<string | null>(null);
 
   const mixesSemReceita = useMemo(
-    () => produtos.filter((p) => ehProdutoMix(p) && !mixPorProduto.has(p.id)),
+    () => produtos.filter((p) => ehProdutoMix(p) && !temReceitaAtiva(mixPorProduto.get(p.id))),
     [produtos, mixPorProduto],
   );
   const semVinculo = mixes.filter((m) => !m.produtoReferenciaId);

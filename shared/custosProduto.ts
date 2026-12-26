@@ -13,7 +13,7 @@ export type TipoFichaCustoProduto = (typeof TIPOS_FICHA_CUSTO_PRODUTO)[number];
 export const LABEL_TIPO_FICHA_CUSTO_PRODUTO: Record<TipoFichaCustoProduto, string> = {
   producao_propria: "Produção própria",
   revenda_processada: "Revenda processada",
-  mix: "Mix (produção + revenda)",
+  mix: "Mix (receita de Produtos)",
   manual: "Manual / referência",
 };
 
@@ -448,6 +448,9 @@ export function custoMaterialProducaoPropria(input: {
   return { custo: custoPorKg * kgUso, alertas };
 }
 
+export const MIX_SEM_RECEITA = "Cadastre a receita do mix em Produtos com pelo menos dois ingredientes e suas gramaturas.";
+export const MIX_SEM_CUSTO = "Complete os insumos e preços da receita em Insumos › Mixes.";
+
 export function custoComponentesMix(
   componentes: ComponenteCalculoInput[],
 ): { custo: number; detalhes: DetalheCustoLinha[]; alertas: string[] } {
@@ -628,23 +631,24 @@ export function calcularCustoProduto(input: FichaCalculoInput): ResultadoCustoPr
     }
   }
 
-  if (input.tipo === "mix" || input.componentes.length > 0) {
+  if (input.tipo === "mix") {
+    const itens = input.componentes.filter(c => c.quantidadePorUnidadeFinal > 0);
+    if (itens.length < 2) alertas.push(MIX_SEM_RECEITA);
+    else if (itens.some(c => !(Number(c.custoUnitario) > 0))) alertas.push(MIX_SEM_CUSTO);
+    else custoMaterial = custoComponentesMix(itens).custo;
+    kgLiquidoPorUnidade = toNum(input.kgBrutoPorUnidade);
+  } else if (input.componentes.length > 0) {
     const mix = custoComponentesMix(input.componentes);
     custoMaterial += mix.custo;
     detalhes.push(...mix.detalhes);
     alertas.push(...mix.alertas);
-    if (input.tipo === "mix" && input.componentes.length < 2) {
-      alertas.push("Mix deve ter ao menos 2 componentes.");
-    }
-    if (input.tipo === "mix" && kgLiquidoPorUnidade == null) {
-      const kg = toNum(input.kgBrutoPorUnidade);
-      if (kg != null && kg > 0) kgLiquidoPorUnidade = kg;
-    }
   }
 
-  const proc = custoEtapasProcesso(input.etapas, kgLiquidoPorUnidade, custoMaterial, input.custoHoraMo);
+  // Nunca apresente embalagem e logística isoladas como custo de um mix incompleto.
+  const mixPendente = input.tipo === "mix" && alertas.length > 0;
+  const proc = custoEtapasProcesso(mixPendente ? [] : input.etapas, kgLiquidoPorUnidade, custoMaterial, input.custoHoraMo);
   const custoProcesso = proc.custo;
-  detalhes.push(...proc.detalhes);
+  if (input.tipo !== "mix") detalhes.push(...proc.detalhes);
   alertas.push(...proc.alertas);
 
   const custoTotal = custoMaterial + custoProcesso;
@@ -708,7 +712,7 @@ export function calcularCustoProduto(input: FichaCalculoInput): ResultadoCustoPr
         }))
       : [];
 
-  if (custoPorUnidade == null) {
+  if (custoPorUnidade == null && !mixPendente) {
     alertas.push("Não foi possível calcular custo por unidade — complete os campos obrigatórios.");
   }
 

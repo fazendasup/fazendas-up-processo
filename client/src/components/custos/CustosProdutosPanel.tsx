@@ -4,13 +4,15 @@ import { toast } from "sonner";
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { MargensProduto } from "./MargensProduto";
-import { ReceitaMixInsumos } from "./ReceitaMixInsumos";
-import { CAMPOS_PERDA, perdaEfetiva, type AjustesSimulacaoInsumo, type CampoPerda } from "@shared/custosInsumo";
+import type { ReceitaMixLinha } from "./ReceitaMixInsumos";
+import { CAMPOS_PERDA, ehMixReceita, perdaEfetiva, type AjustesSimulacaoInsumo, type CampoPerda } from "@shared/custosInsumo";
 import {
   CATEGORIAS_PRODUTO_CUSTO,
   LABEL_CATEGORIA_PRODUTO_CUSTO,
   LABEL_ETAPA_PROCESSO,
   LABEL_TIPO_FICHA_CUSTO_PRODUTO,
+  MIX_SEM_RECEITA,
+  MIX_SEM_CUSTO,
   TIPOS_ETAPA_PROCESSO,
   TIPOS_FICHA_CUSTO_PRODUTO,
   UNIDADES_VENDA_PRODUTO,
@@ -585,7 +587,7 @@ function emptyFicha(tipo: TipoFichaCustoProduto = "revenda_processada"): FichaFo
       (tipo === "mix" ? "mix" : tipo === "producao_propria" ? "alface" : "revenda") as CategoriaProdutoCusto,
     ),
     etapasModoManual: false,
-    componentes: tipo === "mix" ? [emptyComponente(), emptyComponente()] : [],
+    componentes: [],
     etapas: [emptyEtapa("logistica")],
   };
 }
@@ -709,15 +711,13 @@ function resolveNomeFicha(
 }
 
 /** Espelha validação do servidor ao salvar ficha ativa. */
-function mensagemErroAtivacaoFicha(form: FichaForm, usaReceitaMix = false): string | null {
+function mensagemErroAtivacaoFicha(form: FichaForm, receita?: ReceitaMixLinha | null): string | null {
   if (!form.ativo) return null;
-  if (form.tipo === "mix") {
-    const qtd = form.componentes.filter((c) => parseOpt(c.quantidadePorUnidade)).length;
-    if (qtd < 2) return "Mix exige ao menos 2 componentes antes de ativar.";
-  }
+  if (receita) return receita.pendencias ? MIX_SEM_CUSTO : null;
+  if (ehMixReceita(form)) return MIX_SEM_RECEITA;
   const precisaMp =
     form.tipo === "revenda_processada" || (form.tipo === "manual" && !!form.produtoComercialId);
-  if (precisaMp && !form.insumoId && !usaReceitaMix) {
+  if (precisaMp && !form.insumoId) {
     const modo = form.modoCompraMp ?? "kg";
     if (modo === "unidade") {
       const v = parseOpt(form.custoCompraUn);
@@ -801,7 +801,7 @@ function buildPayload(
     kgProducaoPorUnidade: parseOpt(form.kgProducaoPorUnidade),
     observacoes: form.observacoes.trim() || null,
     ativo: form.ativo,
-    componentes: form.componentes
+    componentes: (ehMixReceita(form) ? [] : form.componentes)
       .filter((c) => parseOpt(c.quantidadePorUnidade))
       .map((c) => ({
         tipo: c.tipo,
@@ -1250,6 +1250,10 @@ function EtapaProcessoEditor({
   );
 }
 
+function linkReceitaProduto(id?: string | null) {
+  return id ? `/comercial/produtos?produto=${encodeURIComponent(id)}&receita=1` : "/comercial/produtos?aba=receitas";
+}
+
 function FichaEditor({
   form,
   setForm,
@@ -1259,6 +1263,8 @@ function FichaEditor({
   simulando,
   salvando,
   editingId,
+  custoMix,
+  limparResultado,
 }: {
   form: FichaForm;
   setForm: React.Dispatch<React.SetStateAction<FichaForm>>;
@@ -1268,6 +1274,8 @@ function FichaEditor({
   simulando: boolean;
   salvando: boolean;
   editingId: number | null;
+  custoMix: number | null;
+  limparResultado: () => void;
 }) {
   const utils = trpc.useUtils();
   const modelosQuery = trpc.custosProducao.produtos.listarProcessoModelos.useQuery();
@@ -1278,7 +1286,8 @@ function FichaEditor({
   const receitaMix = form.produtoComercialId
     ? (receitasMixQuery.data ?? []).find((r) => r.produtoReferenciaId === form.produtoComercialId) ?? null
     : null;
-  const usarModoMix = Boolean(receitaMix);
+  const usarModoMix = !!receitaMix || ehMixReceita(form);
+  const mixPendente = usarModoMix && (!receitaMix || receitaMix.pendencias > 0);
   const linkCadastroProduto = form.produtoComercialId
     ? `/comercial/produtos?produto=${encodeURIComponent(form.produtoComercialId)}`
     : "/comercial/produtos";
@@ -1433,7 +1442,10 @@ function FichaEditor({
           <Label>Tipo de ficha</Label>
           <Select
             value={form.tipo}
-            onValueChange={(v) => setForm(emptyFicha(v as TipoFichaCustoProduto))}
+            onValueChange={(v) => {
+              limparResultado();
+              setForm(emptyFicha(v as TipoFichaCustoProduto));
+            }}
           >
             <SelectTrigger>
               <SelectValue />
@@ -1483,11 +1495,12 @@ function FichaEditor({
           />
         </div>
         <div className="space-y-2">
-          <Label>Produto comercial (opcional)</Label>
+          <Label>{usarModoMix ? "Produto da receita" : "Produto comercial (opcional)"}</Label>
           <Select
             value={form.produtoComercialId || "__none__"}
             onValueChange={(v) => {
               const id = v === "__none__" ? "" : v;
+              limparResultado();
               const p = produtosComercialQuery.data?.find((x) => x.id === id);
               const m = p?.mapeamento;
               setForm((f) => ({
@@ -1617,7 +1630,7 @@ function FichaEditor({
             checked={form.ativo}
             onCheckedChange={(ativo) => {
               if (ativo) {
-                const msg = mensagemErroAtivacaoFicha({ ...form, ativo: true }, !!receitaMix);
+                const msg = mensagemErroAtivacaoFicha({ ...form, ativo: true }, receitaMix);
                 if (msg) return toast.error(msg);
               }
               setForm((f) => ({ ...f, ativo }));
@@ -1636,30 +1649,46 @@ function FichaEditor({
                 ? ` · preço base ${fmtMoney(Number(prodComercialAtual.precoBase))}`
                 : " · sem preço base"}
             </span>
-            <Button type="button" size="sm" variant="outline" className="h-7 text-xs" asChild>
-              <Link href={linkCadastroProduto}>Editar cadastro em Produtos</Link>
-            </Button>
+            {!usarModoMix && (
+              <Button type="button" size="sm" variant="outline" className="h-7 text-xs" asChild>
+                <Link href={linkCadastroProduto}>Editar cadastro em Produtos</Link>
+              </Button>
+            )}
           </div>
         )}
       </div>
 
       {usarModoMix && (
         <Card>
-          <CardHeader className="pb-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <CardTitle className="text-sm">
-                  Matéria-prima — receita do mix ({receitaMix?.componentes.length ?? 0} itens)
-                  <TooltipInfo label="Receita do mix" text="Escolha o insumo (preço) de cada ingrediente. Ingredientes e gramas são do cadastro do produto." />
-                </CardTitle>
-              </div>
-              <Button type="button" size="sm" variant="outline" className="h-7 text-xs" asChild>
-                <Link href={linkCadastroProduto}>Editar receita em Produtos</Link>
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <ReceitaMixInsumos receita={receitaMix} insumos={insumos} />
+          <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
+            {receitasMixQuery.isLoading ? (
+              <p role="status">Carregando receita…</p>
+            ) : receitasMixQuery.isError ? (
+              <Button variant="outline" onClick={() => void receitasMixQuery.refetch()}>Tentar carregar receita novamente</Button>
+            ) : (
+              <>
+                <div className="min-w-0 flex-1 basis-56 space-y-1">
+                  <p className="font-medium">
+                    {receitaMix ? `Receita do mix · ${receitaMix.gramasTotais.toLocaleString("pt-BR")} g` : "Mix sem receita"}
+                  </p>
+                  <p className="text-muted-foreground">
+                    {receitaMix ? receitaMix.componentes.map(c =>
+                      `${c.insumoNome ?? c.produtoNome} ${c.gramas.toLocaleString("pt-BR")} g`).join(" + ")
+                      : form.produtoComercialId ? MIX_SEM_RECEITA : "Selecione o produto vinculado à receita."}
+                  </p>
+                  {!!receitaMix?.pendencias && <p className="text-destructive">{MIX_SEM_CUSTO}</p>}
+                </div>
+                {!mixPendente && (
+                  <div>
+                    <p className="text-xs text-muted-foreground">Custo do mix pronto / {form.unidadeVenda}</p>
+                    <p className="font-semibold tabular-nums">{custoMix == null ? "Simule o custo" : fmtMoney(custoMix)}</p>
+                  </div>
+                )}
+                <Button type="button" size="sm" variant="outline" className="h-7 text-xs" asChild>
+                  <Link href={linkReceitaProduto(form.produtoComercialId)}>{receitaMix ? "Editar" : "Cadastrar"} receita em Produtos</Link>
+                </Button>
+              </>
+            )}
           </CardContent>
         </Card>
       )}
@@ -2072,7 +2101,7 @@ function FichaEditor({
         </Card>
       )}
 
-      {form.tipo === "producao_propria" && (
+      {form.tipo === "producao_propria" && !usarModoMix && (
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm">
@@ -2117,7 +2146,7 @@ function FichaEditor({
         </Card>
       )}
 
-      {(form.tipo === "mix" || form.componentes.length > 0) && (
+      {!usarModoMix && form.componentes.length > 0 && (
         <Card>
           <CardHeader className="pb-2 flex flex-row items-center justify-between">
             <div>
@@ -2478,10 +2507,10 @@ function FichaEditor({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" disabled={simulando || salvando} onClick={simularCusto}>
+        <Button variant="outline" disabled={simulando || salvando || mixPendente} onClick={simularCusto}>
           {simulando ? "Simulando..." : "Simular custo"}
         </Button>
-        <Button disabled={salvando || simulando} onClick={onSalvar}>
+        <Button disabled={salvando || simulando || (mixPendente && form.ativo)} onClick={onSalvar}>
           {salvando ? "Salvando..." : editingId ? "Atualizar ficha" : "Salvar ficha"}
         </Button>
       </div>
@@ -2529,6 +2558,8 @@ export function CustosProdutosTab({
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<FichaForm>(emptyFicha());
   const [simResult, setSimResult] = useState<any>(null);
+  const receitaAtual = receitaPorProduto.get(form.produtoComercialId);
+  const resultadoAtual = (ehMixReceita(form) && !receitaAtual) || receitaAtual?.pendencias ? null : simResult;
   const simResultFichaId = useRef<number | null>(null);
   const [compraDraft, setCompraDraft] = useState<Record<number, string>>({});
   const [orcamentosDraft, setOrcamentosDraft] = useState<Record<number, string[]>>({});
@@ -2958,6 +2989,8 @@ export function CustosProdutosTab({
             </div>
             <FichaEditor
               form={form}
+              limparResultado={() => setSimResult(null)}
+              custoMix={resultadoAtual?.custoPorUnidade ?? null}
               setForm={setForm}
               catalogos={catalogos.data}
               editingId={editingId}
@@ -2967,15 +3000,12 @@ export function CustosProdutosTab({
               onSalvar={() => {
                 const p = buildPayload(form, editingId ?? undefined, produtosParaNome);
                 if (!p.nome) return toast.error("Informe o nome do produto ou vincule um SKU do Conta Azul.");
-                const msg = mensagemErroAtivacaoFicha(
-                  form,
-                  !!form.produtoComercialId && receitaPorProduto.has(form.produtoComercialId),
-                );
+                const msg = mensagemErroAtivacaoFicha(form, receitaAtual);
                 if (msg) return toast.error(msg);
                 salvar.mutate(p as any);
               }}
             />
-            <ResultadoCustoCard resultado={simResult} />
+            <ResultadoCustoCard resultado={resultadoAtual} />
           </div>
         )}
 
@@ -3203,7 +3233,7 @@ export function CustosProdutosTab({
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-[34%] whitespace-normal">Produto</TableHead>
-                  <TableHead className="w-[16%] whitespace-normal">Compra MP</TableHead>
+                  <TableHead className="w-[16%] whitespace-normal">Compra MP / Receita</TableHead>
                   <TableHead className="w-[16%] whitespace-normal text-right">Custos e venda</TableHead>
                   <TableHead className="w-[26%] whitespace-normal">
                     Preços por margem
@@ -3255,6 +3285,7 @@ export function CustosProdutosTab({
                     const receitaRow = row.ficha.produtoComercialId
                       ? receitaPorProduto.get(row.ficha.produtoComercialId)
                       : undefined;
+                    const ehMix = !!receitaRow || ehMixReceita(row.ficha);
                     const categoriaLabel =
                       LABEL_CATEGORIA_PRODUTO_CUSTO[row.ficha.categoria as keyof typeof LABEL_CATEGORIA_PRODUTO_CUSTO] ??
                       row.ficha.categoria;
@@ -3292,7 +3323,7 @@ export function CustosProdutosTab({
                                     produtosParaNome,
                                   );
                                   if (nextAtivo) {
-                                    const msg = mensagemErroAtivacaoFicha(formAtual, !!receitaRow);
+                                    const msg = mensagemErroAtivacaoFicha(formAtual, receitaRow);
                                     if (msg) return toast.error(msg);
                                   }
                                   salvarFichaRapida.mutate(
@@ -3302,7 +3333,7 @@ export function CustosProdutosTab({
                               />
                               <span className="text-[11px] text-muted-foreground">Ativo</span>
                             </div>
-                            {incompleta && !ativo && (
+                            {incompleta && !ativo && !ehMix && (
                               <p className="text-[10px] text-destructive leading-snug">
                                 Preencha compra MP (e kg/un se faltar) antes de ativar.
                               </p>
@@ -3320,15 +3351,19 @@ export function CustosProdutosTab({
                                   .map((c) => `${c.insumoNome ?? c.produtoNome} ${Math.round(c.gramas)}g`)
                                   .join(" + ")}
                               </p>
-                              <p className="tabular-nums font-medium">
-                                MP {receitaRow.custoMateriaPrima != null ? fmtMoney(receitaRow.custoMateriaPrima) : "incompleta"}
-                              </p>
                               {receitaRow.pendencias > 0 && (
                                 <p className="text-[10px] text-destructive">
-                                  {receitaRow.pendencias} item(ns) sem insumo/preço — Editar ou aba Insumos
+                                  {MIX_SEM_CUSTO}
                                 </p>
                               )}
                             </div>
+                          ) : ehMix ? (
+                            receitasMixQuery.isLoading ? "Carregando receita…" :
+                            receitasMixQuery.isError ? "Receita indisponível" :
+                            <Link className="text-xs font-medium underline underline-offset-2"
+                              href={linkReceitaProduto(row.ficha.produtoComercialId)}>
+                              Cadastrar receita em Produtos
+                            </Link>
                           ) : row.ficha.insumoId != null && insumoPorId.has(row.ficha.insumoId) ? (
                             (() => {
                               const ins = insumoPorId.get(row.ficha.insumoId)!;
@@ -3569,6 +3604,8 @@ export function CustosProdutosTab({
       </h3>
       <FichaEditor
         form={form}
+        limparResultado={() => setSimResult(null)}
+        custoMix={resultadoAtual?.custoPorUnidade ?? null}
         setForm={setForm}
         catalogos={catalogos.data}
         editingId={editingId}
@@ -3578,15 +3615,12 @@ export function CustosProdutosTab({
         onSalvar={() => {
           const p = buildPayload(form, editingId ?? undefined, produtosParaNome);
           if (!p.nome) return toast.error("Informe o nome do produto ou vincule um SKU do Conta Azul.");
-          const msg = mensagemErroAtivacaoFicha(
-                  form,
-                  !!form.produtoComercialId && receitaPorProduto.has(form.produtoComercialId),
-                );
+          const msg = mensagemErroAtivacaoFicha(form, receitaAtual);
           if (msg) return toast.error(msg);
           salvar.mutate(p as any);
         }}
       />
-      <ResultadoCustoCard resultado={simResult} />
+      <ResultadoCustoCard resultado={resultadoAtual} />
     </div>
   );
 }

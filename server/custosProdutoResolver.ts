@@ -8,7 +8,9 @@ import {
   temEtapaLogistica,
 } from "@shared/custosProduto";
 import { LOGISTICA_PERCENTUAL_PADRAO } from "@shared/custosProdutoProcessoPadrao";
-import { aplicarInsumoNaFicha, type AjustesSimulacaoInsumo } from "@shared/custosInsumo";
+import { aplicarInsumoNaFicha, ehMixReceita, type AjustesSimulacaoInsumo } from "@shared/custosInsumo";
+import { gramasTotaisReceita } from "@shared/custosMixReceita";
+import { receitaResolvidaDoProduto } from "./custosMixReceitaDb";
 import { mapaCustoHoraProcessamento, type MoEquipeInput } from "@shared/custosMoEquipe";
 import type {
   CustoProdutoComponenteRow,
@@ -166,10 +168,16 @@ export async function fichaParaCalculoInput(
   etapas: CustoProdutoEtapaRow[],
   simulacao?: AjustesSimulacaoInsumo,
 ): Promise<FichaCalculoInput> {
-  const custoVariedade = await mapaCustoPorVariedade(projetoId);
+  // Receitas de Produtos substituem a composição legada, inclusive nas fichas manuais.
+  const mix = await receitaResolvidaDoProduto(projetoId, ficha.produtoComercialId);
+  const usaReceita = !!mix || ehMixReceita(ficha);
+  const itens = usaReceita ? [] : componentes;
+  const custoVariedade = !usaReceita && (ficha.variedadeId != null || itens.some(c => c.tipo === "variedade"))
+    ? await mapaCustoPorVariedade(projetoId)
+    : new Map<number, number>();
   const fichaCache = new Map<number, number | null>();
   const componentesCalculo: ComponenteCalculoInput[] = [];
-  for (const c of componentes) {
+  for (const c of itens) {
     const resolved = await resolveCustoUnitarioComponente(projetoId, c, custoVariedade, fichaCache);
     componentesCalculo.push({
       tipo: c.tipo as ComponenteCalculoInput["tipo"],
@@ -219,25 +227,18 @@ export async function fichaParaCalculoInput(
     etapas: etapasCalculo,
   };
 
-  const { receitaResolvidaDoProduto } = await import("./custosMixReceitaDb");
-  const mix = await receitaResolvidaDoProduto(projetoId, ficha.produtoComercialId);
-  if (mix) {
-    const fmtG = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
-    const gramasTotais = mix.componentes.reduce((s, c) => s + c.gramas, 0);
+  if (usaReceita) {
     return {
       ...base,
       tipo: "mix",
-      kgBrutoPorUnidade: base.kgBrutoPorUnidade ?? gramasTotais / 1000,
-      componentes: mix.componentes.map((c) => {
-        const nome = `${c.insumoNome ?? c.produtoNome} · ${fmtG.format(c.gramas)} g`;
-        return {
-          tipo: "produto_comercial",
-          nome: c.alerta ? `${nome} — ${c.alerta}` : nome,
-          quantidadePorUnidadeFinal: c.kgBruto,
-          unidadeComponente: "kg",
-          custoUnitario: c.custoKg,
-        };
-      }),
+      kgBrutoPorUnidade: mix ? gramasTotaisReceita(mix.receita) / 1000 : null,
+      componentes: (mix?.componentes ?? []).map(c => ({
+        tipo: "produto_comercial",
+        nome: c.produtoNome,
+        quantidadePorUnidadeFinal: c.kgBruto,
+        unidadeComponente: "kg",
+        custoUnitario: c.custoKg,
+      })),
     };
   }
 

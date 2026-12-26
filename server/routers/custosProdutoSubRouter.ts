@@ -1,10 +1,13 @@
 import { mapaProdutosComerciaisPorIds, produtoForaDaOperacao, sincronizarCatalogoComFichasCusto } from "../custosCatalogoUnificado";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { CAMPOS_PERDA } from "@shared/custosInsumo";
+import { CAMPOS_PERDA, ehMixReceita } from "@shared/custosInsumo";
 import { receitaResolvidaDoProduto } from "../custosMixReceitaDb";
+import { gramasTotaisReceita } from "@shared/custosMixReceita";
 import {
   CATEGORIAS_PRODUTO_CUSTO,
+  MIX_SEM_RECEITA,
+  MIX_SEM_CUSTO,
   LOGISTICA_PERCENTUAL_PADRAO,
   TIPOS_COMPONENTE_CUSTO,
   TIPOS_ETAPA_PROCESSO,
@@ -303,10 +306,7 @@ const fichaInput = z
   })
   .superRefine((val, ctx) => {
     if (val.ativo === false) return;
-    if (val.tipo === "mix" && val.componentes.length < 2) {
-      ctx.addIssue({ code: "custom", message: "Mix exige ao menos 2 componentes." });
-    }
-    if (val.tipo === "producao_propria") {
+    if (val.tipo === "producao_propria" && !ehMixReceita(val)) {
       if (val.variedadeId == null || val.kgColhidoPorPlanta == null || val.kgProducaoPorUnidade == null) {
         ctx.addIssue({
           code: "custom",
@@ -542,10 +542,6 @@ export const custosProdutoSubRouter = router({
     .input(fichaInput)
     .mutation(async ({ ctx, input }) => {
       const pid = projetoIdFromCtx(ctx);
-      const erroMp = erroMateriaPrimaFicha(input);
-      if (erroMp && !(await receitaResolvidaDoProduto(pid, input.produtoComercialId))) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: erroMp });
-      }
       const payload = fichaPayload(pid, input);
       if (input.id && !(await custosProdutoDb.getCustoProdutoFichaById(pid, input.id))) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Ficha ausente ou já consolidada. Atualize a lista." });
@@ -560,6 +556,26 @@ export const custosProdutoSubRouter = router({
           throw new TRPCError({ code: "CONFLICT", message: "Este produto saiu da operação. Selecione a apresentação atual." });
         }
         if (produto.contaAzulProdutoId) payload.nome = produto.nome.trim();
+      }
+      const mix = await receitaResolvidaDoProduto(pid, payload.produtoComercialId);
+      if (mix || ehMixReceita(payload)) {
+        if (payload.ativo && !mix) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: MIX_SEM_RECEITA });
+        }
+        if (payload.ativo && mix?.componentes.some(c => c.alerta)) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: MIX_SEM_CUSTO });
+        }
+        input = {
+          ...input,
+          componentes: [],
+          kgBrutoPorUnidade: mix ? gramasTotaisReceita(mix.receita) / 1000 : input.kgBrutoPorUnidade,
+        };
+        payload.tipo = "mix";
+        payload.insumoId = null;
+        if (mix) payload.kgBrutoPorUnidade = String(input.kgBrutoPorUnidade);
+      } else {
+        const erroMp = erroMateriaPrimaFicha(input);
+        if (erroMp) throw new TRPCError({ code: "BAD_REQUEST", message: erroMp });
       }
       const calcOpts = calcularFichaOptsFromInput(input);
       let fichaId = input.id;

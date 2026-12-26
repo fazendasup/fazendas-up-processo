@@ -177,7 +177,7 @@ describe("calcularCustoProduto", () => {
     expect(r.precosVendaPorMargem[2].precoCompraMaximo).toBe(3.2);
   });
 
-  it("mix soma componentes", () => {
+  it("mix inclui embalagem e logística uma vez, sem exibir custo por ingrediente", () => {
     const r = calcularCustoProduto({
       tipo: "mix",
       unidadeVenda: "bandeja",
@@ -198,13 +198,33 @@ describe("calcularCustoProduto", () => {
           custoUnitario: 15,
         },
       ],
-      etapas: [{ tipo: "embalagem", nome: "Bandeja", custoPorUnidadeFinal: 0.8 }],
+      etapas: [
+        { tipo: "embalagem", nome: "Bandeja", custoPorUnidadeFinal: 0.8 },
+        { tipo: "logistica", nome: "Logística", custoPorUnidadeFinal: 0, custoPercentual: 15 },
+      ],
     });
     expect(r.custoMaterial).toBeCloseTo(2.75);
-    expect(r.custoProcesso).toBeCloseTo(0.8);
-    expect(r.custoPorUnidade).toBeCloseTo(3.55);
+    expect(r.custoProcesso).toBeCloseTo(0.8 + 3.55 * 0.15);
+    expect(r.custoPorUnidade).toBeCloseTo(3.55 * 1.15);
+    expect(r.detalhes).toEqual([]);
     expect(r.referenciaCompra).toEqual({ base: "material", precoAtual: 2.75 });
-    expect(r.precosVendaPorMargem[2].precoCompraMaximo).toBe(8.8);
+    expect(r.precosVendaPorMargem[2].precoCompraMaximo).toBe(7.54);
+  });
+
+  it("não calcula custo parcial nem margem sem receita ou com ingrediente sem preço", () => {
+    const item = { tipo: "produto_comercial" as const, nome: "Rúcula", quantidadePorUnidadeFinal: 0.05,
+      unidadeComponente: "kg", custoUnitario: 20 };
+    for (const componentes of [[], [item], [item, { ...item, nome: "Alface", custoUnitario: null }]]) {
+      const r = calcularCustoProduto({
+        tipo: "mix", unidadeVenda: "pacote", precoVendaReferencia: 10,
+        precoCompraKg: 12, kgBrutoPorUnidade: 0.1, componentes,
+        etapas: [{ tipo: "embalagem", nome: "Pote", custoPorUnidadeFinal: 1 }],
+      });
+      expect(r.custoPorUnidade).toBeNull();
+      expect(r.margemLiquida).toBeNull();
+      expect(r.precosVendaPorMargem).toEqual([]);
+      expect(r.alertas[0]).toContain(componentes.length < 2 ? "Produtos" : "Insumos");
+    }
   });
 
   it("aplica logística percentual sobre subtotal acumulado", () => {
