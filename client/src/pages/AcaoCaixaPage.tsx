@@ -5,6 +5,7 @@ import { useProjeto } from "@/contexts/ProjetoContext";
 import { hrefAcaoCaixa, ymdManaus } from "@/lib/hojeProducao";
 import { torreEstaAtivaNoDashboard } from "@/lib/types";
 import { ultimaMedicaoPorData } from "@/lib/utils-farm";
+import { idadeMedicaoTexto } from "@shared/medicaoValidacao";
 import { caixaSlugParaQuimica } from "@shared/maturacaoCaixaPrincipal";
 import { trpc } from "@/lib/trpc";
 
@@ -43,14 +44,13 @@ export default function AcaoCaixaPage({ acao }: { acao: "medir" | "aplicar" }) {
           }
           return base;
         })(),
-        pendente: acao === "medir" ? dia !== hoje : true,
+        pendente: acao === "medir" ? !ultima || !idadeMedicaoTexto(ultima.dataHora).recente : true,
+        recente: ultima ? idadeMedicaoTexto(ultima.dataHora).recente : false,
         detalhe:
           acao === "medir"
             ? ultima
-              ? dia === hoje
-                ? "Medida hoje"
-                : `Última medição ${dia.split("-").reverse().join("/")}`
-              : "Sem medição"
+              ? idadeMedicaoTexto(ultima.dataHora).texto
+              : "Sem medição recente"
             : "Abrir aplicação",
       });
     }
@@ -98,9 +98,9 @@ export default function AcaoCaixaPage({ acao }: { acao: "medir" | "aplicar" }) {
           <ul className="space-y-2">
             {caixas.map((item) => (
               <li key={item.caixa.id}>
-                <Link href={item.href} className="block rounded-xl border bg-card px-3 py-3 no-underline">
+                <Link href={item.href} className={`block rounded-xl border px-3 py-3 no-underline ${acao === "medir" && !item.recente ? "border-amber-300 bg-amber-50" : "bg-card"}`}>
                   <span className="block text-sm font-semibold text-foreground">{item.caixa.nome}</span>
-                  <span className="text-xs text-muted-foreground">{item.detalhe}</span>
+                  <span className={`text-xs ${acao === "medir" && !item.recente ? "font-medium text-amber-900" : "text-muted-foreground"}`}>{item.detalhe}</span>
                 </Link>
               </li>
             ))}

@@ -17,6 +17,7 @@ import { FASES_CONFIG, gerarPerfisIniciais, gerarFurosIniciais } from '@/lib/typ
 import { estruturaFaseParaProjeto } from '@shared/types';
 import { CELULAS_PADRAO_BANDEJA_MUDAS, torreEhMudasBandeja } from '@shared/mudasBandejas';
 import { caixaSlugParaQuimica } from '@shared/maturacaoCaixaPrincipal';
+import { erroMedicao, idadeMedicaoTexto } from '@shared/medicaoValidacao';
 import type { MedicaoCaixa, AplicacaoCaixa, AplicacaoAndar, FuroStatus, RegistroTransplantio, PerfilData } from '@/lib/types';
 import {
   diasDecorridos, diasRestantes, dataPrevista, labelPrevisao,
@@ -363,6 +364,11 @@ export default function TorreDetail() {
     const dataHora = fd.get('dataHora') as string;
     if (isNaN(ec) || isNaN(ph) || isNaN(temperaturaAgua) || !dataHora) {
       toast.error('Preencha EC, pH e temperatura da água');
+      return;
+    }
+    const erroLeitura = erroMedicao({ ec, ph, temperaturaAgua });
+    if (erroLeitura) {
+      toast.error(erroLeitura);
       return;
     }
 
@@ -1261,6 +1267,11 @@ export default function TorreDetail() {
       toast.error('Informe EC, pH e temperatura válidos');
       return;
     }
+    const erroLeitura = erroMedicao({ ec, ph, temperaturaAgua });
+    if (erroLeitura) {
+      toast.error(erroLeitura);
+      return;
+    }
     const dataHora = editMedicaoDataHora ? new Date(editMedicaoDataHora) : undefined;
     mutations.updateMedicaoCaixa.mutate(
       {
@@ -1542,7 +1553,9 @@ export default function TorreDetail() {
                           pH {ultimaMedicao.ph}
                         </span>
                       </div>
-                      <p className="text-[10px] text-muted-foreground">{formatarDataHora(ultimaMedicao.dataHora)}</p>
+                      <p className={`text-[10px] ${idadeMedicaoTexto(ultimaMedicao.dataHora).recente ? 'text-muted-foreground' : 'font-semibold text-red-700'}`}>
+                        {idadeMedicaoTexto(ultimaMedicao.dataHora).texto} · {formatarDataHora(ultimaMedicao.dataHora)}
+                      </p>
                     </div>
                   )}
                 </div>

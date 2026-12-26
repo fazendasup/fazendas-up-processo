@@ -2,6 +2,12 @@ import { projetoIdFromCtx, hidroponiaProcedure, adminHidroponiaProcedure, router
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import * as db from "../db";
+import { erroMedicao } from "@shared/medicaoValidacao";
+
+function assertMedicao(input: { ec: number; ph: number; temperaturaAgua?: number | null }) {
+  const erro = erroMedicao(input);
+  if (erro) throw new TRPCError({ code: "BAD_REQUEST", message: erro });
+}
 
 export const medicoesBancadaRouter = router({
   listByBancada: hidroponiaProcedure
@@ -31,6 +37,7 @@ export const medicoesBancadaRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       const pid = projetoIdFromCtx(ctx);
+      assertMedicao(input);
       const b = await db.getBancadaById(pid, input.bancadaId);
       if (!b) throw new TRPCError({ code: "NOT_FOUND", message: "Bancada não encontrada" });
       const uid = ctx.user?.id;
@@ -62,6 +69,7 @@ export const medicoesBancadaRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      assertMedicao(input);
       const pid = projetoIdFromCtx(ctx);
       const updated = await db.updateMedicaoBancada(
         pid,

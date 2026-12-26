@@ -119,9 +119,9 @@ export const registrarAplicacaoAndarParamsSchema = z.object({
 
 export const registrarMedicaoCaixaParamsSchema = z.object({
   caixaAguaId: z.number().int().positive(),
-  ec: z.number(),
-  ph: z.number(),
-  temperaturaAgua: z.number().min(-5).max(60),
+  ec: z.number().min(0).max(8),
+  ph: z.number().gt(0).min(3).max(9),
+  temperaturaAgua: z.number().min(0).max(45),
   dataHora: z.coerce.date(),
 });
 

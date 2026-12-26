@@ -2,7 +2,13 @@ import { projetoIdFromCtx, adminProjectProcedure, projectProcedure, router } fro
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { caixaIdParaQuimica } from "@shared/maturacaoCaixaPrincipal";
+import { erroMedicao } from "@shared/medicaoValidacao";
 import * as db from "../db";
+
+function assertMedicao(input: { ec: number; ph: number; temperaturaAgua?: number | null }) {
+  const erro = erroMedicao(input);
+  if (erro) throw new TRPCError({ code: "BAD_REQUEST", message: erro });
+}
 
 export const medicoesCaixaRouter = router({
   listByCaixa: projectProcedure
@@ -23,6 +29,7 @@ export const medicoesCaixaRouter = router({
       }),
     )
     .mutation(async ({ input, ctx }) => {
+      assertMedicao(input);
       const caixa = await db.getCaixaAguaById(projetoIdFromCtx(ctx), input.caixaAguaId);
       if (!caixa) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Caixa não encontrada" });
@@ -53,6 +60,7 @@ export const medicoesCaixaRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      assertMedicao(input);
       const pid = projetoIdFromCtx(ctx);
       const updated = await db.updateMedicaoCaixa(
         pid,

@@ -9,6 +9,7 @@ import Header from "@/components/Header";
 import { useFazenda } from "@/contexts/FazendaContext";
 import { useProjeto } from "@/contexts/ProjetoContext";
 import { confirmarContextoGravacao, confirmarExclusaoForte } from "@/lib/confirmarProducao";
+import { erroMedicao } from "@shared/medicaoValidacao";
 import { useAgendaModal } from "@/contexts/AgendaModalContext";
 import { FASES_CONFIG, type Fase } from "@/lib/types";
 import {
@@ -335,6 +336,11 @@ export default function BancadaDetail() {
       toast.error("Informe EC, pH e temperatura válidos");
       return;
     }
+    const erroLeitura = erroMedicao({ ec, ph, temperaturaAgua });
+    if (erroLeitura) {
+      toast.error(erroLeitura);
+      return;
+    }
     updateMed.mutate({
       id: editMedicaoId,
       ec,
@@ -372,6 +378,11 @@ export default function BancadaDetail() {
     const ta = parseFloat(String(fd.get("temperaturaAgua") ?? "").replace(",", "."));
     if (!Number.isFinite(ta)) {
       toast.error("Informe a temperatura da água");
+      return;
+    }
+    const erroLeitura = erroMedicao({ ec, ph, temperaturaAgua: ta });
+    if (erroLeitura) {
+      toast.error(erroLeitura);
       return;
     }
     if (

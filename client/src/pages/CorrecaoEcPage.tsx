@@ -264,6 +264,7 @@ export default function CorrecaoEcPage({ publicMode = false }: { publicMode?: bo
   }, [publicMode, publicProjetoId, publicFaixas.data?.projetoId]);
 
   const [faseAlvo, setFaseAlvo] = useState<Fase | null>(null);
+  const [caixaCalcId, setCaixaCalcId] = useState("");
   const [volumeEc, setVolumeEc] = useState("");
   const [ecAtual, setEcAtual] = useState("");
   const [ecAlvo, setEcAlvo] = useState("");
@@ -361,6 +362,28 @@ export default function CorrecaoEcPage({ publicMode = false }: { publicMode?: bo
 
   const configFase: FaseConfig | null = faseAlvo ? fasesConfig[faseAlvo] ?? FASES_CONFIG[faseAlvo] : null;
 
+  const aplicarCaixa = (caixaId: string) => {
+    setCaixaCalcId(caixaId);
+    const caixa = fazendaData.caixasAgua.find((c) => c.id === caixaId);
+    if (!caixa) return;
+    const efetivaId = caixaSlugParaQuimica(caixa);
+    const efetiva = fazendaData.caixasAgua.find((c) => c.id === efetivaId) ?? caixa;
+    aplicarFase(efetiva.fase);
+    if (efetiva.volumeLitros != null && efetiva.volumeLitros > 0) {
+      const volume = formatDecimalForInput(efetiva.volumeLitros, 0);
+      setVolumeEc(volume);
+      setVolumePh(volume);
+    } else {
+      setVolumeEc("");
+      setVolumePh("");
+    }
+    const ultima = ultimaMedicaoPorData(efetiva.medicoes ?? []);
+    if (ultima) {
+      setEcAtual(formatDecimalForInput(ultima.ec, 2));
+      setPhAtual(formatDecimalForInput(ultima.ph, 2));
+    }
+  };
+
   const aplicarFase = (fase: Fase, ponto: "min" | "meio" | "max" = "meio") => {
     const cfg = fasesConfig[fase] ?? FASES_CONFIG[fase];
     setFaseAlvo(fase);
@@ -381,6 +404,7 @@ export default function CorrecaoEcPage({ publicMode = false }: { publicMode?: bo
       aplicarFase(fase);
     }
     if (!caixaId) return;
+    setCaixaCalcId(caixaId);
     const caixa = fazendaData.caixasAgua.find((c) => c.id === caixaId);
     if (!caixa) return;
     const efetivaId = caixaSlugParaQuimica(caixa);
@@ -577,6 +601,9 @@ export default function CorrecaoEcPage({ publicMode = false }: { publicMode?: bo
                 ? "Ferramenta aberta — sem login. Escolha EC, pH ou o preparo das soluções A e B."
                 : "Ferramenta liberada para operadores. Escolha EC, pH ou o preparo das soluções A e B."}
             </p>
+            <p className="mt-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-950">
+              Simulação: o cálculo aparece na tela e não grava medição nem aplicação.
+            </p>
             <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
               <Link href={hrefBpf("tr-fit1")} className="font-medium text-primary hover:underline">
                 FIT-TR-002 Correção EC
@@ -602,6 +629,26 @@ export default function CorrecaoEcPage({ publicMode = false }: { publicMode?: bo
             <CardTitle className="text-base">Fase (faixa alvo cadastrada)</CardTitle>
             <CardDescription>{faixaOrigem.texto}</CardDescription>
           </CardHeader>
+          {!publicMode && fazendaData.caixasAgua.length > 0 ? (
+            <CardContent className="pb-0">
+              <Label className="text-xs">Caixa</Label>
+              <select
+                className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm"
+                value={caixaCalcId}
+                onChange={(e) => aplicarCaixa(e.target.value)}
+              >
+                <option value="">Escolha a caixa para preencher a meta</option>
+                {fazendaData.caixasAgua.map((caixa) => (
+                  <option key={caixa.id} value={caixa.id}>{caixa.nome}</option>
+                ))}
+              </select>
+              {caixaCalcId && !volumeEc ? (
+                <p className="mt-2 text-sm font-medium text-amber-800">
+                  Esta caixa está sem volume cadastrado. Informe o volume em litros antes de calcular a dose.
+                </p>
+              ) : null}
+            </CardContent>
+          ) : null}
           <CardContent className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               {FASES_ORDEM.map((fase) => {
@@ -720,6 +767,11 @@ export default function CorrecaoEcPage({ publicMode = false }: { publicMode?: bo
               </CardContent>
             </Card>
 
+            {!parseOptDecimal(volumeEc) && (ecAtual || ecAlvo) ? (
+              <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-950">
+                Sem volume da caixa a dose não é calculada. Informe os litros.
+              </p>
+            ) : null}
             {resultadoEc ? (
               <Card className="border-cyan-500/30 bg-cyan-500/[0.04]">
                 <CardHeader className="pb-2">
@@ -727,6 +779,9 @@ export default function CorrecaoEcPage({ publicMode = false }: { publicMode?: bo
                     <Droplets className="w-4 h-4 text-cyan-600" />
                     Dose recomendada
                   </CardTitle>
+                  <p className="text-sm text-muted-foreground">
+                    Volume usado: {volumeEc || "—"} L. Aplique o galão A, misture, depois o galão B. Não misture A e B concentrados.
+                  </p>
                   <CardDescription>
                     ΔEC {formatDecimalForInput(resultadoEc.deltaEc, 2)} mS/cm · potência ≈{" "}
                     {formatDecimalForInput(resultadoEc.potenciaMlPorL, 3)} mS por mL/L de cada concentrado
@@ -937,6 +992,7 @@ export default function CorrecaoEcPage({ publicMode = false }: { publicMode?: bo
                           <span className="font-medium">
                             {rotuloAcaoHistorico(entry.acao)} · {formatarQuandoHistorico(entry.em)}
                           </span>
+                          {isAdmin ? (
                           <Button
                             type="button"
                             size="sm"
@@ -949,6 +1005,7 @@ export default function CorrecaoEcPage({ publicMode = false }: { publicMode?: bo
                           >
                             Usar esta versão
                           </Button>
+                          ) : null}
                         </div>
                         <p className="text-muted-foreground leading-snug">{entry.resumo}</p>
                         {entry.autor ? (
@@ -1028,6 +1085,11 @@ export default function CorrecaoEcPage({ publicMode = false }: { publicMode?: bo
               </CardContent>
             </Card>
 
+            {!parseOptDecimal(volumePh) && (phAtual || phAlvo) ? (
+              <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-950">
+                Sem volume da caixa a dose de pH não é calculada. Informe os litros.
+              </p>
+            ) : null}
             {resultadoPh ? (
               resultadoPh.direcao === "subir" && resultadoPh.koh && resultadoPh.koh.mlEstoque > 0 ? (
                 <Card className="border-violet-500/30 bg-violet-500/[0.04]">
