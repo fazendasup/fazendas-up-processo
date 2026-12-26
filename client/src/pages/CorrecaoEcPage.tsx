@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useRole } from "@/hooks/useRole";
 import { useFazenda } from "@/contexts/FazendaContext";
 import { useProjeto } from "@/contexts/ProjetoContext";
 import { formatDecimalForInput, parseOptDecimal } from "@/lib/decimalInput";
@@ -208,6 +209,7 @@ function fmtG(n: number): string {
 
 export default function CorrecaoEcPage({ publicMode = false }: { publicMode?: boolean }) {
   const { user } = useAuth();
+  const { isAdmin } = useRole();
   const { data: fazendaData } = useFazenda();
   const { activeProjetoId, activeProjeto } = useProjeto();
   const [location] = useLocation();
@@ -557,7 +559,7 @@ export default function CorrecaoEcPage({ publicMode = false }: { publicMode?: bo
               </Link>
             </p>
           </div>
-          {!publicMode ? (
+          {!publicMode && isAdmin ? (
             <Button type="button" variant="outline" size="sm" className="gap-1.5 shrink-0" onClick={copiarLinkPublico}>
               <Link2 className="w-3.5 h-3.5" />
               Link público
@@ -794,11 +796,13 @@ export default function CorrecaoEcPage({ publicMode = false }: { publicMode?: bo
                     g/L
                   </CardDescription>
                 </div>
+                {isAdmin ? (
                 <Button variant="outline" size="sm" onClick={() => setMostrarReceita((v) => !v)}>
                   {mostrarReceita ? "Ocultar receita" : "Editar receita"}
                 </Button>
+                ) : null}
               </CardHeader>
-              {mostrarReceita ? (
+              {isAdmin && mostrarReceita ? (
                 <CardContent className="space-y-4">
                   <div className="max-w-xs space-y-1">
                     <Label className="text-xs">Volume de cada galão (L)</Label>
@@ -888,8 +892,9 @@ export default function CorrecaoEcPage({ publicMode = false }: { publicMode?: bo
               <CardContent>
                 {historicoReceita.length === 0 ? (
                   <p className="text-xs text-muted-foreground">
-                    Ainda não há registros. Abra “Editar receita”, altere as massas e salve para começar o
-                    histórico.
+                    {isAdmin
+                      ? "Ainda não há registros. Abra “Editar receita”, altere as massas e salve para começar o histórico."
+                      : "Ainda não há alterações de receita registradas."}
                   </p>
                 ) : (
                   <ul className="space-y-2 max-h-72 overflow-y-auto">
@@ -1172,11 +1177,13 @@ export default function CorrecaoEcPage({ publicMode = false }: { publicMode?: bo
                     / pH
                   </CardDescription>
                 </div>
+                {isAdmin ? (
                 <Button variant="outline" size="sm" onClick={() => setMostrarFatorPh((v) => !v)}>
                   {mostrarFatorPh ? "Ocultar" : "Ajustar fatores"}
                 </Button>
+                ) : null}
               </CardHeader>
-              {mostrarFatorPh ? (
+              {isAdmin && mostrarFatorPh ? (
                 <CardContent className="space-y-4">
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-2 rounded-lg border p-3">
@@ -1283,8 +1290,9 @@ export default function CorrecaoEcPage({ publicMode = false }: { publicMode?: bo
             </div>
 
             <p className="text-[11px] text-muted-foreground leading-relaxed">
-              Quantidades da receita atual (aba Correção EC → Editar receita). Na caixa de cultivo, A e B entram
-              separados e em volumes iguais.
+              {isAdmin
+                ? "Quantidades da receita atual (aba Correção EC → Editar receita). Na caixa de cultivo, A e B entram separados e em volumes iguais."
+                : "Quantidades da receita atual. Na caixa de cultivo, A e B entram separados e em volumes iguais."}
             </p>
           </TabsContent>
         </Tabs>

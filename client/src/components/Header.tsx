@@ -6,7 +6,6 @@ import { lazy, Suspense, useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useFazenda } from "@/contexts/FazendaContext";
 import { useProjeto } from "@/contexts/ProjetoContext";
-import { useFazendaMutations } from "@/hooks/useFazendaMutations";
 import { useRole } from "@/hooks/useRole";
 import { useTheme } from "@/contexts/ThemeContext";
 import { cn } from "@/lib/utils";
@@ -30,7 +29,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   LayoutDashboard,
-  RefreshCcw,
   Download,
   Settings,
   FileDown,
@@ -301,7 +299,6 @@ export default function Header() {
   const [pushDialogOpen, setPushDialogOpen] = useState(false);
   const [location] = useLocation();
   const { exportCSV, backupJSON } = useFazenda();
-  const mutations = useFazendaMutations();
   const { isAdmin, isComercial, canAccessComercial, canAccessProcesso, isLoggedIn } = useRole();
   const { user, logout } = useAuth();
   const {
@@ -311,6 +308,7 @@ export default function Header() {
     switchProjeto,
     isSwitching,
     modulosAtivos,
+    ready: projetoReady,
   } = useProjeto();
   const { data: alertResumo } = trpc.inteligencia.resumo.useQuery(undefined, {
     enabled: Boolean(
@@ -472,21 +470,6 @@ export default function Header() {
     [location, sistemaItems]
   );
 
-  const handleReset = () => {
-    if (
-      window.confirm(
-        "Tem certeza que deseja resetar todos os dados? Esta ação não pode ser desfeita."
-      )
-    ) {
-      mutations.reset.mutate(undefined, {
-        onSuccess: () => {
-          toast.success("Dados resetados! Recriando estrutura...");
-          setTimeout(() => mutations.seed.mutate(), 500);
-        },
-      });
-    }
-  };
-
   const handleLogout = async () => {
     await logout();
     toast.success("Logout realizado!");
@@ -525,8 +508,13 @@ export default function Header() {
           </div>
         </Link>
 
-        {isLoggedIn && activeProjetoId != null && activeProjeto && (
-          <div className="hidden sm:flex shrink-0 items-center gap-2 min-w-0 max-w-[min(28vw,9.5rem)] md:max-w-[min(36vw,12rem)] 2xl:max-w-[min(40vw,14rem)]">
+        {isLoggedIn && !projetoReady ? (
+          <span className="h-8 max-w-[min(11rem,42vw)] truncate rounded-md border border-border/70 bg-muted/25 px-2.5 text-xs font-medium leading-8 text-muted-foreground">
+            Carregando projeto
+          </span>
+        ) : null}
+        {isLoggedIn && projetoReady && activeProjetoId != null && activeProjeto && (
+          <div className="flex shrink-0 items-center gap-2 min-w-0 max-w-[min(42vw,9.5rem)] md:max-w-[min(36vw,12rem)] 2xl:max-w-[min(40vw,14rem)]">
             {projetos.length > 1 ? (
               <Select
                 value={String(activeProjetoId)}
@@ -1140,19 +1128,7 @@ export default function Header() {
                 </>
               )}
 
-              {/* Admin-only actions */}
-              {isAdmin && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem
-                    onClick={handleReset}
-                    className="flex items-center gap-2 text-destructive"
-                  >
-                    <RefreshCcw className="w-4 h-4" />
-                    Resetar Dados
-                  </DropdownMenuItem>
-                </>
-              )}
+              {/* Reset fica só na Configuração, fora do uso diário. */}
 
               {/* Login/Logout */}
               <DropdownMenuSeparator />

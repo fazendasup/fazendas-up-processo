@@ -7,6 +7,8 @@ import Header from '@/components/Header';
 import { useFazenda } from '@/contexts/FazendaContext';
 import { trpc } from '@/lib/trpc';
 import { useRole } from '@/hooks/useRole';
+import { confirmarContextoGravacao, confirmarExclusaoForte } from '@/lib/confirmarProducao';
+import { useProjeto } from '@/contexts/ProjetoContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -138,6 +140,7 @@ export default function PlanejamentoPage() {
   const { data } = useFazenda();
   const isHidroponia = data.projetoTipo === 'hidroponia';
   const { isAdmin, isOperador } = useRole();
+  const { activeProjeto } = useProjeto();
   const podeOperarPlano = isAdmin || isOperador;
   const utils = trpc.useUtils();
 
@@ -360,6 +363,15 @@ export default function PlanejamentoPage() {
 
   function handleCreate() {
     if (!selectedReceita || !calculatedDates || !quantidade) return;
+    if (
+      !confirmarContextoGravacao({
+        projeto: activeProjeto?.nome ?? "Projeto ativo",
+        local: `${(selectedReceita as { variedadeNome?: string }).variedadeNome ?? "Variedade"} · ${quantidade} plantas`,
+        acao: "Criar plano de plantio",
+      })
+    ) {
+      return;
+    }
     const r = selectedReceita as any;
     // Find DB variedade name
     const varNome = r.variedadeNome || variedadeMap.get(r.variedadeId) || 'Variedade';
@@ -498,14 +510,43 @@ export default function PlanejamentoPage() {
   function limparTodosPlanos() {
     const n = planos.length;
     if (n === 0) return;
+    if (!isAdmin) {
+      toast.error("Limpar todos os planos é ação administrativa. Peça ao Adson.");
+      return;
+    }
     if (
-      !confirm(
-        `Remover os ${n} plano(s) de plantio deste projeto?\n\nEsta acção não pode ser desfeita. Depois pode criar um novo plano em «Novo Plano».`,
-      )
+      !confirmarExclusaoForte({
+        tipo: "todos os planos",
+        nome: `${n} plano(s) de ${activeProjeto?.nome ?? "este projeto"}`,
+        consequencia: "Todos os planos deste projeto somem. Não há aprovação separada do Adson neste fluxo.",
+        frase: "APAGAR TODOS OS PLANOS",
+      })
     ) {
       return;
     }
     deleteAllMutation.mutate();
+  }
+
+  function excluirPlano(plano: { id: number; variedadeNome?: string; dataInicioGerminacao?: string | Date }) {
+    if (!isAdmin) {
+      toast.error("Excluir plano é ação administrativa. Peça ao Adson.");
+      return;
+    }
+    const data = plano.dataInicioGerminacao
+      ? new Date(plano.dataInicioGerminacao).toLocaleDateString("pt-BR", { timeZone: "America/Manaus" })
+      : null;
+    if (
+      !confirmarExclusaoForte({
+        tipo: "plano de plantio",
+        nome: plano.variedadeNome ?? `Plano ${plano.id}`,
+        data,
+        consequencia: "O plano some da lista. O histórico de germinação ligado a ele deixa de aparecer.",
+        frase: "EXCLUIR PLANO",
+      })
+    ) {
+      return;
+    }
+    deleteMutation.mutate({ id: plano.id });
   }
 
   return (
@@ -529,18 +570,6 @@ export default function PlanejamentoPage() {
           </div>
           {isAdmin && (
             <div className="flex flex-wrap items-center gap-2 justify-end">
-              {planos.length > 0 && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="gap-2 text-destructive border-destructive/40 hover:bg-destructive/10"
-                  disabled={deleteAllMutation.isPending}
-                  onClick={limparTodosPlanos}
-                >
-                  <Trash2 className="w-4 h-4" />
-                  Limpar todos os planos
-                </Button>
-              )}
               <Button onClick={() => { resetForm(); setShowNewPlan(true); }} className="gap-2">
                 <Plus className="w-4 h-4" />
                 Novo Plano
@@ -844,7 +873,7 @@ export default function PlanejamentoPage() {
                                     <DropdownMenuItem
                                       className="text-destructive focus:text-destructive"
                                       onClick={() => {
-                                        if (confirm('Excluir este plano?')) deleteMutation.mutate({ id: plano.id });
+                                        excluirPlano(plano);
                                       }}
                                     >
                                       <Trash2 className="w-3.5 h-3.5 mr-2" />
@@ -959,7 +988,7 @@ export default function PlanejamentoPage() {
                                   variant="ghost"
                                   className="text-xs text-destructive"
                                   onClick={() => {
-                                    if (confirm('Excluir este plano?')) deleteMutation.mutate({ id: plano.id });
+                                    excluirPlano(plano);
                                   }}
                                 >
                                   <Trash2 className="w-3 h-3" />
@@ -1390,6 +1419,24 @@ export default function PlanejamentoPage() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+        {isAdmin && planos.length > 0 ? (
+          <details className="rounded-lg border border-dashed px-3 py-2 text-sm">
+            <summary className="cursor-pointer font-medium">Área administrativa</summary>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Limpar todos os planos apaga o planejamento deste projeto. Produção não usa esta ação.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              className="mt-2 gap-2 text-destructive border-destructive/40"
+              disabled={deleteAllMutation.isPending}
+              onClick={limparTodosPlanos}
+            >
+              <Trash2 className="w-4 h-4" />
+              Limpar todos os planos
+            </Button>
+          </details>
+        ) : null}
       </main>
     </div>
   );

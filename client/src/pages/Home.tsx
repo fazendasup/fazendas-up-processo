@@ -60,7 +60,7 @@ export default function Home() {
   const { activeProjetoId, activeProjeto, projetos, ready: projetoReady } = useProjeto();
   const isHidroDashboard = Boolean(activeProjetoId && activeProjeto?.tipo === 'hidroponia');
   const isMicroverdesDashboard = Boolean(activeProjetoId && activeProjeto?.tipo === 'microverdes');
-  const { data } = useFazenda();
+  const { data, loading: fazendaLoading } = useFazenda();
   const torresAtivas = data.torres.filter(torreEstaAtivaNoDashboard);
   const torresAtivasIds = new Set(torresAtivas.map((t) => t.id));
   const dataAtiva = {
@@ -130,11 +130,19 @@ export default function Home() {
     return { fase, plantadas, colhidas };
   });
 
+  const aguardandoProjeto = Boolean(user && (!projetoReady || (activeProjetoId != null && !activeProjeto) || fazendaLoading));
+
   return (
     <div className="min-h-screen bg-background">
       <Header />
 
-      {user && projetoReady && (activeProjetoId == null || projetos.length === 0) && (
+      {aguardandoProjeto ? (
+        <div className="container py-10 text-sm text-muted-foreground">
+          Carregando {activeProjeto?.nome ?? "o projeto ativo"}…
+        </div>
+      ) : null}
+
+      {!aguardandoProjeto && user && projetoReady && (activeProjetoId == null || projetos.length === 0) && (
         <div className="container pt-4">
           <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-sm text-amber-950 dark:text-amber-100">
             <p className="font-semibold">Os dados do painel não carregam sem um projeto ativo.</p>
@@ -156,31 +164,35 @@ export default function Home() {
         </div>
       )}
 
-      {user &&
+      {!aguardandoProjeto && user &&
         projetoReady &&
         !isHidroDashboard &&
         !isMicroverdesDashboard &&
         activeProjetoId != null &&
-        projetos.length > 1 &&
         data.torres.length === 0 && (
           <div className="container pt-4">
             <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-sm text-sky-950 dark:text-sky-100">
-              <p className="font-semibold">Painel vazio neste projeto?</p>
+              <p className="font-semibold">
+                {activeProjeto?.nome ?? "Este projeto"} não tem torres cadastradas.
+              </p>
               <p className="mt-1 text-muted-foreground dark:text-sky-100/90">
-                Se já tinha torres e cultivo cadastrados, os dados costumam estar no projeto{" "}
-                <strong>{NOME_PROJETO_FAZENDA_LEGADO}</strong>. No canto superior, abra o seletor de projeto e escolha esse
-                nome, ou vá a{" "}
-                <Link href="/projetos" className="font-medium text-primary underline-offset-2 hover:underline">
-                  Projetos
-                </Link>{" "}
-                e clique em <strong>Entrar</strong> nele. Depois de reiniciar o servidor, o sistema também associa a sua
-                conta a esse projeto automaticamente.
+                O painel está vazio porque este projeto não tem cadastro de torres, não porque a fazenda inteira esteja sem dados.
+                {projetos.length > 1 ? (
+                  <>
+                    {" "}Se o cultivo está em <strong>{NOME_PROJETO_FAZENDA_LEGADO}</strong>, troque o projeto no topo da tela
+                    ou em{" "}
+                    <Link href="/projetos" className="font-medium text-primary underline-offset-2 hover:underline">
+                      Projetos
+                    </Link>
+                    .
+                  </>
+                ) : null}
               </p>
             </div>
         </div>
       )}
 
-      {user && projetoReady && isHidroDashboard ? (
+      {aguardandoProjeto ? null : user && projetoReady && isHidroDashboard ? (
         <HidroponiaDashboard />
       ) : user && projetoReady && isMicroverdesDashboard ? (
         <MicroverdesDashboard />

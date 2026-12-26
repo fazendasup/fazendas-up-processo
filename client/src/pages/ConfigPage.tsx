@@ -1420,11 +1420,11 @@ export default function ConfigPage() {
               </DialogContent>
             </Dialog>
             <Button variant="outline" size="sm" className="text-xs text-destructive" onClick={() => {
-              if (window.confirm('ATENÇÃO: Isso apagará TODOS os dados e recriará a estrutura padrão. Deseja continuar?')) {
-                mutations.reset.mutate();
-                toast.success('Dados resetados! Recarregando...');
-                setTimeout(() => mutations.seed.mutate(), 1000);
-              }
+              const typed = window.prompt('Resetar apaga torres, caixas, ciclos e histórico deste projeto e recria a estrutura padrão.\n\nDigite RESETAR DADOS para confirmar.');
+              if (typed !== 'RESETAR DADOS') return;
+              mutations.reset.mutate();
+              toast.success('Dados resetados! Recarregando...');
+              setTimeout(() => mutations.seed.mutate(), 1000);
             }}>
               Resetar Todos os Dados
             </Button>

@@ -36,6 +36,7 @@ import { useFazendaMutations } from '@/hooks/useFazendaMutations';
 import { useRole } from '@/hooks/useRole';
 import { wrapReadOnlyMutation } from '@/lib/readOnlyMutation';
 import { VISITOR_READONLY_MSG } from '@shared/const';
+import { confirmarContextoGravacao, confirmarExclusaoForte } from '@/lib/confirmarProducao';
 import { hrefBpf } from '@shared/bpfDocumento';
 import { useDbIdResolver } from '@/hooks/useDbIdResolver';
 import PerfilFurosGrid from '@/components/PerfilFurosGrid';
@@ -357,6 +358,15 @@ export default function TorreDetail() {
     const caixaAlvo = caixa ? caixaSlugParaQuimica(caixa) : undefined;
     const caixaDbId = caixaAlvo ? resolver.caixaSlugToId.get(caixaAlvo) : undefined;
     if (!caixaDbId) { toast.error('Caixa d\'água não encontrada'); return; }
+    if (
+      !confirmarContextoGravacao({
+        projeto: activeProjeto?.nome ?? 'Projeto ativo',
+        local: `${torre.nome} · ${caixaAlvo ?? caixa?.nome ?? 'caixa'}`,
+        acao: 'Registrar medição de EC, pH e temperatura',
+      })
+    ) {
+      return;
+    }
 
     mutations.addMedicaoCaixa.mutate({
       caixaAguaId: caixaDbId,
@@ -385,6 +395,15 @@ export default function TorreDetail() {
     const caixaAlvo = caixa ? caixaSlugParaQuimica(caixa) : undefined;
     const caixaDbId = caixaAlvo ? resolver.caixaSlugToId.get(caixaAlvo) : undefined;
     if (!caixaDbId) { toast.error('Caixa d\'água não encontrada'); return; }
+    if (
+      !confirmarContextoGravacao({
+        projeto: activeProjeto?.nome ?? 'Projeto ativo',
+        local: `${torre.nome} · ${caixaAlvo ?? caixa?.nome ?? 'caixa'}`,
+        acao: `Registrar aplicação de ${produto}`,
+      })
+    ) {
+      return;
+    }
 
     mutations.addAplicacaoCaixa.mutate({
       caixaAguaId: caixaDbId,
@@ -1156,6 +1175,15 @@ export default function TorreDetail() {
 
     const andarDbId = resolver.andarFrontIdToDbId.get(andarSelecionado.id);
     if (!andarDbId) return;
+    if (
+      !confirmarContextoGravacao({
+        projeto: activeProjeto?.nome ?? 'Projeto ativo',
+        local: `${torre.nome} · andar ${andarSelecionado.numero}`,
+        acao: `Registrar aplicação de ${produto}`,
+      })
+    ) {
+      return;
+    }
 
     mutations.addAplicacaoAndar.mutate({
       andarId: andarDbId,
@@ -1172,7 +1200,23 @@ export default function TorreDetail() {
   const handleClearAndar = () => {
     if (isReadOnly) return blockReadOnlyAction();
     if (!andarSelecionado) return;
-    if (!window.confirm('Limpar dados deste andar? (variedades, data de entrada, furos/perfis e aplicações)')) return;
+    if (!isAdmin) {
+      toast.error('Limpar andar é ação administrativa. Peça ao Adson.');
+      return;
+    }
+    if (
+      !confirmarExclusaoForte({
+        tipo: 'andar',
+        nome: `${torre.nome} · andar ${andarSelecionado.numero}`,
+        data: andarSelecionado.dataEntrada
+          ? new Date(andarSelecionado.dataEntrada).toLocaleDateString('pt-BR', { timeZone: 'America/Manaus' })
+          : null,
+        consequencia: 'Variedades, data de entrada, furos ou perfis e aplicações deste andar somem.',
+        frase: 'LIMPAR ANDAR',
+      })
+    ) {
+      return;
+    }
 
     const andarDbId = resolver.andarFrontIdToDbId.get(andarSelecionado.id);
     if (!andarDbId) return;
@@ -1731,9 +1775,11 @@ export default function TorreDetail() {
                     <Button variant="outline" className="text-xs gap-1.5 h-9 px-3" disabled={isReadOnly} onClick={() => { setShowMover(true); setMoverTipo('andar'); setMoverDestinoTorre(''); setMoverDestinoAndar(''); setMoverDestinoPerfilIndex(''); }}>
                       <ArrowRightLeft className="w-4 h-4" /> Mover
                     </Button>
+                    {isAdmin ? (
                     <Button variant="ghost" className="text-xs text-destructive h-9 px-3" disabled={isReadOnly} onClick={handleClearAndar}>
                       <Trash2 className="w-4 h-4 mr-1" /> Limpar
                     </Button>
+                    ) : null}
                   </div>
                 </div>
 

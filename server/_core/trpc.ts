@@ -83,7 +83,7 @@ const requireProjetoWritable = t.middleware(async ({ ctx, next, type }) => {
   });
 });
 
-function readProjetoIdFromRequest(req: TrpcContext["req"]): number | undefined {
+export function readProjetoIdFromRequest(req: TrpcContext["req"]): number | undefined {
   const h = req.headers[PROJETO_HEADER] ?? req.headers[PROJETO_HEADER.toLowerCase()];
   const fromHeader = Array.isArray(h) ? h[0] : h;
   if (typeof fromHeader === "string" && fromHeader.trim() !== "") {

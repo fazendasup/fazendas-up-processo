@@ -1,4 +1,4 @@
-import { projetoIdFromCtx, commercialEditorProjectProcedure, projectProcedure, router } from "../_core/trpc";
+import { projetoIdFromCtx, adminProjectProcedure, commercialEditorProjectProcedure, projectProcedure, router } from "../_core/trpc";
 import { z } from "zod";
 import * as db from "../db";
 
@@ -85,7 +85,7 @@ export const ciclosRouter = router({
       });
       return { success: true as const, ajustados };
     }),
-  delete: commercialEditorProjectProcedure
+  delete: adminProjectProcedure
     .input(z.object({ id: z.number() }))
     .mutation(async ({ ctx, input }) => {
       await db.deleteCiclo(projetoIdFromCtx(ctx), input.id);

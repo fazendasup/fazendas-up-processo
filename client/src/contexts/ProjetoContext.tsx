@@ -10,7 +10,7 @@ import React, {
 import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
-import { getActiveProjetoId, setActiveProjetoId } from "@/lib/projeto-header";
+import { escolherProjetoAtivo, getActiveProjetoId, setActiveProjetoId } from "@/lib/projeto-header";
 import type { ModulosProjetoMap } from "@/lib/projetoModulosNav";
 
 /** Espelha `OperationalCounts` no servidor — contagens para ver onde estão torres/ciclos. */
@@ -69,6 +69,11 @@ export function ProjetoProvider({ children }: { children: React.ReactNode }) {
     typeof window !== "undefined" ? getActiveProjetoId() : null,
   );
 
+  const cookieQuery = trpc.projetos.ativoNoCookie.useQuery(undefined, {
+    enabled: Boolean(user),
+    staleTime: 60_000,
+  });
+
   const listQuery = trpc.projetos.list.useQuery(undefined, {
     enabled: Boolean(user),
     staleTime: 60_000,
@@ -124,16 +129,15 @@ export function ProjetoProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     const fromLs = getActiveProjetoId();
-    const idsAtivos = new Set(ativos.map((r) => r.projeto.id));
-    if (fromLs && idsAtivos.has(fromLs)) {
-      setActiveState(fromLs);
-    } else {
-      const next = ativos[0].projeto.id;
-      setActiveProjetoId(next);
-      setActiveState(next);
-      lastSyncedId.current = null;
-    }
-  }, [user, listQuery.isSuccess, listQuery.data]);
+    const idsAtivos = ativos.map((r) => r.projeto.id);
+    /** Sem escolha salva, espera o cookie para não trocar o projeto no recarregar. */
+    if (fromLs == null && !cookieQuery.isFetched) return;
+    const next = escolherProjetoAtivo(fromLs, cookieQuery.data?.projetoId ?? null, idsAtivos);
+    if (next == null) return;
+    if (fromLs !== next) setActiveProjetoId(next);
+    setActiveState(next);
+    if (fromLs !== next) lastSyncedId.current = null;
+  }, [user, listQuery.isSuccess, listQuery.data, cookieQuery.isFetched, cookieQuery.data]);
 
   useEffect(() => {
     if (!user || !listQuery.isSuccess) return;
@@ -162,8 +166,18 @@ export function ProjetoProvider({ children }: { children: React.ReactNode }) {
   const modulosAtivos: ModulosProjetoMap | null =
     activeProjetoId == null ? null : (modulosQuery.data ?? null);
 
-  /** Após o primeiro fetch (sucesso ou erro) para não bloquear o restante da app em loading infinito. */
-  const ready = !user || listQuery.isFetched;
+  /**
+   * Só fica pronto depois da lista e da escolha do projeto.
+   * Evita o Dashboard pintar zeros enquanto o projeto ativo ainda não foi resolvido.
+   */
+  const temProjetoAtivo = projetos.some((p) => p.status === "ativo");
+  const projetoResolvido =
+    !user ||
+    listQuery.isError ||
+    (listQuery.isFetched &&
+      cookieQuery.isFetched &&
+      (!temProjetoAtivo || activeProjeto != null));
+  const ready = projetoResolvido;
 
   const value = useMemo<ProjetoContextValue>(
     () => ({

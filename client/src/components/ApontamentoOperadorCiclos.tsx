@@ -3,6 +3,8 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, Droplets, FlaskConical, Leaf } from "lucide-react";
 import { useFazenda } from "@/contexts/FazendaContext";
+import { useProjeto } from "@/contexts/ProjetoContext";
+import { confirmarContextoGravacao } from "@/lib/confirmarProducao";
 import { useDbIdResolver } from "@/hooks/useDbIdResolver";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
@@ -53,6 +55,7 @@ function fmtBr(ymd: string): string {
  */
 export default function ApontamentoOperadorCiclos() {
   const { data } = useFazenda();
+  const { activeProjeto } = useProjeto();
   const resolver = useDbIdResolver();
   const utils = trpc.useUtils();
   const hoje = hojeYmdSaoPaulo();
@@ -240,6 +243,18 @@ export default function ApontamentoOperadorCiclos() {
       toast.error("Data da aplicação inválida.");
       return;
     }
+    const nomes = caixasSel
+      .map((slug) => data.caixasAgua.find((c) => c.id === slug)?.nome ?? slug)
+      .join(", ");
+    if (
+      !confirmarContextoGravacao({
+        projeto: activeProjeto?.nome ?? "Projeto ativo",
+        local: nomes || "caixas selecionadas",
+        acao: `Registrar aplicação de ${ciclo.nome}`,
+      })
+    ) {
+      return;
+    }
 
     setConfirmOpen(false);
     let ok = 0;
@@ -281,6 +296,16 @@ export default function ApontamentoOperadorCiclos() {
     const dataHora = dateAtLocalNoonFromYmd(dataAplicacaoYmd.trim());
     if (Number.isNaN(dataHora.getTime())) {
       toast.error("Data da aplicação inválida.");
+      return;
+    }
+    const ciclo = data.ciclos.find((c) => c.id === cicloIdFront);
+    if (
+      !confirmarContextoGravacao({
+        projeto: activeProjeto?.nome ?? "Projeto ativo",
+        local: ciclo?.nome ?? "calda foliar",
+        acao: "Registrar calda foliar",
+      })
+    ) {
       return;
     }
     try {

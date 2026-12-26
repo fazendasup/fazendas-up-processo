@@ -14,6 +14,7 @@ import {
   projectProcedure,
   protectedProcedure,
   projetoIdFromCtx,
+  readProjetoIdFromRequest,
   router,
 } from "../_core/trpc";
 import { TRPCError } from "@trpc/server";
@@ -281,6 +282,11 @@ export const projetosRouter = router({
   listUsers: adminProcedure.input(z.object({ projetoId: z.number() })).query(async ({ ctx, input }) => {
     await assertPodeGerenciarProjeto(ctx.user, input.projetoId);
     return db.listProjetoUsers(input.projetoId);
+  }),
+
+  /** Projeto do cookie httpOnly, para o cliente recuperar o contexto quando o armazenamento local está vazio. */
+  ativoNoCookie: protectedProcedure.query(({ ctx }) => {
+    return { projetoId: readProjetoIdFromRequest(ctx.req) ?? null };
   }),
 
   switchActive: protectedProcedure

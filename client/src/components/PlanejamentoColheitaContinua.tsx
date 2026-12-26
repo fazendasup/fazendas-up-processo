@@ -3,6 +3,8 @@
 // ============================================================
 
 import { useFazenda } from '@/contexts/FazendaContext';
+import { useProjeto } from '@/contexts/ProjetoContext';
+import { confirmarContextoGravacao } from '@/lib/confirmarProducao';
 import { useRole } from '@/hooks/useRole';
 import { trpc } from '@/lib/trpc';
 import { Button } from '@/components/ui/button';
@@ -119,6 +121,7 @@ function marcosPrimeiroLote(
 
 export default function PlanejamentoColheitaContinua() {
   const { data: fazenda } = useFazenda();
+  const { activeProjeto } = useProjeto();
   const { isAdmin } = useRole();
   const variedadesQuery = trpc.variedades.list.useQuery();
   const receitasQuery = trpc.receitas.list.useQuery();
@@ -334,6 +337,15 @@ export default function PlanejamentoColheitaContinua() {
   async function gerarPlanos() {
     if (!resultado.okPct) {
       toast.error('A soma dos percentuais deve ser 100%.');
+      return;
+    }
+    if (
+      !confirmarContextoGravacao({
+        projeto: activeProjeto?.nome ?? 'Projeto ativo',
+        local: `${numLotes} lote(s)`,
+        acao: 'Gerar planos de plantio',
+      })
+    ) {
       return;
     }
     const nLotes = Math.max(1, Math.min(52, parseInt(numLotes, 10) || 1));

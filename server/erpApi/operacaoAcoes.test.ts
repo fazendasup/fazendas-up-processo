@@ -43,5 +43,11 @@ describe("API de operação", () => {
     const todos = acaoOperacao("plantio.excluirTodos")!;
     expect(() => exigirConfirmacao(todos, { confirmar: true })).toThrow(/APAGAR TODOS OS PLANOS/);
     expect(() => exigirConfirmacao(todos, { confirmacao: FRASE_EXCLUIR_PLANOS })).not.toThrow();
+    const ciclo = acaoOperacao("ciclos.excluir")!;
+    expect(() => exigirConfirmacao(ciclo, { confirmar: true })).toThrow(/EXCLUIR CICLO/);
+    expect(() => exigirConfirmacao(ciclo, { confirmacao: "EXCLUIR CICLO" })).not.toThrow();
+    const plano = acaoOperacao("plantio.excluir")!;
+    expect(() => exigirConfirmacao(plano, { confirmar: true })).toThrow(/EXCLUIR PLANO/);
+    expect(() => exigirConfirmacao(plano, { confirmacao: "EXCLUIR PLANO" })).not.toThrow();
   });
 });

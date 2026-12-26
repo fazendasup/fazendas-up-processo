@@ -3,6 +3,7 @@
 
 import Header from '@/components/Header';
 import { useFazenda } from '@/contexts/FazendaContext';
+import { useProjeto } from '@/contexts/ProjetoContext';
 import type { CicloAplicacao, Fase } from '@/lib/types';
 import { FASES_CONFIG, torreEstaAtivaNoDashboard } from '@/lib/types';
 
@@ -35,6 +36,8 @@ import {
   type ProdutoSolucaoId,
 } from '@/data/cicloFases14d';
 import { useFazendaMutations } from '@/hooks/useFazendaMutations';
+import { useRole } from '@/hooks/useRole';
+import { confirmarContextoGravacao, confirmarExclusaoForte } from '@/lib/confirmarProducao';
 import { useDbIdResolver } from '@/hooks/useDbIdResolver';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -147,6 +150,8 @@ function caixasNaSequencia<T extends { id: string; nome: string; fase: Fase }>(
 
 export default function CiclosPage() {
   const { data } = useFazenda();
+  const { activeProjeto } = useProjeto();
+  const { isAdmin } = useRole();
   const isHidroponia = data.projetoTipo === 'hidroponia';
   const mutations = useFazendaMutations();
   const resolver = useDbIdResolver();
@@ -542,12 +547,20 @@ export default function CiclosPage() {
   };
 
   const handleDelete = (id: string) => {
+    if (!isAdmin) {
+      toast.error('Excluir ciclo é ação administrativa. Peça ao Adson. Prefira desativar para manter o histórico.');
+      return;
+    }
     const ciclo = data.ciclos.find((c) => c.id === id);
     const nome = ciclo?.nome ?? 'este ciclo';
     if (
-      !window.confirm(
-        `Excluir "${nome}"? Prefira desativar (botão liga/desliga) para manter o histórico. Excluir remove o cadastro do ciclo.`,
-      )
+      !confirmarExclusaoForte({
+        tipo: 'ciclo',
+        nome,
+        data: ciclo?.ultimaExecucao ? new Date(ciclo.ultimaExecucao).toLocaleDateString('pt-BR', { timeZone: 'America/Manaus' }) : null,
+        consequencia: 'O cadastro do ciclo some. Prefira desativar para manter o histórico. Esta exclusão não tem aprovação separada do Adson.',
+        frase: 'EXCLUIR CICLO',
+      })
     ) {
       return;
     }
@@ -589,6 +602,16 @@ export default function CiclosPage() {
     const ultimaExecucao = dateAtLocalNoonFromYmd(feitoDataYmd.trim());
     if (Number.isNaN(ultimaExecucao.getTime())) {
       toast.error('Data inválida');
+      return;
+    }
+    const cicloFeito = data.ciclos.find((c) => c.id === feitoDialogId);
+    if (
+      !confirmarContextoGravacao({
+        projeto: activeProjeto?.nome ?? 'Projeto ativo',
+        local: cicloFeito?.nome ?? 'Ciclo',
+        acao: 'Marcar aplicação como feita',
+      })
+    ) {
       return;
     }
     mutations.marcarCicloExecutado.mutate(
@@ -748,7 +771,7 @@ export default function CiclosPage() {
                     .map((id) => data.caixasAgua.find((c) => c.id === id)?.nome)
                     .filter(Boolean)
                     .join(', ')}
-                  onDelete={handleDelete}
+                  onDelete={isAdmin ? handleDelete : undefined}
                   onToggle={handleToggle}
                   onExecutar={abrirMarcarFeito}
                   onEdit={handleEditCiclo}
@@ -1380,7 +1403,7 @@ function CicloItem({
   ciclo: CicloAplicacao;
   pendente: boolean;
   todosCiclos?: CicloAplicacao[];
-  onDelete: (id: string) => void;
+  onDelete?: (id: string) => void;
   onToggle: (id: string) => void;
   onExecutar: (id: string) => void;
   onEdit?: (id: string) => void;
@@ -1483,9 +1506,11 @@ function CicloItem({
           <Power className={`w-3.5 h-3.5 ${ciclo.ativo ? 'text-emerald-600 dark:text-emerald-400' : ''}`} />
           {ciclo.ativo ? 'Desativar' : 'Ativar'}
         </Button>
+        {onDelete ? (
         <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => onDelete(ciclo.id)} title="Excluir cadastro (prefira desativar)">
           <Trash2 className="w-3.5 h-3.5" />
         </Button>
+        ) : null}
       </div>
     </motion.div>
   );

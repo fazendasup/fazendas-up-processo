@@ -10,6 +10,8 @@ import {
   Plus,
 } from "lucide-react";
 import { useFazenda } from "@/contexts/FazendaContext";
+import { useProjeto } from "@/contexts/ProjetoContext";
+import { confirmarContextoGravacao } from "@/lib/confirmarProducao";
 import { useDbIdResolver } from "@/hooks/useDbIdResolver";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
@@ -56,6 +58,7 @@ function ultimaAplicacaoYmd(ciclo: CicloAplicacao, caixaSlug: string | undefined
  */
 export default function CiclosTorresPainel() {
   const { data } = useFazenda();
+  const { activeProjeto } = useProjeto();
   const resolver = useDbIdResolver();
   const utils = trpc.useUtils();
   const aplicarCaixa = trpc.ciclos.aplicarNaCaixa.useMutation();
@@ -179,6 +182,16 @@ export default function CiclosTorresPainel() {
     const dataHora = dateAtLocalNoonFromYmd(dataAplicacaoYmd.trim());
     if (Number.isNaN(dataHora.getTime())) {
       toast.error("Data da aplicação inválida.");
+      return;
+    }
+    const caixa = data.caixasAgua.find((c) => c.id === torreFoco.caixaAguaId);
+    if (
+      !confirmarContextoGravacao({
+        projeto: activeProjeto?.nome ?? "Projeto ativo",
+        local: `${torreFoco.nome}${caixa ? ` · ${caixa.nome}` : ""}`,
+        acao: `Registrar aplicação ${ciclo.nome}`,
+      })
+    ) {
       return;
     }
 

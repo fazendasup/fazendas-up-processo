@@ -1,4 +1,7 @@
 import Header from "@/components/Header";
+import { useProjeto } from "@/contexts/ProjetoContext";
+import { useRole } from "@/hooks/useRole";
+import { confirmarContextoGravacao, confirmarExclusaoForte } from "@/lib/confirmarProducao";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -213,6 +216,8 @@ function FormNovaVariedade({
 }
 
 function TesteDetalhe({ slug }: { slug: string }) {
+  const { activeProjeto } = useProjeto();
+  const { isAdmin } = useRole();
   const utils = trpc.useUtils();
   const q = trpc.testes.bySlug.useQuery({ slug });
   const updateParcela = trpc.testes.updateParcela.useMutation({
@@ -545,6 +550,15 @@ function TesteDetalhe({ slug }: { slug: string }) {
               toast.error("Informe a dosagem em ml/L");
               return;
             }
+            if (
+              !confirmarContextoGravacao({
+                projeto: activeProjeto?.nome ?? "Projeto ativo",
+                local: teste.titulo ?? "Teste",
+                acao: "Registrar dosagem",
+              })
+            ) {
+              return;
+            }
             registrar.mutate({
               testeId: teste.id,
               cultura: culturaDose,
@@ -837,19 +851,31 @@ function TesteDetalhe({ slug }: { slug: string }) {
                     </p>
                   ) : null}
                 </div>
+                {isAdmin ? (
                 <Button
                   type="button"
                   size="icon"
                   variant="ghost"
                   className="h-8 w-8 text-muted-foreground hover:text-destructive"
                   onClick={() => {
-                    if (confirm("Remover este registro de dosagem?")) {
+                    if (
+                      confirmarExclusaoForte({
+                        tipo: "dosagem",
+                        nome: teste.titulo ?? "Teste",
+                        data: d.dataAplicacao
+                          ? new Date(d.dataAplicacao).toLocaleDateString("pt-BR", { timeZone: "America/Manaus" })
+                          : null,
+                        consequencia: "O registro de dosagem some do teste.",
+                        frase: "EXCLUIR DOSAGEM",
+                      })
+                    ) {
                       deleteDosagem.mutate({ id: d.id });
                     }
                   }}
                 >
                   <Trash2 className="h-4 w-4" />
                 </Button>
+                ) : null}
               </li>
             ))}
           </ul>

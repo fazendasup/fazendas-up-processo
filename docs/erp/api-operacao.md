@@ -14,7 +14,7 @@ Páginas: Dashboard, Ciclos, Testes, Correção EC/pH, Plantio, Perdas processam
 - Projeto: header `x-projeto-id`. Sem ele, usa o projeto comercial principal.
 - Sem a chave ou o usuário, a API responde `503`. Chave errada: `401`.
 - Só as ações do catálogo existem. Não há rota genérica para qualquer procedimento.
-- Exclusões e limpezas exigem `"confirmar": true`. Apagar todos os planos exige `"confirmacao": "APAGAR TODOS OS PLANOS"`.
+- Exclusões e limpezas exigem `"confirmar": true`. Ciclo exige `"confirmacao": "EXCLUIR CICLO"`. Um plano exige `"EXCLUIR PLANO"`. Apagar todos os planos exige `"APAGAR TODOS OS PLANOS"`. Nessas três ações, `confirmar: true` sozinho não basta.
 - Toda edição fica em `erp_operacao_api_log`. O agente pode enviar o pedido original em `X-Agente-Pedido`.
 - Limite: 60 requisições/min (`ERP_OPERACAO_API_RATE_LIMIT_PER_MINUTE`).
 

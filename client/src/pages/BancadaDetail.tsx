@@ -7,6 +7,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "wouter";
 import Header from "@/components/Header";
 import { useFazenda } from "@/contexts/FazendaContext";
+import { useProjeto } from "@/contexts/ProjetoContext";
+import { confirmarContextoGravacao, confirmarExclusaoForte } from "@/lib/confirmarProducao";
 import { useAgendaModal } from "@/contexts/AgendaModalContext";
 import { FASES_CONFIG, type Fase } from "@/lib/types";
 import {
@@ -78,6 +80,7 @@ export default function BancadaDetail() {
   const { id } = useParams<{ id: string }>();
   const bancadaId = Number(id);
   const { data } = useFazenda();
+  const { activeProjeto } = useProjeto();
   const { openAgenda } = useAgendaModal();
   const resolver = useDbIdResolver();
   const { isAdmin } = useRole();
@@ -362,6 +365,15 @@ export default function BancadaDetail() {
       toast.error("Informe a temperatura da água");
       return;
     }
+    if (
+      !confirmarContextoGravacao({
+        projeto: activeProjeto?.nome ?? "Projeto ativo",
+        local: b?.nome ?? "Bancada",
+        acao: "Registrar medição de EC, pH e temperatura",
+      })
+    ) {
+      return;
+    }
     const um = parseFloat(fd.get("umidade") as string);
     createMed.mutate({
       bancadaId,
@@ -385,6 +397,15 @@ export default function BancadaDetail() {
     const quantidade = quantidadeRaw ? parseFloat(quantidadeRaw.replace(",", ".")) : undefined;
     if (!tipoAplicacao || !produto) {
       toast.error("Tipo e produto são obrigatórios");
+      return;
+    }
+    if (
+      !confirmarContextoGravacao({
+        projeto: activeProjeto?.nome ?? "Projeto ativo",
+        local: b?.nome ?? "Bancada",
+        acao: `Registrar aplicação de ${produto}`,
+      })
+    ) {
       return;
     }
     createApl.mutate({
@@ -1042,17 +1063,32 @@ export default function BancadaDetail() {
                               <Pencil className="w-4 h-4" />
                             </button>
                           )}
+                          {isAdmin ? (
                           <button
                             type="button"
-                            onClick={() =>
-                              item.kind === "medicao"
-                                ? deleteMed.mutate({ id: item.id })
-                                : deleteApl.mutate({ id: item.id })
-                            }
+                            onClick={() => {
+                              const quando = item.row && "createdAt" in item.row && item.row.createdAt
+                                ? new Date(item.row.createdAt as unknown as string).toLocaleDateString("pt-BR", { timeZone: "America/Manaus" })
+                                : null;
+                              if (
+                                !confirmarExclusaoForte({
+                                  tipo: item.kind === "medicao" ? "medição" : "aplicação",
+                                  nome: b?.nome ?? "Bancada",
+                                  data: quando,
+                                  consequencia: "O registro some do histórico desta bancada.",
+                                  frase: item.kind === "medicao" ? "EXCLUIR MEDICAO" : "EXCLUIR APLICACAO",
+                                })
+                              ) {
+                                return;
+                              }
+                              if (item.kind === "medicao") deleteMed.mutate({ id: item.id });
+                              else deleteApl.mutate({ id: item.id });
+                            }}
                             className="text-muted-foreground hover:text-destructive p-2 min-w-[36px] min-h-[36px] flex items-center justify-center"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
+                          ) : null}
                         </div>
                       )}
                     </div>

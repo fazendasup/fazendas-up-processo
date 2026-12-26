@@ -31,7 +31,7 @@ export function FazendaProvider({ children }: { children: React.ReactNode }) {
   const { activeProjetoId, ready: projetoReady } = useProjeto();
   const loadEnabled = Boolean(user && activeProjetoId && projetoReady);
 
-  const { data: rawData, isLoading, error, refetch } = trpc.fazenda.loadAll.useQuery(undefined, {
+  const { data: rawData, isLoading, isFetched, error, refetch } = trpc.fazenda.loadAll.useQuery(undefined, {
     enabled: loadEnabled,
     staleTime: 60_000,
     /**
@@ -130,7 +130,7 @@ export function FazendaProvider({ children }: { children: React.ReactNode }) {
 
   const contextValue = useMemo(() => ({
     data: mergedData,
-    loading: isLoading,
+    loading: Boolean(user) && (!projetoReady || (loadEnabled && (isLoading || (!isFetched && !error)))),
     error,
     refetch,
     updateData,
@@ -138,7 +138,7 @@ export function FazendaProvider({ children }: { children: React.ReactNode }) {
     exportCSV,
     backupJSON,
     importJSON,
-  }), [mergedData, isLoading, error, refetch, updateData, resetData, exportCSV, backupJSON, importJSON]);
+  }), [mergedData, isLoading, isFetched, error, refetch, updateData, resetData, exportCSV, backupJSON, importJSON, user, projetoReady, loadEnabled]);
 
   return (
     <FazendaContext.Provider value={contextValue}>

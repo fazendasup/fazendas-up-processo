@@ -175,13 +175,22 @@ export function reviverDatas(valor: unknown, chave = ""): unknown {
 export class ConfirmacaoObrigatoria extends Error {}
 
 export const FRASE_EXCLUIR_PLANOS = "APAGAR TODOS OS PLANOS";
+export const FRASE_EXCLUIR_PLANO = "EXCLUIR PLANO";
+export const FRASE_EXCLUIR_CICLO = "EXCLUIR CICLO";
 
-/** Exclusões só seguem com confirmar=true. Apagar todos os planos exige a frase. */
+const FRASE_POR_ACAO: Record<string, string> = {
+  "plantio.excluirTodos": FRASE_EXCLUIR_PLANOS,
+  "plantio.excluir": FRASE_EXCLUIR_PLANO,
+  "ciclos.excluir": FRASE_EXCLUIR_CICLO,
+};
+
+/** Exclusões só seguem com confirmação. Ciclo e plantio exigem a frase administrativa. */
 export function exigirConfirmacao(acaoItem: AcaoOperacao, corpo: { confirmar?: unknown; confirmacao?: unknown }): void {
   if (!acaoItem.destrutiva) return;
-  if (acaoItem.id === "plantio.excluirTodos") {
-    if (corpo.confirmacao !== FRASE_EXCLUIR_PLANOS) {
-      throw new ConfirmacaoObrigatoria(`Para excluir todos os planos envie confirmacao: "${FRASE_EXCLUIR_PLANOS}".`);
+  const frase = FRASE_POR_ACAO[acaoItem.id];
+  if (frase) {
+    if (corpo.confirmacao !== frase) {
+      throw new ConfirmacaoObrigatoria(`Exclusão de ciclo ou plantio exige confirmação administrativa. Envie confirmacao: "${frase}".`);
     }
     return;
   }

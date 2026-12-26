@@ -5,6 +5,9 @@
 
 import Header from '@/components/Header';
 import { useFazenda } from '@/contexts/FazendaContext';
+import { useProjeto } from '@/contexts/ProjetoContext';
+import { useRole } from '@/hooks/useRole';
+import { confirmarContextoGravacao, confirmarExclusaoForte } from '@/lib/confirmarProducao';
 import type { Manutencao } from '@/lib/types';
 import { MANUTENCAO_TIPOS, MANUTENCAO_TIPOS_HIDROPONIA, labelTipoManutencao } from '@/lib/types';
 import { formatarData } from '@/lib/utils-farm';
@@ -30,6 +33,8 @@ import { motion } from 'framer-motion';
 
 export default function ManutencaoPage() {
   const { data } = useFazenda();
+  const { activeProjeto } = useProjeto();
+  const { isAdmin } = useRole();
   const mutations = useFazendaMutations();
   const resolver = useDbIdResolver();
   const [showForm, setShowForm] = useState(false);
@@ -73,6 +78,27 @@ export default function ManutencaoPage() {
       toast.error('Preencha todos os campos obrigatórios');
       return;
     }
+    if (isHidroponia && !bancadaId) {
+      toast.error('Selecione a bancada');
+      return;
+    }
+    if (!isHidroponia && !torreId) {
+      toast.error('Selecione a torre');
+      return;
+    }
+
+    const local = isHidroponia
+      ? (bancadas.find((b) => String(b.id) === bancadaId)?.nome ?? 'Bancada')
+      : (data.torres.find((t) => t.id === torreId)?.nome ?? 'Torre');
+    if (
+      !confirmarContextoGravacao({
+        projeto: activeProjeto?.nome ?? 'Projeto ativo',
+        local,
+        acao: 'Registrar manutenção',
+      })
+    ) {
+      return;
+    }
 
     const base = {
       tipo,
@@ -82,10 +108,6 @@ export default function ManutencaoPage() {
     };
 
     if (isHidroponia) {
-      if (!bancadaId) {
-        toast.error('Selecione a bancada');
-        return;
-      }
       mutations.createManutencao.mutate({
         ...base,
         bancadaId: Number(bancadaId),
@@ -93,10 +115,6 @@ export default function ManutencaoPage() {
     } else {
       const andarNumero = parseInt(fd.get('andarNumero') as string) || undefined;
       const lampadaIndex = parseInt(fd.get('lampadaIndex') as string);
-      if (!torreId) {
-        toast.error('Selecione a torre');
-        return;
-      }
       const torreDbId = resolver.torreSlugToId.get(torreId);
       if (!torreDbId) { toast.error('Torre não encontrada'); return; }
       mutations.createManutencao.mutate({
@@ -133,7 +151,24 @@ export default function ManutencaoPage() {
   };
 
   const handleDelete = (id: string) => {
-    if (!window.confirm('Excluir esta manutenção?')) return;
+    if (!isAdmin) {
+      toast.error('Excluir manutenção é ação administrativa. Peça ao Adson.');
+      return;
+    }
+    const item = data.manutencoes.find((m) => m.id === id);
+    if (
+      !confirmarExclusaoForte({
+        tipo: 'manutenção',
+        nome: item ? `${nomeUnidade(item)} · ${item.descricao}` : 'esta manutenção',
+        data: item?.dataAbertura
+          ? new Date(item.dataAbertura).toLocaleDateString('pt-BR', { timeZone: 'America/Manaus' })
+          : null,
+        consequencia: 'O registro de manutenção some da lista.',
+        frase: 'EXCLUIR MANUTENCAO',
+      })
+    ) {
+      return;
+    }
     const dbId = resolver.manutencaoFrontIdToDbId.get(id);
     if (!dbId) return;
     mutations.deleteManutencao.mutate({ id: dbId });
@@ -274,7 +309,7 @@ export default function ManutencaoPage() {
                 unidade={nomeUnidade(m)}
                 onIniciar={handleIniciar}
                 onConcluir={(id) => setShowConcluir(id)}
-                onDelete={handleDelete}
+                onDelete={isAdmin ? handleDelete : undefined}
               />
             ))}
           </Section>
@@ -289,7 +324,7 @@ export default function ManutencaoPage() {
                 m={m}
                 unidade={nomeUnidade(m)}
                 onConcluir={(id) => setShowConcluir(id)}
-                onDelete={handleDelete}
+                onDelete={isAdmin ? handleDelete : undefined}
               />
             ))}
           </Section>
@@ -304,7 +339,7 @@ export default function ManutencaoPage() {
             </div>
           ) : (
             concluidas.slice(0, 20).map((m) => (
-              <ManutencaoCard key={m.id} m={m} unidade={nomeUnidade(m)} onDelete={handleDelete} />
+              <ManutencaoCard key={m.id} m={m} unidade={nomeUnidade(m)} onDelete={isAdmin ? handleDelete : undefined} />
             ))
           )}
         </Section>
@@ -364,7 +399,7 @@ function ManutencaoCard({
   unidade: string;
   onIniciar?: (id: string) => void;
   onConcluir?: (id: string) => void;
-  onDelete: (id: string) => void;
+  onDelete?: (id: string) => void;
 }) {
   const tipoLabel = labelTipoManutencao(m.tipo);
   const hoje = new Date();
@@ -422,9 +457,11 @@ function ManutencaoCard({
               <CheckCircle2 className="w-3 h-3" /> Concluir
             </Button>
           )}
+          {onDelete ? (
           <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => onDelete(m.id)}>
             <Trash2 className="w-3 h-3" />
           </Button>
+          ) : null}
         </div>
       </div>
     </motion.div>
