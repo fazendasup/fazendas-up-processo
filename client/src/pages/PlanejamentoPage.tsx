@@ -61,6 +61,16 @@ import {
   exibirContagemGerminacaoNoTransplantioVegOuMat,
   resumoOperacaoPlano,
 } from '@/lib/planosPlantioOperacao';
+import {
+  PAGINA_PLANTIO,
+  dataMuitoDistante,
+  hojeYmdManaus,
+  pendenciasPlanejamento,
+  planoCombinaBusca,
+  planoFuturoDistante,
+  planoNaSemana,
+  responsavelDoPlano,
+} from '@/lib/plantioLista';
 
 type PlanoStatus = 'planejado' | 'em_germinacao' | 'em_producao' | 'colhido' | 'cancelado';
 
@@ -124,22 +134,40 @@ function parseDateInput(value: string): Date {
   return new Date(`${value}T12:00:00`);
 }
 
-type AgendaFilter = 'prioridade' | 'atrasados' | 'hoje' | 'operacionais' | 'todos';
+type AgendaFilter = 'semana' | 'futuros' | 'pendencias' | 'prioridade' | 'atrasados' | 'hoje' | 'operacionais' | 'todos';
 
 function agendaFilterFromStorage(): AgendaFilter {
   try {
-    const v = localStorage.getItem('planejamento_lista_agenda');
-    if (v === 'prioridade' || v === 'atrasados' || v === 'hoje' || v === 'operacionais' || v === 'todos') return v;
+    const v = localStorage.getItem('planejamento_lista_agenda_v2');
+    if (
+      v === 'semana' ||
+      v === 'futuros' ||
+      v === 'pendencias' ||
+      v === 'prioridade' ||
+      v === 'atrasados' ||
+      v === 'hoje' ||
+      v === 'operacionais' ||
+      v === 'todos'
+    ) {
+      return v;
+    }
   } catch {
     /* ignore */
   }
-  return 'operacionais';
+  return 'semana';
+}
+
+function confirmarDataDistante(ymd: string): boolean {
+  if (!dataMuitoDistante(ymd, hojeYmdManaus())) return true;
+  const br = ymd.split('-').reverse().join('/');
+  return window.confirm(`A data ${br} está longe do calendário atual. Confirma que o ano está certo?`);
 }
 
 export default function PlanejamentoPage() {
   const { data } = useFazenda();
   const isHidroponia = data.projetoTipo === 'hidroponia';
-  const { isAdmin, isOperador } = useRole();
+  const { isAdmin, isOperador, user } = useRole();
+  const rawFazenda = trpc.fazenda.loadAll.useQuery(undefined, { staleTime: 5000 });
   const { activeProjeto } = useProjeto();
   const podeOperarPlano = isAdmin || isOperador;
   const utils = trpc.useUtils();
@@ -187,6 +215,16 @@ export default function PlanejamentoPage() {
       utils.fazenda.loadAll.invalidate();
       const n = (res as { removed?: number }).removed ?? 0;
       toast.success(n === 0 ? 'Nenhum plano para remover.' : `${n} plano(s) removido(s). Pode cadastrar um novo calendário.`);
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const definirExecucaoMutation = trpc.planosPlantio.definirExecucao.useMutation({
+    onSuccess: () => {
+      utils.planosPlantio.list.invalidate();
+      utils.fazenda.loadAll.invalidate();
+      toast.success('Plano virou tarefa com torre, andar, pessoa e data.');
+      setPlanoExecucao(null);
     },
     onError: (err) => toast.error(err.message),
   });
@@ -246,6 +284,13 @@ export default function PlanejamentoPage() {
   const [observacoes, setObservacoes] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [agendaFilter, setAgendaFilter] = useState<AgendaFilter>(agendaFilterFromStorage);
+  const [buscaPlano, setBuscaPlano] = useState('');
+  const [paginaPlanos, setPaginaPlanos] = useState(1);
+  const [planoExecucao, setPlanoExecucao] = useState<any | null>(null);
+  const [execTorreId, setExecTorreId] = useState('');
+  const [execAndarId, setExecAndarId] = useState('');
+  const [execResponsavel, setExecResponsavel] = useState('');
+  const [execData, setExecData] = useState('');
   const [bulkVariedade, setBulkVariedade] = useState<{
     variedadeId: number;
     variedadeNome: string;
@@ -296,7 +341,7 @@ export default function PlanejamentoPage() {
 
   useEffect(() => {
     try {
-      localStorage.setItem('planejamento_lista_agenda', agendaFilter);
+      localStorage.setItem('planejamento_lista_agenda_v2', agendaFilter);
     } catch {
       /* ignore */
     }
@@ -314,15 +359,6 @@ export default function PlanejamentoPage() {
     setAgendaFilter('todos');
     setStatusFilter('all');
   }, [isHidroponia]);
-
-  useEffect(() => {
-    const planoId = new URLSearchParams(window.location.search).get('plano');
-    if (!planoId || planosQuery.isLoading) return;
-    const timer = window.setTimeout(() => {
-      document.getElementById(`plano-${planoId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [planosQuery.isLoading, planosQuery.data]);
 
   const selectedReceita = useMemo(() => {
     if (!selectedReceitaId) return null;
@@ -378,6 +414,8 @@ export default function PlanejamentoPage() {
 
   function handleCreate() {
     if (!selectedReceita || !calculatedDates || !quantidade) return;
+    const colheitaYmd = toDateInputValue(calculatedDates.colheita);
+    if (!confirmarDataDistante(colheitaYmd)) return;
     if (
       !confirmarContextoGravacao({
         projeto: activeProjeto?.nome ?? "Projeto ativo",
@@ -437,6 +475,8 @@ export default function PlanejamentoPage() {
       toast.error('Preencha quantidade e todas as datas');
       return;
     }
+    const datasEdit = [editDataInicio, editDataMudas, editDataVeg, editDataMat, editDataColheita];
+    if (datasEdit.some((ymd) => !confirmarDataDistante(ymd))) return;
     updateMutation.mutate({
       id: editingPlano.id,
       quantidadePlantas: Number(editQuantidade),
@@ -469,6 +509,24 @@ export default function PlanejamentoPage() {
       list = list.filter((p: any) => isPlanoMarcoHoje(p, hojeYmd));
     } else if (agendaFilter === 'operacionais') {
       list = list.filter((p: any) => isPlanoOperacional(p));
+    } else if (agendaFilter === 'semana') {
+      list = list.filter((p: any) => planoNaSemana(p, hojeYmdManaus()));
+    } else if (agendaFilter === 'futuros') {
+      list = list.filter((p: any) => planoFuturoDistante(p, hojeYmdManaus()));
+    } else if (agendaFilter === 'pendencias') {
+      list = list.filter((p: any) => pendenciasPlanejamento(p).length > 0);
+    }
+
+    if (buscaPlano.trim()) {
+      const torresRaw = rawFazenda.data?.torres ?? [];
+      list = list.filter((p: any) => {
+        const torre = torresRaw.find((t: any) => t.id === p.torreDestinoId);
+        const andar = (rawFazenda.data?.andares ?? []).find((a: any) => a.id === p.andarDestinoId);
+        return planoCombinaBusca(p, buscaPlano, [
+          torre?.nome ?? '',
+          andar ? `andar ${andar.numero}` : '',
+        ]);
+      });
     }
 
     const sorted = [...list].sort((a: any, b: any) => {
@@ -486,7 +544,32 @@ export default function PlanejamentoPage() {
     });
 
     return sorted;
-  }, [planos, statusFilter, agendaFilter]);
+  }, [planos, statusFilter, agendaFilter, buscaPlano, rawFazenda.data]);
+
+  const planosPagina = useMemo(() => {
+    const inicio = (paginaPlanos - 1) * PAGINA_PLANTIO;
+    return filteredPlanos.slice(inicio, inicio + PAGINA_PLANTIO);
+  }, [filteredPlanos, paginaPlanos]);
+  const totalPaginas = Math.max(1, Math.ceil(filteredPlanos.length / PAGINA_PLANTIO));
+
+  useEffect(() => {
+    setPaginaPlanos(1);
+  }, [agendaFilter, statusFilter, buscaPlano]);
+
+  useEffect(() => {
+    if (paginaPlanos > totalPaginas) setPaginaPlanos(totalPaginas);
+  }, [paginaPlanos, totalPaginas]);
+
+  useEffect(() => {
+    const planoId = new URLSearchParams(window.location.search).get('plano');
+    if (!planoId || planosQuery.isLoading) return;
+    const indice = filteredPlanos.findIndex((p: any) => String(p.id) === planoId);
+    if (indice >= 0) setPaginaPlanos(Math.floor(indice / PAGINA_PLANTIO) + 1);
+    const timer = window.setTimeout(() => {
+      document.getElementById(`plano-${planoId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [planosQuery.isLoading, planosQuery.data, filteredPlanos]);
 
   function countPlanosAtivosVariedade(variedadeId: number): number {
     return planos.filter(
@@ -645,13 +728,23 @@ export default function PlanejamentoPage() {
                   <SelectValue placeholder="Foco da lista" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="operacionais">Todos em andamento (padrão — inclui futuros)</SelectItem>
+                  <SelectItem value="semana">Esta semana</SelectItem>
+                  <SelectItem value="pendencias">Pendências de planejamento</SelectItem>
+                  <SelectItem value="futuros">Futuros distantes</SelectItem>
+                  <SelectItem value="operacionais">Todos em andamento</SelectItem>
                   <SelectItem value="prioridade">Só urgência: atrasados ou marcos hoje</SelectItem>
                   <SelectItem value="atrasados">Só atrasados (colheita passou)</SelectItem>
                   <SelectItem value="hoje">Só marcos no dia de hoje</SelectItem>
                   <SelectItem value="todos">Todos os planos (inclui colhidos)</SelectItem>
                 </SelectContent>
               </Select>
+              <Input
+                value={buscaPlano}
+                onChange={(e) => setBuscaPlano(e.target.value)}
+                placeholder="Buscar variedade, receita, torre, andar, status ou data"
+                className="w-full sm:max-w-sm"
+                aria-label="Buscar planos"
+              />
               <Select value={statusFilter} onValueChange={setStatusFilter}>
                 <SelectTrigger className="w-full sm:w-48">
                   <SelectValue placeholder="Filtrar por status" />
@@ -708,8 +801,7 @@ export default function PlanejamentoPage() {
                   {planos.length > 0 && (
                     <p className="text-xs text-muted-foreground mt-2 max-w-md mx-auto">
                       Existem <strong>{planos.length}</strong> plano(s) cadastrados; nenhum corresponde aos filtros atuais.
-                      Para ver futuros e editar/excluir, use em geral <strong>Todos os status</strong> +{' '}
-                      <strong>Todos em andamento</strong> (ou <strong>Todos os planos</strong> para incluir colhidos).
+                      Para ver o restante, use <strong>Futuros distantes</strong>, <strong>Pendências de planejamento</strong> ou <strong>Todos os planos</strong>.
                     </p>
                   )}
                   {isAdmin && (
@@ -721,7 +813,7 @@ export default function PlanejamentoPage() {
               </Card>
             ) : (
               <div className="space-y-3">
-                {filteredPlanos.map((plano: any) => {
+                {planosPagina.map((plano: any) => {
                   const status = plano.status as PlanoStatus;
                   const cfg = STATUS_CONFIG[status] || STATUS_CONFIG.planejado;
                   const nextStatus = NEXT_STATUS[status];
@@ -765,6 +857,26 @@ export default function PlanejamentoPage() {
                             <p className="text-xs text-muted-foreground">
                               {plano.variedadeNome} &middot; {plano.quantidadePlantas} plantas
                             </p>
+                            {(() => {
+                              const faltas = pendenciasPlanejamento(plano);
+                              const torre = (rawFazenda.data?.torres ?? []).find((t: any) => t.id === plano.torreDestinoId);
+                              const andar = (rawFazenda.data?.andares ?? []).find((a: any) => a.id === plano.andarDestinoId);
+                              const responsavel = responsavelDoPlano(plano);
+                              return (
+                                <div className="mt-1 space-y-1">
+                                  <p className="text-xs text-muted-foreground">
+                                    {torre?.nome ?? 'Sem torre'}
+                                    {andar ? ` · Andar ${andar.numero}` : ' · Sem andar'}
+                                    {responsavel ? ` · ${responsavel}` : ' · Sem responsável'}
+                                  </p>
+                                  {faltas.length > 0 ? (
+                                    <p className="text-xs font-medium text-amber-800">
+                                      Pendência de planejamento: {faltas.join(', ')}
+                                    </p>
+                                  ) : null}
+                                </div>
+                              );
+                            })()}
                             {listaModoSimples && resumoOperacaoPlano(plano, hojeYmdLive) && (
                               <p className="text-xs text-foreground/90 mt-2 leading-snug">
                                 {resumoOperacaoPlano(plano, hojeYmdLive)}
@@ -807,6 +919,23 @@ export default function PlanejamentoPage() {
                               />
                             )}
                           </div>
+                          {podeOperarPlano && plano.status !== 'colhido' && plano.status !== 'cancelado' ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-auto min-h-10 w-full whitespace-normal text-xs sm:w-auto"
+                              onClick={() => {
+                                setPlanoExecucao(plano);
+                                setExecTorreId(plano.torreDestinoId ? String(plano.torreDestinoId) : '');
+                                setExecAndarId(plano.andarDestinoId ? String(plano.andarDestinoId) : '');
+                                setExecResponsavel(responsavelDoPlano(plano) || user?.name || '');
+                                setExecData(hojeYmdManaus());
+                              }}
+                            >
+                              Definir torre, andar e responsável
+                            </Button>
+                          ) : null}
                           {podeOperarPlano && (
                             listaModoSimples ? (
                               <div className="flex flex-col items-stretch sm:items-end gap-2 shrink-0 min-w-[10rem]">
@@ -1028,6 +1157,30 @@ export default function PlanejamentoPage() {
                 })}
               </div>
             )}
+
+            {filteredPlanos.length > PAGINA_PLANTIO ? (
+              <div className="flex items-center justify-between gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={paginaPlanos <= 1}
+                  onClick={() => setPaginaPlanos((p) => Math.max(1, p - 1))}
+                >
+                  Planos anteriores
+                </Button>
+                <p className="text-xs text-muted-foreground">
+                  Página {paginaPlanos} de {totalPaginas}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={paginaPlanos >= totalPaginas}
+                  onClick={() => setPaginaPlanos((p) => Math.min(totalPaginas, p + 1))}
+                >
+                  Próximos planos
+                </Button>
+              </div>
+            ) : null}
 
             <div className="mt-10 pt-8 border-t">
               <GerminacaoPanel />
@@ -1438,6 +1591,82 @@ export default function PlanejamentoPage() {
                 disabled={deslocarVariedadeMutation.isPending || !bulkVariedade?.afetados}
               >
                 {deslocarVariedadeMutation.isPending ? 'Aplicando...' : 'Aplicar a todos'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+        <Dialog open={planoExecucao != null} onOpenChange={(open) => { if (!open) setPlanoExecucao(null); }}>
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Tornar plano executável</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                {planoExecucao?.variedadeNome} · informe pessoa, torre, andar e data.
+              </p>
+              <div>
+                <Label>Responsável</Label>
+                <Input value={execResponsavel} onChange={(e) => setExecResponsavel(e.target.value)} className="mt-1" />
+              </div>
+              <div>
+                <Label>Torre</Label>
+                <Select value={execTorreId} onValueChange={(v) => { setExecTorreId(v); setExecAndarId(''); }}>
+                  <SelectTrigger className="mt-1">
+                    <SelectValue placeholder="Escolha a torre" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(rawFazenda.data?.torres ?? []).map((t: any) => (
+                      <SelectItem key={t.id} value={String(t.id)}>{t.nome}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Andar</Label>
+                <Select value={execAndarId} onValueChange={setExecAndarId}>
+                  <SelectTrigger className="mt-1">
+                    <SelectValue placeholder="Escolha o andar" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(rawFazenda.data?.andares ?? [])
+                      .filter((a: any) => String(a.torreId) === execTorreId)
+                      .map((a: any) => (
+                        <SelectItem key={a.id} value={String(a.id)}>Andar {a.numero}</SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Data da tarefa</Label>
+                <Input type="date" value={execData} onChange={(e) => setExecData(e.target.value)} className="mt-1" />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setPlanoExecucao(null)}>Cancelar</Button>
+              <Button
+                type="button"
+                disabled={definirExecucaoMutation.isPending}
+                onClick={() => {
+                  if (!planoExecucao || !execTorreId || !execAndarId || execResponsavel.trim().length < 2 || !execData) {
+                    toast.error('Informe responsável, torre, andar e data.');
+                    return;
+                  }
+                  if (!confirmarDataDistante(execData)) return;
+                  const torre = (rawFazenda.data?.torres ?? []).find((t: any) => String(t.id) === execTorreId);
+                  const andar = (rawFazenda.data?.andares ?? []).find((a: any) => String(a.id) === execAndarId);
+                  if (!window.confirm(`Confirmar tarefa de ${planoExecucao.variedadeNome} na ${torre?.nome ?? 'torre'}, andar ${andar?.numero ?? ''}, com ${execResponsavel.trim()}?`)) {
+                    return;
+                  }
+                  definirExecucaoMutation.mutate({
+                    id: planoExecucao.id,
+                    torreDestinoId: Number(execTorreId),
+                    andarDestinoId: Number(execAndarId),
+                    responsavelNome: execResponsavel.trim(),
+                    dataExecucao: new Date(`${execData}T12:00:00-04:00`),
+                  });
+                }}
+              >
+                Confirmar tarefa de plantio
               </Button>
             </DialogFooter>
           </DialogContent>

@@ -216,6 +216,42 @@ export const planosPlantioRouter = router({
         await db.updatePlanoPlantio(projetoIdFromCtx(ctx), id, data);
         return { success: true };
       }),
+    definirExecucao: projectProcedure
+      .input(z.object({
+        id: z.number(),
+        torreDestinoId: z.number().int().positive(),
+        andarDestinoId: z.number().int().positive(),
+        responsavelNome: z.string().trim().min(2).max(128),
+        dataExecucao: z.coerce.date(),
+      }))
+      .mutation(async ({ ctx, input }) => {
+        const projetoId = projetoIdFromCtx(ctx);
+        const plano = await db.getPlanoPlantioById(projetoId, input.id);
+        if (!plano) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Plano não encontrado" });
+        }
+        const torre = await db.getTorreById(projetoId, input.torreDestinoId);
+        if (!torre) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Torre de destino não encontrada neste projeto." });
+        }
+        const andar = await db.getAndarById(projetoId, input.andarDestinoId);
+        if (!andar || andar.torreId !== torre.id) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Andar de destino não pertence à torre escolhida." });
+        }
+        const obsAtual = String(plano.observacoes ?? "");
+        const linhas = obsAtual
+          .split("\n")
+          .filter((linha) => !/^Responsável da tarefa:/i.test(linha.trim()) && !/^Data da tarefa:/i.test(linha.trim()));
+        const dataBr = input.dataExecucao.toLocaleDateString("pt-BR", { timeZone: "America/Manaus" });
+        linhas.push(`Responsável da tarefa: ${input.responsavelNome.trim()}`);
+        linhas.push(`Data da tarefa: ${dataBr}`);
+        await db.updatePlanoPlantio(projetoId, input.id, {
+          torreDestinoId: input.torreDestinoId,
+          andarDestinoId: input.andarDestinoId,
+          observacoes: linhas.filter(Boolean).join("\n"),
+        });
+        return { success: true };
+      }),
     /** Desloca todas as datas dos planos ativos (não colhidos/cancelados) da mesma variedade. */
     deslocarDatasPorVariedade: adminProjectProcedure
       .input(
