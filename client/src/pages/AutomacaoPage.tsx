@@ -107,7 +107,7 @@ type LogEvento = {
 const monitoramento: Item[] = [
   { nome: "EC e pH da solução", detalhes: "Leitura por reservatório e por setor, com histórico e desvio de setpoint." },
   { nome: "Temperatura da solução", detalhes: "Protege raiz e estabilidade de absorção de nutrientes." },
-  { nome: "Temperatura e umidade do ar", detalhes: "Base para cálculo de DPV/VPD por zona e por andar." },
+  { nome: "Temperatura e umidade do ar", detalhes: "Base para o déficit de umidade do ar (DPV) por zona e por andar." },
   { nome: "CO2 ambiente", detalhes: "Controle de injeção por janela horária e fase de cultivo." },
   { nome: "PPFD e DLI", detalhes: "Mede intensidade de luz e integral diária de luz por bloco." },
   { nome: "Nível e vazão", detalhes: "Nível de reservatório, fluxo de linha e detecção de cavitação/seca." },
@@ -119,14 +119,14 @@ const atuadoresCatalogo: Item[] = [
   { nome: "Dosadoras A/B e correção pH+/pH-", detalhes: "Acionamento por banda de erro e janela de mistura." },
   { nome: "Válvulas solenoides por setor", detalhes: "Irrigação setorizada por receita e agenda." },
   { nome: "Iluminação por andar/zona", detalhes: "Fotoperíodo, dimerização e rampas amanhecer/anoitecer." },
-  { nome: "Exaustão, insuflação e HVAC", detalhes: "Controle térmico por histerese e prioridade operacional." },
-  { nome: "Umidificador/desumidificador", detalhes: "Mantém DPV alvo sem oscilar em liga/desliga curto." },
+  { nome: "Exaustão, insuflação e HVAC", detalhes: "Controle térmico com folga, para o equipamento não ligar e desligar sem parar." },
+  { nome: "Umidificador/desumidificador", detalhes: "Mantém o déficit de umidade alvo sem liga e desliga curto." },
   { nome: "CO2 e alarmes físicos", detalhes: "Injeção controlada e sinalização sonora/visual de falha crítica." },
 ];
 
 const regras: Item[] = [
   { nome: "Setpoints por fase", detalhes: "Germinação, vegetativo e maturação com alvos específicos." },
-  { nome: "Receitas por cultura/variedade", detalhes: "EC, pH, DPV, PPFD, DLI e fotoperíodo por perfil de cultivo." },
+  { nome: "Receitas por cultura/variedade", detalhes: "EC, pH, déficit de umidade, luz e horas de luz por perfil de cultivo." },
   { nome: "Histerese e anti-chattering", detalhes: "Evita comutação excessiva que danifica equipamento." },
   { nome: "Sequência segura de dosagem", detalhes: "Recirculação ativa, espera de mistura e reamostragem." },
   { nome: "Modo manual, auto e fallback", detalhes: "Transição clara entre operadores e automação." },
@@ -167,7 +167,7 @@ const sensoresIniciais: SensorLive[] = [
   { id: "ph", nome: "pH Solucao", unidade: "", valor: 5.92, min: 5.6, max: 6.2 },
   { id: "temp_ar", nome: "Temperatura Ar", unidade: "C", valor: 23.8, min: 21, max: 26 },
   { id: "umid_ar", nome: "Umidade Ar", unidade: "%", valor: 71, min: 60, max: 80 },
-  { id: "dpv", nome: "DPV", unidade: "kPa", valor: 0.87, min: 0.7, max: 1.1 },
+  { id: "dpv", nome: "Déficit de umidade (DPV)", unidade: "kPa", valor: 0.87, min: 0.7, max: 1.1 },
   { id: "co2", nome: "CO2", unidade: "ppm", valor: 805, min: 700, max: 1000 },
 ];
 
@@ -182,9 +182,13 @@ function clamp(n: number, min: number, max: number) {
   return Math.min(max, Math.max(min, n));
 }
 
+function fmtAuto(n: number, decimais: number) {
+  return n.toLocaleString("pt-BR", { minimumFractionDigits: decimais, maximumFractionDigits: decimais });
+}
+
 function formatValor(sensor: SensorLive) {
   if (sensor.id === "umid_ar" || sensor.id === "co2") return `${Math.round(sensor.valor)} ${sensor.unidade}`.trim();
-  return `${sensor.valor.toFixed(2)} ${sensor.unidade}`.trim();
+  return `${fmtAuto(sensor.valor, 2)} ${sensor.unidade}`.trim();
 }
 
 function statusSensor(sensor: SensorLive): NivelLog {
@@ -381,7 +385,7 @@ function ScadaCompactMetricTile({
       <p
         className={`mt-px text-center font-display text-[21px] font-bold tabular-nums leading-none ${metricCompactValueClass(metricKey, nivel)}`}
       >
-        {raw != null ? raw.toFixed(decimals) : "—"}
+        {raw != null ? fmtAuto(raw, decimals) : "—"}
       </p>
       <div className="mt-1 h-[3px] w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/15">
         <div
@@ -437,8 +441,8 @@ function AutomacaoVertical() {
   const [atuadores, setAtuadores] = useState<AtuadorLive[]>(atuadoresIniciais);
   const [eventos, setEventos] = useState<LogEvento[]>([
     { id: 1, quando: "09:12:03", nivel: "ok", mensagem: "Supervisor iniciado no modo automatico." },
-    { id: 2, quando: "09:12:18", nivel: "warn", mensagem: "DPV aproximando limite superior na Torre 4." },
-    { id: 3, quando: "09:13:04", nivel: "ok", mensagem: "Desumidificador acionado por regra de histerese." },
+    { id: 2, quando: "09:12:18", nivel: "warn", mensagem: "Déficit de umidade do ar perto do limite na Torre 4." },
+    { id: 3, quando: "09:13:04", nivel: "ok", mensagem: "Desumidificador ligado com folga, para não ficar ligando e desligando." },
   ]);
 
   const pushEvento = (nivel: NivelLog, mensagem: string) => {
@@ -747,6 +751,29 @@ function AutomacaoVertical() {
     () => sensores.filter((s) => s.id === "temp_ar" || s.id === "umid_ar" || s.id === "dpv" || s.id === "co2"),
     [sensores],
   );
+  const faixaOperacao = useMemo(() => {
+    const ambienteOk = sensoresAmbiente.filter((s) => statusSensor(s) === "ok").length;
+    let torreOk = 0;
+    let torreTotal = 0;
+    let torreAlerta = 0;
+    for (const r of leiturasPorTorre) {
+      for (const nivel of [r.nivel.ec, r.nivel.ph, r.nivel.tempAgua, r.nivel.od]) {
+        torreTotal += 1;
+        if (nivel === "ok") torreOk += 1;
+        else torreAlerta += 1;
+      }
+    }
+    const total = sensoresAmbiente.length + torreTotal;
+    const ok = ambienteOk + torreOk;
+    return {
+      pct: total > 0 ? Math.round((ok / total) * 100) : 0,
+      ok,
+      total,
+      ambienteOk,
+      ambienteTotal: sensoresAmbiente.length,
+      torreAlerta,
+    };
+  }, [sensoresAmbiente, leiturasPorTorre]);
   const alarmesAtivos = useMemo(() => {
     const alarmesTorre = leiturasPorTorre
       .filter((r) => r.nivel.geral === "critico")
@@ -869,7 +896,7 @@ function AutomacaoVertical() {
               </h1>
               <div className="mt-3 inline-flex items-center gap-2">
                 <Badge className={simulacaoAtiva ? "bg-emerald-600/20 text-emerald-800 dark:text-emerald-200" : "bg-muted text-muted-foreground"}>
-                  {simulacaoAtiva ? "Supervisao em tempo real" : "Supervisao pausada"}
+                  {simulacaoAtiva ? "Supervisão em tempo real" : "Supervisão pausada"}
                 </Badge>
                 <Button
                   size="sm"
@@ -878,7 +905,7 @@ function AutomacaoVertical() {
                   className="h-7 text-xs"
                 >
                   {simulacaoAtiva ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                  {simulacaoAtiva ? "Pausar atualizacao" : "Retomar atualizacao"}
+                  {simulacaoAtiva ? "Pausar atualização" : "Retomar atualização"}
                 </Button>
               </div>
             </div>
@@ -892,7 +919,7 @@ function AutomacaoVertical() {
             </CardHeader>
             <CardContent className="px-4">
               <p className="font-display text-xl font-bold">{resumoTopo.totalTags}</p>
-              <p className="text-[11px] text-muted-foreground">tags monitoradas (ambiente + torres)</p>
+              <p className="text-[11px] text-muted-foreground">leituras monitoradas (ambiente e torres)</p>
             </CardContent>
           </Card>
           <Card className="py-3 gap-2">
@@ -910,7 +937,7 @@ function AutomacaoVertical() {
             </CardHeader>
             <CardContent className="px-4">
               <p className="font-display text-xl font-bold">{regras.length}</p>
-              <p className="text-[11px] text-muted-foreground">regras por fase e histerese</p>
+              <p className="text-[11px] text-muted-foreground">regras por fase, com folga para não ligar e desligar</p>
             </CardContent>
           </Card>
           <Card className="py-3 gap-2">
@@ -919,7 +946,7 @@ function AutomacaoVertical() {
             </CardHeader>
             <CardContent className="px-4">
               <p className="font-display text-xl font-bold">{alarmesPendentes.length}</p>
-              <p className="text-[11px] text-muted-foreground">{resumoTopo.tagsEmAlerta} tags em alerta</p>
+              <p className="text-[11px] text-muted-foreground">{resumoTopo.tagsEmAlerta} leituras em alerta</p>
             </CardContent>
           </Card>
           <Card className="py-3 gap-2">
@@ -943,12 +970,18 @@ function AutomacaoVertical() {
           <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
             <div className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2.5 shadow-sm">
               <p className="text-[10px] font-medium uppercase tracking-wide text-emerald-900 dark:text-emerald-200/95">Dentro da faixa</p>
-              <p className="font-display text-[27px] font-bold leading-tight tabular-nums text-emerald-950 dark:text-emerald-50 mt-1">{kpisLive.dentroFaixaPct}%</p>
-              <p className="text-[10px] text-emerald-800/80 dark:text-emerald-200/70 mt-0.5">tags estáveis agora</p>
+              <p className="font-display text-[27px] font-bold leading-tight tabular-nums text-emerald-950 dark:text-emerald-50 mt-1">
+                {data.torres.length === 0 ? "—" : `${faixaOperacao.pct}%`}
+              </p>
+              <p className="text-[10px] text-emerald-800/80 dark:text-emerald-200/70 mt-0.5">
+                {data.torres.length === 0
+                  ? "Sem torres neste projeto, o percentual não representa a fazenda."
+                  : `${faixaOperacao.ok} de ${faixaOperacao.total} leituras na faixa. Ambiente simulado: ${faixaOperacao.ambienteOk} de ${faixaOperacao.ambienteTotal}. Leituras de torre em alerta: ${faixaOperacao.torreAlerta}.`}
+              </p>
             </div>
             <div className="rounded-xl border border-cyan-500/35 bg-cyan-500/10 px-3 py-2.5 shadow-sm">
               <p className="text-[10px] font-medium uppercase tracking-wide text-cyan-900 dark:text-cyan-200/95">Uptime médio (6m)</p>
-              <p className="font-display text-[27px] font-bold leading-tight tabular-nums text-cyan-950 dark:text-cyan-50 mt-1">{resumoRelatorio.mediaUptime}%</p>
+              <p className="font-display text-[27px] font-bold leading-tight tabular-nums text-cyan-950 dark:text-cyan-50 mt-1">{fmtAuto(resumoRelatorio.mediaUptime, 1)}%</p>
               <p className="text-[10px] text-cyan-800/80 dark:text-cyan-200/70 mt-0.5">disponibilidade</p>
             </div>
             <div className="rounded-xl border border-violet-500/35 bg-violet-500/10 px-3 py-2.5 shadow-sm">
@@ -959,7 +992,9 @@ function AutomacaoVertical() {
             <div className="rounded-xl border border-blue-500/35 bg-blue-500/10 px-3 py-2.5 shadow-sm">
               <p className="text-[10px] font-medium uppercase tracking-wide text-blue-900 dark:text-blue-200/95">Produção total (6m)</p>
               <p className="font-display text-[27px] font-bold leading-tight tabular-nums text-blue-950 dark:text-blue-50 mt-1">{resumoRelatorio.totalProducao.toLocaleString("pt-BR")}</p>
-              <p className="text-[10px] text-blue-800/80 dark:text-blue-200/70 mt-0.5">kg</p>
+              <p className="text-[10px] text-blue-800/80 dark:text-blue-200/70 mt-0.5">
+                kg · relatório simulado de 6 meses, não é a colheita de hoje
+              </p>
             </div>
             <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2.5 shadow-sm col-span-2 md:col-span-1">
               <p className="text-[10px] font-medium uppercase tracking-wide text-amber-900 dark:text-amber-200/95">Eventos críticos (6m)</p>
@@ -970,7 +1005,7 @@ function AutomacaoVertical() {
         </section>
 
         <Tabs value={abaAtiva} onValueChange={(v) => setAbaAtiva(v as AbaAutomacao)} className="space-y-4">
-          <TabsList className="h-auto p-1 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 w-full gap-1">
+          <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 p-1">
             <TabsTrigger value="monitoramento" className="text-xs gap-1"><Thermometer className="w-3.5 h-3.5" />Monitoramento</TabsTrigger>
             <TabsTrigger value="atuadores" className="text-xs gap-1"><Lightbulb className="w-3.5 h-3.5" />Atuadores</TabsTrigger>
             <TabsTrigger value="programacoes" className="text-xs gap-1"><CalendarClock className="w-3.5 h-3.5" />Programações</TabsTrigger>
@@ -1219,10 +1254,15 @@ function AutomacaoVertical() {
                   <div className={modoScadaTorre === "compacto" ? "space-y-3" : "space-y-5"}>
                     {leiturasPorTorre.length === 0 ? (
                       <div className="rounded-lg border border-dashed border-border/70 bg-muted/20 px-4 py-6 text-center">
-                        <p className="text-sm font-medium text-foreground">Nenhuma torre corresponde ao filtro atual</p>
+                        <p className="text-sm font-medium text-foreground">
+                          {data.torres.length === 0
+                            ? "Este projeto não tem torres cadastradas."
+                            : "Nenhuma torre corresponde ao filtro atual."}
+                        </p>
                         <p className="mt-2 text-xs text-muted-foreground max-w-md mx-auto">
-                          Escolha <strong>Todas</strong> ou a fase certa em «Painel operacional por fase» e desligue{" "}
-                          <strong>Só desativados</strong> se quiser ver torres ativas no SCADA.
+                          {data.torres.length === 0
+                            ? "Cadastre torres no projeto para acompanhar leituras. Os números de ambiente acima são simulação e não substituem medição de caixa."
+                            : "Escolha Todas ou a fase certa e desligue Só desativados para ver as torres ativas."}
                         </p>
                       </div>
                     ) : (
@@ -1274,7 +1314,7 @@ function AutomacaoVertical() {
                           >
                             <div className="flex items-start justify-between gap-1.5 min-w-0 border-b border-primary/10 pb-1 dark:border-primary/20">
                               <div className="min-w-0 leading-tight">
-                                <p className="text-[9px] font-semibold uppercase tracking-wide text-primary/80 dark:text-primary">Água · SCADA</p>
+                                <p className="text-[9px] font-semibold uppercase tracking-wide text-primary/80 dark:text-primary">Água da caixa</p>
                                 <p className="text-xs font-semibold truncate font-display text-foreground">{r.torre.nome}</p>
                                 <p className="text-[10px] text-muted-foreground truncate">{r.caixaNome}</p>
                               </div>
@@ -1378,7 +1418,7 @@ function AutomacaoVertical() {
                               <div className="mt-1 flex items-center justify-end gap-1.5 text-[10px] text-muted-foreground">
                                 <span className={`h-2.5 w-2.5 rounded-full ${classeSemaforo(r.nivel.geral)}`} />
                                 {alarmeAtivo && <Siren className="w-3 h-3 text-red-500" />}
-                                SCADA
+                                Painel
                               </div>
                             </div>
                           </div>
@@ -1412,7 +1452,7 @@ function AutomacaoVertical() {
                                   <span className={`h-2 w-2 rounded-full ${classeSemaforo(r.nivel.ec)}`} />
                                 </div>
                                 <div className="flex items-center justify-between gap-1">
-                                  <p className="font-semibold">{r.ec != null ? r.ec.toFixed(2) : "—"}</p>
+                                  <p className="font-semibold">{r.ec != null ? fmtAuto(r.ec, 2) : "—"}</p>
                                   {(() => {
                                     const Icon = TrendIcon(r.tendencia.ec);
                                     return <Icon className="w-3 h-3 text-muted-foreground" />;
@@ -1440,7 +1480,7 @@ function AutomacaoVertical() {
                                   <span className={`h-2 w-2 rounded-full ${classeSemaforo(r.nivel.ph)}`} />
                                 </div>
                                 <div className="flex items-center justify-between gap-1">
-                                  <p className="font-semibold">{r.ph != null ? r.ph.toFixed(2) : "—"}</p>
+                                  <p className="font-semibold">{r.ph != null ? fmtAuto(r.ph, 2) : "—"}</p>
                                   {(() => {
                                     const Icon = TrendIcon(r.tendencia.ph);
                                     return <Icon className="w-3 h-3 text-muted-foreground" />;
@@ -1468,7 +1508,7 @@ function AutomacaoVertical() {
                                   <span className={`h-2 w-2 rounded-full ${classeSemaforo(r.nivel.tempAgua)}`} />
                                 </div>
                                 <div className="flex items-center justify-between gap-1">
-                                  <p className="font-semibold">{r.tempAgua != null ? `${r.tempAgua.toFixed(1)} C` : "—"}</p>
+                                  <p className="font-semibold">{r.tempAgua != null ? `${fmtAuto(r.tempAgua, 1)} C` : "—"}</p>
                                   {(() => {
                                     const Icon = TrendIcon(r.tendencia.tempAgua);
                                     return <Icon className="w-3 h-3 text-muted-foreground" />;
@@ -1496,7 +1536,7 @@ function AutomacaoVertical() {
                                   <span className={`h-2 w-2 rounded-full ${classeSemaforo(r.nivel.od)}`} />
                                 </div>
                                 <div className="flex items-center justify-between gap-1">
-                                  <p className="font-semibold">{r.od != null ? `${r.od.toFixed(1)} mg/L` : "—"}</p>
+                                  <p className="font-semibold">{r.od != null ? `${fmtAuto(r.od, 1)} mg/L` : "—"}</p>
                                   {(() => {
                                     const Icon = TrendIcon(r.tendencia.od);
                                     return <Icon className="w-3 h-3 text-muted-foreground" />;
@@ -1567,8 +1607,8 @@ function AutomacaoVertical() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
                     <p className="text-xs text-muted-foreground">Tempo dentro da faixa</p>
-                    <p className="font-display text-2xl font-bold mt-1">{kpisLive.dentroFaixaPct}%</p>
-                    <Progress value={kpisLive.dentroFaixaPct} className="mt-2" />
+                    <p className="font-display text-2xl font-bold mt-1">{faixaOperacao.pct}%</p>
+                    <Progress value={faixaOperacao.pct} className="mt-2" />
                   </div>
                   <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
                     <p className="text-xs text-muted-foreground">Atuadores ativos</p>
@@ -1577,9 +1617,9 @@ function AutomacaoVertical() {
                   </div>
                   <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
                     <p className="text-xs text-muted-foreground">Sensores em alerta</p>
-                    <p className="font-display text-2xl font-bold mt-1">{kpisLive.warn + kpisLive.crit}</p>
+                    <p className="font-display text-2xl font-bold mt-1">{faixaOperacao.torreAlerta + kpisLive.warn + kpisLive.crit}</p>
                     <p className="text-[11px] text-muted-foreground mt-1">
-                      {kpisLive.crit} criticos / {kpisLive.warn} atencao
+                      {faixaOperacao.torreAlerta} leituras de torre fora do estável · ambiente {kpisLive.crit} críticos / {kpisLive.warn} atenção
                     </p>
                   </div>
                 </div>
@@ -1637,7 +1677,7 @@ function AutomacaoVertical() {
 
                 <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-semibold">Controle por torre e por andar (SCADA)</p>
+                    <p className="text-sm font-semibold">Controle por torre e por andar</p>
                     <Badge variant="outline" className="text-[10px]">clique no andar para ligar/desligar luz</Badge>
                   </div>
                   {torresOperacionaisPorFase.length === 0 ? (
@@ -1756,7 +1796,7 @@ function AutomacaoVertical() {
                     <AccordionItem value="bs">
                       <AccordionTrigger>Bloco por sensores / sensores inteligentes</AccordionTrigger>
                       <AccordionContent>
-                        Partida por DPV, umidade, EC de leito ou condição ambiental; “extra” pode ser só luz de reforço ou exaustão sem ligar a bomba principal da linha.
+                        Partida pelo déficit de umidade do ar (DPV), umidade, EC do leito ou condição do ambiente. O extra pode ser só luz de reforço ou exaustão, sem ligar a bomba principal.
                       </AccordionContent>
                     </AccordionItem>
                     <AccordionItem value="multi">
@@ -1994,6 +2034,13 @@ function AutomacaoVertical() {
             <Badge variant="outline"><Snowflake className="w-3 h-3" /> HVAC / CLP</Badge>
             <Badge variant="outline"><Zap className="w-3 h-3" /> Reles / Atuadores</Badge>
           </div>
+          {mqttStatus.data && !mqttStatus.data.connected ? (
+            <p className="mt-3 text-xs text-amber-800 dark:text-amber-200">
+              {mqttStatus.data.configured
+                ? "Os equipamentos não estão comunicando com o servidor agora. Os números de ambiente desta tela são simulação."
+                : "Não há comunicação de equipamento configurada neste servidor. Os números de ambiente desta tela são simulação."}
+            </p>
+          ) : null}
           {isAdmin && mqttStatus.data && (
             <div className="mt-4 rounded-lg border border-border/50 bg-background/80 px-3 py-2 text-xs">
               <p className="font-semibold text-foreground mb-1">MQTT no servidor (admin)</p>

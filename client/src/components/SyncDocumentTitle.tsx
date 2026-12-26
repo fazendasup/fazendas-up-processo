@@ -50,6 +50,7 @@ const STATIC: Record<string, string> = {
   "/inteligencia": "Inteligência",
   "/visao": "Visão",
   "/automacao": "Automação",
+  "/bpf": "POP e FIT",
   "/correcao-ec": "Correção EC/pH",
   "/calculadora": "Calculadora EC/pH",
   "/usuarios": "Usuários",

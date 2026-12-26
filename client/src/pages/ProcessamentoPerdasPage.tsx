@@ -140,9 +140,14 @@ export default function ProcessamentoPerdasPage() {
 
   const resumoFiltrado = useMemo(() => {
     const list = resumoQ.data || [];
-    return list.filter((r) =>
-      matchBuscaProduto(busca, r.produtoNome, r.categoria, r.grupoLoja),
-    );
+    return list
+      .filter((r) => matchBuscaProduto(busca, r.produtoNome, r.categoria, r.grupoLoja))
+      .sort((a, b) => {
+        const movA = (a.kgPerdaNatural || 0) + (a.kgAvaria || 0) + (a.statusVsPadrao === "sem_padrao" ? 1 : 0);
+        const movB = (b.kgPerdaNatural || 0) + (b.kgAvaria || 0) + (b.statusVsPadrao === "sem_padrao" ? 1 : 0);
+        if ((movA > 0) !== (movB > 0)) return movA > 0 ? -1 : 1;
+        return a.produtoNome.localeCompare(b.produtoNome, "pt-BR");
+      });
   }, [resumoQ.data, busca]);
 
   const [showForm, setShowForm] = useState(false);
@@ -243,7 +248,7 @@ export default function ProcessamentoPerdasPage() {
           <TabsList>
             <TabsTrigger value="resumo">Resumo por produto</TabsTrigger>
             <TabsTrigger value="lancamentos">Lançamentos</TabsTrigger>
-            <TabsTrigger value="padroes">Padrões (yield)</TabsTrigger>
+            <TabsTrigger value="padroes">Padrões de rendimento</TabsTrigger>
           </TabsList>
 
           <TabsContent value="resumo" className="space-y-3 mt-4">
@@ -257,7 +262,17 @@ export default function ProcessamentoPerdasPage() {
                   "Não foi possível carregar os produtos comerciais."}
               </p>
             )}
-            <div className="rounded-lg border overflow-x-auto">
+            <p className="text-xs text-muted-foreground sm:hidden">No celular, cada produto aparece em cartão. A tabela completa fica nas telas maiores.</p>
+            <div className="space-y-2 sm:hidden">
+              {resumoFiltrado.map((r) => (
+                <article key={`card-${r.produtoComercialId}`} className="rounded-xl border bg-card p-3">
+                  <p className="text-sm font-semibold">{r.produtoNome}</p>
+                  <p className="text-xs text-muted-foreground">{r.categoria || r.grupoLoja || "Sem categoria"}</p>
+                  <p className="mt-2 text-xs">Rendimento {fmtPct(r.rendimentoPct)} · perda natural {fmtKg(r.kgPerdaNatural)} kg · avaria {fmtKg(r.kgAvaria)} kg</p>
+                </article>
+              ))}
+            </div>
+            <div className="hidden rounded-lg border overflow-x-auto sm:block">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -352,7 +367,27 @@ export default function ProcessamentoPerdasPage() {
                 </SelectContent>
               </Select>
             </div>
-            <div className="rounded-lg border overflow-x-auto">
+            <p className="text-xs text-muted-foreground sm:hidden">No celular, cada lançamento aparece em cartão.</p>
+            <div className="space-y-2 sm:hidden">
+              {(lancQ.data || []).map((l) => {
+                const dataStr =
+                  typeof l.dataProcesso === "string"
+                    ? l.dataProcesso.slice(0, 10)
+                    : l.dataProcesso
+                      ? new Date(l.dataProcesso).toISOString().slice(0, 10)
+                      : "";
+                return (
+                  <article key={`lanc-${l.id}`} className="rounded-xl border bg-card p-3">
+                    <p className="text-sm font-semibold">{l.produtoNome}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {dataStr ? dataStr.split("-").reverse().join("/") : "—"} · {LABEL_TIPO[l.tipo as ProcessamentoPerdaTipo] || l.tipo}
+                    </p>
+                    <p className="mt-1 text-xs">Entrada {fmtKg(l.kgEntrada)} kg · perda {fmtKg(l.kgPerda)} kg</p>
+                  </article>
+                );
+              })}
+            </div>
+            <div className="hidden rounded-lg border overflow-x-auto sm:block">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -458,6 +493,7 @@ export default function ProcessamentoPerdasPage() {
                     Somente admin pode editar os padrões.
                   </p>
                 )}
+                <p className="mb-2 text-xs text-muted-foreground sm:hidden">Deslize para o lado se a lista de padrões não couber na tela.</p>
                 <div className="rounded-lg border overflow-x-auto">
                   <Table>
                     <TableHeader>
@@ -470,7 +506,7 @@ export default function ProcessamentoPerdasPage() {
                     <TableBody>
                       {produtos.map((p) => {
                         const atual = padraoByProd.get(p.id);
-                        const draft = padraoDraft[p.id] ?? (atual != null ? String(atual) : "");
+                        const draft = padraoDraft[p.id] ?? (atual != null ? atual.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) : "");
                         return (
                           <TableRow key={p.id}>
                             <TableCell>
@@ -481,10 +517,7 @@ export default function ProcessamentoPerdasPage() {
                             </TableCell>
                             <TableCell>
                               <Input
-                                type="number"
-                                min={0}
-                                max={100}
-                                step={0.1}
+                                inputMode="decimal"
                                 disabled={!isAdmin}
                                 value={draft}
                                 onChange={(e) =>

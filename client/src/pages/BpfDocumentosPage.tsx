@@ -10,6 +10,7 @@ export default function BpfDocumentosPage() {
   const [src] = useState(
     () => `/bpf/index.html?v=105${window.location.hash || ""}`,
   );
+  const [carregando, setCarregando] = useState(true);
 
   useEffect(() => {
     const frame = frameRef.current;
@@ -38,11 +39,15 @@ export default function BpfDocumentosPage() {
       <div className="shrink-0">
         <Header />
       </div>
+      {carregando ? (
+        <p className="px-4 py-3 text-sm text-muted-foreground">Carregando procedimentos…</p>
+      ) : null}
       <iframe
         ref={frameRef}
         title="POP e FIT"
         src={src}
-        className="min-h-0 w-full flex-1 border-0 bg-background"
+        onLoad={() => setCarregando(false)}
+        className={`min-h-0 w-full flex-1 border-0 bg-background ${carregando ? "invisible" : ""}`}
       />
     </div>
   );

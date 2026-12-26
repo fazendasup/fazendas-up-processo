@@ -340,10 +340,14 @@ export default function ManutencaoPage() {
 
         {/* Concluídas */}
         <Section title="Concluídas" count={concluidas.length} icon={<CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}>
-          {concluidas.length === 0 && data.manutencoes.length === 0 ? (
-            <div className="text-center py-12 bg-card rounded-xl border">
-              <Wrench className="w-12 h-12 text-muted-foreground/30 mx-auto mb-3" />
-              <p className="text-sm text-muted-foreground">Nenhuma manutenção registrada.</p>
+          {concluidas.length === 0 ? (
+            <div className="text-center py-8 bg-card rounded-xl border">
+              <Wrench className="w-10 h-10 text-muted-foreground/30 mx-auto mb-3" />
+              <p className="text-sm text-muted-foreground">
+                {data.manutencoes.length === 0
+                  ? "Nenhuma manutenção registrada."
+                  : "Nenhuma manutenção concluída ainda. As abertas continuam acima."}
+              </p>
             </div>
           ) : (
             concluidas.slice(0, 20).map((m) => (
@@ -448,6 +452,10 @@ function ManutencaoCard({
             )}
           </div>
           <p className="text-xs text-foreground">{m.descricao}</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">
+            Responsável: {m.abertoPorNome || "não informado"}
+            {vencida ? " · Urgente" : m.status === "em_andamento" ? " · Em andamento" : ""}
+          </p>
           <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-muted-foreground mt-1">
             <span>Aberta: {formatarData(m.dataAbertura)}</span>
             {m.prazo && <span>Prazo: {formatarData(m.prazo)}</span>}
@@ -463,18 +471,25 @@ function ManutencaoCard({
               <Play className="w-3 h-3" /> Iniciar
             </Button>
           )}
-          {m.status !== 'concluida' && onConcluir && (
-            <Button variant="outline" size="sm" className="h-7 text-[10px] gap-1 text-emerald-600 dark:text-emerald-400" onClick={() => onConcluir(m.id)}>
-              <CheckCircle2 className="w-3 h-3" /> Concluir
+          {m.status === 'em_andamento' && onConcluir && (
+            <Button variant="outline" size="sm" className="h-8 text-xs gap-1 text-emerald-600 dark:text-emerald-400" onClick={() => onConcluir(m.id)}>
+              <CheckCircle2 className="w-3 h-3" /> Concluir manutenção
             </Button>
           )}
-          {onDelete ? (
-          <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => onDelete(m.id)}>
-            <Trash2 className="w-3 h-3" />
-          </Button>
-          ) : null}
         </div>
       </div>
+      {onDelete ? (
+        <div className="mt-3 flex justify-end border-t border-border/60 pt-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 text-xs text-destructive"
+            onClick={() => onDelete(m.id)}
+          >
+            Excluir manutenção
+          </Button>
+        </div>
+      ) : null}
     </motion.div>
   );
 }

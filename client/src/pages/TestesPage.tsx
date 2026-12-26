@@ -25,13 +25,10 @@ import {
   type TipoAplicacaoChlorella,
   type VolumeDosagemChlorella,
 } from "@shared/testesChlorellaSeed";
-import { format, parseISO } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import {
   AlertTriangle,
   Beaker,
   CalendarClock,
-  CheckCircle2,
   FlaskConical,
   Leaf,
   Plus,
@@ -49,12 +46,15 @@ function hojeIso(): string {
 
 function fmtData(v: string | Date | null | undefined): string {
   if (!v) return "—";
-  try {
-    const iso = typeof v === "string" ? v.slice(0, 10) : format(v, "yyyy-MM-dd");
-    return format(parseISO(iso), "dd/MM/yyyy", { locale: ptBR });
-  } catch {
-    return String(v).slice(0, 10);
-  }
+  const d = v instanceof Date ? v : new Date(typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? `${v.slice(0, 10)}T12:00:00-04:00` : v);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("pt-BR", { timeZone: "America/Manaus", day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
+function fmtNumBr(v: number | string | null | undefined): string {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return "—";
+  return n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 }
 
 function TestesLista() {
@@ -89,8 +89,10 @@ function TestesLista() {
                     </div>
                     <p className="mt-0.5 text-sm text-muted-foreground">{t.produto}</p>
                     <p className="mt-2 text-xs text-muted-foreground">
-                      Dose alvo {t.doseAlvoMlPorL} ml/L · lembrete a cada{" "}
+                      Dose alvo {fmtNumBr(t.doseAlvoMlPorL)} ml/L · lembrete a cada{" "}
                       {t.intervaloLembreteDias} dia(s)
+                    </p>
+                    <p className="mt-1 text-[11px] text-primary">Toque para abrir e ver a próxima aplicação
                     </p>
                   </div>
                 </a>
@@ -115,31 +117,55 @@ function CampoNum({
   disabled?: boolean;
 }) {
   const initial =
-    value == null || Number.isNaN(Number(value)) ? "" : String(value);
+    value == null || Number.isNaN(Number(value)) ? "" : fmtNumBr(value);
   const [local, setLocal] = useState(initial);
+  const [editando, setEditando] = useState(false);
+  if (!editando) {
+    return (
+      <div className="flex items-center gap-1">
+        <span className="text-sm tabular-nums">{initial || "—"}</span>
+        {!disabled ? (
+          <Button type="button" size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={() => { setLocal(initial); setEditando(true); }}>
+            Editar
+          </Button>
+        ) : null}
+      </div>
+    );
+  }
   return (
-    <Input
-      className="h-8 w-20 text-sm tabular-nums"
-      inputMode="decimal"
-      step={step}
-      disabled={disabled}
-      value={local}
-      onChange={e => setLocal(e.target.value)}
-      onBlur={() => {
-        const raw = local.trim().replace(",", ".");
-        if (!raw) {
-          if (value != null) onSave(null);
-          return;
-        }
-        const n = Number(raw);
-        if (!Number.isFinite(n)) {
-          toast.error("Número inválido");
-          setLocal(initial);
-          return;
-        }
-        if (n !== Number(value)) onSave(n);
-      }}
-    />
+    <div className="flex items-center gap-1">
+      <Input
+        className="h-8 w-20 text-sm tabular-nums"
+        inputMode="decimal"
+        step={step}
+        value={local}
+        onChange={e => setLocal(e.target.value)}
+      />
+      <Button
+        type="button"
+        size="sm"
+        className="h-8 px-2 text-xs"
+        onClick={() => {
+          const raw = local.trim().replace(",", ".");
+          if (!raw) {
+            if (value != null) onSave(null);
+            setEditando(false);
+            return;
+          }
+          const n = Number(raw);
+          if (!Number.isFinite(n)) {
+            toast.error("Número inválido");
+            setLocal(initial);
+            return;
+          }
+          if (!window.confirm(`Salvar ${fmtNumBr(n)}?`)) return;
+          if (n !== Number(value)) onSave(n);
+          setEditando(false);
+        }}
+      >
+        Salvar
+      </Button>
+    </div>
   );
 }
 
@@ -153,22 +179,45 @@ function CampoNome({
   disabled?: boolean;
 }) {
   const [local, setLocal] = useState(value);
+  const [editando, setEditando] = useState(false);
+  if (!editando) {
+    return (
+      <div className="flex items-center gap-1">
+        <span className="text-sm font-medium">{value}</span>
+        {!disabled ? (
+          <Button type="button" size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={() => { setLocal(value); setEditando(true); }}>
+            Editar
+          </Button>
+        ) : null}
+      </div>
+    );
+  }
   return (
-    <Input
-      className="h-8 min-w-[9rem] text-sm font-medium"
-      disabled={disabled}
-      value={local}
-      onChange={e => setLocal(e.target.value)}
-      onBlur={() => {
-        const nome = local.trim();
-        if (!nome) {
-          setLocal(value);
-          toast.error("Informe o nome da variedade");
-          return;
-        }
-        if (nome !== value) onSave(nome);
-      }}
-    />
+    <div className="flex items-center gap-1">
+      <Input
+        className="h-8 min-w-[9rem] text-sm font-medium"
+        value={local}
+        onChange={e => setLocal(e.target.value)}
+      />
+      <Button
+        type="button"
+        size="sm"
+        className="h-8 px-2 text-xs"
+        onClick={() => {
+          const nome = local.trim();
+          if (!nome) {
+            setLocal(value);
+            toast.error("Informe o nome da variedade");
+            return;
+          }
+          if (!window.confirm(`Salvar o nome ${nome}?`)) return;
+          if (nome !== value) onSave(nome);
+          setEditando(false);
+        }}
+      >
+        Salvar
+      </Button>
+    </div>
   );
 }
 
@@ -264,21 +313,29 @@ function TesteDetalhe({ slug }: { slug: string }) {
   const dosagens = q.data?.dosagens ?? [];
   const lembretes = q.data?.lembretes ?? [];
 
+  const parcelasVisiveis = useMemo(() => {
+    const filtradas = parcelas.filter((p) => mostrarInativas || p.ativo !== false);
+    const vistas = new Set<string>();
+    const unicas: typeof filtradas = [];
+    let repetidas = 0;
+    for (const p of filtradas) {
+      const chave = `${p.cultura}::${String(p.variedadeNome || "").trim().toLowerCase()}`;
+      if (vistas.has(chave)) {
+        repetidas += 1;
+        continue;
+      }
+      vistas.add(chave);
+      unicas.push(p);
+    }
+    return { unicas, repetidas };
+  }, [parcelas, mostrarInativas]);
   const micro = useMemo(
-    () =>
-      parcelas.filter(
-        p =>
-          p.cultura === "microverdes" &&
-          (mostrarInativas || p.ativo !== false),
-      ),
-    [parcelas, mostrarInativas],
+    () => parcelasVisiveis.unicas.filter((p) => p.cultura === "microverdes"),
+    [parcelasVisiveis],
   );
   const alf = useMemo(
-    () =>
-      parcelas.filter(
-        p => p.cultura === "alface" && (mostrarInativas || p.ativo !== false),
-      ),
-    [parcelas, mostrarInativas],
+    () => parcelasVisiveis.unicas.filter((p) => p.cultura === "alface"),
+    [parcelasVisiveis],
   );
 
   const doseNum = Number(String(doseMlL).replace(",", ".")) || 0;
@@ -354,13 +411,19 @@ function TesteDetalhe({ slug }: { slug: string }) {
             Dose alvo
           </p>
           <p className="font-extrabold tabular-nums">
-            {teste.doseAlvoMlPorL} ml/L
+            {fmtNumBr(teste.doseAlvoMlPorL)} ml/L
           </p>
           <p className="text-[11px] text-muted-foreground">
             Lembrete a cada {teste.intervaloLembreteDias} dias
           </p>
         </div>
       </div>
+
+      {parcelasVisiveis.repetidas > 0 ? (
+        <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950">
+          Há {parcelasVisiveis.repetidas} ficha(s) com o mesmo nome de variedade. A lista mostra cada nome uma vez. Nada foi apagado.
+        </p>
+      ) : null}
 
       {teste.protocoloResumo ? (
         <p className="rounded-lg border bg-muted/20 p-3 text-xs leading-relaxed text-muted-foreground">
@@ -376,43 +439,46 @@ function TesteDetalhe({ slug }: { slug: string }) {
           </h2>
           <div className="grid gap-2 sm:grid-cols-2">
             {lembretes.map(l => (
-              <div
+              <button
+                type="button"
                 key={`${l.cultura}-${l.fase ?? ""}`}
-                className={`rounded-lg border p-3 text-sm ${
+                className={`rounded-lg border p-3 text-left text-sm ${
                   l.atrasado
-                    ? "border-amber-300 bg-amber-500/10"
+                    ? "border-red-300 bg-red-50"
                     : "bg-card"
                 }`}
+                onClick={() => document.getElementById("registrar-dosagem-teste")?.scrollIntoView({ behavior: "smooth", block: "start" })}
               >
                 <div className="flex items-center gap-2">
                   {l.atrasado ? (
-                    <AlertTriangle className="h-4 w-4 text-amber-700" />
+                    <AlertTriangle className="h-4 w-4 text-red-700" />
                   ) : (
-                    <CheckCircle2 className="h-4 w-4 text-emerald-700" />
+                    <CalendarClock className="h-4 w-4 text-sky-700" />
                   )}
                   <p className="font-medium capitalize">
                     {l.cultura}
                     {l.fase ? ` · ${l.fase}` : ""}
                   </p>
                 </div>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Última: {fmtData(l.ultimaData)} · Próxima:{" "}
-                  {fmtData(l.proximaPrevista)}
-                  {l.diasAteProxima != null
-                    ? l.atrasado
-                      ? ` (${Math.abs(l.diasAteProxima)}d atrasado)`
-                      : l.diasAteProxima === 0
-                        ? " (hoje)"
-                        : ` (em ${l.diasAteProxima}d)`
+                <p className={`mt-1 text-xs ${l.atrasado ? "font-semibold text-red-700" : "text-muted-foreground"}`}>
+                  Última: {fmtData(l.ultimaData)} ·{" "}
+                  {l.atrasado
+                    ? `Atrasada há ${Math.abs(l.diasAteProxima ?? 0)} dias`
+                    : `Próxima: ${fmtData(l.proximaPrevista)}`}
+                  {!l.atrasado && l.diasAteProxima != null
+                    ? l.diasAteProxima === 0
+                      ? " (hoje)"
+                      : ` (em ${l.diasAteProxima} dias)`
                     : ""}
                 </p>
-              </div>
+                <p className="mt-1 text-[11px] text-primary">Toque para registrar a aplicação</p>
+              </button>
             ))}
           </div>
         </section>
       ) : null}
 
-      <section className="space-y-3 rounded-xl border p-4">
+      <section id="registrar-dosagem-teste" className="space-y-3 rounded-xl border p-4">
         <h2 className="flex items-center gap-2 text-sm font-bold">
           <Beaker className="h-4 w-4" />
           Registrar dosagem (vale para todas as variedades)
@@ -831,10 +897,10 @@ function TesteDetalhe({ slug }: { slug: string }) {
                       : ""}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {fmtData(d.dataAplicacao)} · {d.doseMlPorL} ml/L ·{" "}
-                    {d.volumeTanqueLitros} L →{" "}
+                    {fmtData(d.dataAplicacao)} · {fmtNumBr(d.doseMlPorL)} ml/L ·{" "}
+                    {fmtNumBr(d.volumeTanqueLitros)} L →{" "}
                     <span className="font-semibold tabular-nums text-foreground">
-                      {d.doseTotalMl} ml
+                      {fmtNumBr(d.doseTotalMl)} ml
                     </span>
                     {d.proximaPrevista
                       ? ` · próximo ${fmtData(d.proximaPrevista)}`

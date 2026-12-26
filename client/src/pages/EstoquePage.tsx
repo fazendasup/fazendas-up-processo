@@ -581,6 +581,35 @@ export default function EstoquePage() {
           </div>
         )}
 
+        {itens.length > 0 ? (
+          <div className="rounded-xl border bg-card p-3">
+            <p className="text-sm font-semibold">Itens críticos e cadastro</p>
+            <ul className="mt-2 space-y-1 text-xs">
+              {(itens as ItemEnriquecido[])
+                .filter((row) => row.status === "critico" || row.quantidadeTotal < 0 || row.quantidadeTotal === 0 || analiseCadastroEstoque(row).incompleto)
+                .slice(0, 12)
+                .map((row) => (
+                  <li key={`alerta-${row.id}`}>
+                    {row.nome}:{" "}
+                    {row.quantidadeTotal < 0
+                      ? "saldo negativo"
+                      : row.quantidadeTotal === 0
+                        ? "saldo zero"
+                        : row.status === "critico"
+                          ? "estoque crítico"
+                          : "cadastro incompleto"}
+                    {row.quantidadeTotal != null ? ` · ${fmtNum(row.quantidadeTotal, 2)} ${labelUnidadeEstoque(row.unidadeTipo)}` : ""}
+                    {row.diasAteEsgotar != null ? ` · cobertura ${fmtNum(row.diasAteEsgotar, 0)} dias` : " · cobertura sem consumo informado"}
+                    {row.fornecedor ? ` · ${row.fornecedor}` : " · sem fornecedor"}
+                  </li>
+                ))}
+            </ul>
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              Sementes, substratos, biológicos, nutrientes e embalagens críticos entram nesta lista. A baixa diária não desconta sozinha o que foi aplicado nos ciclos. Confira o consumo antes de ajustar o saldo.
+            </p>
+          </div>
+        ) : null}
+
         <Tabs value={tab} onValueChange={(v) => setTab(v as EstoqueTab)} className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <TabsList className="flex-wrap h-auto">
@@ -826,6 +855,7 @@ export default function EstoquePage() {
                             <TableCell className="px-1.5 align-top text-right tabular-nums whitespace-normal break-words">
                               <div>
                                 {fmtNum(row.quantidadeTotal, 2)} {labelUnidadeEstoque(row.unidadeTipo)}
+                                {row.quantidadeTotal < 0 ? " · saldo negativo" : row.quantidadeTotal === 0 ? " · saldo zero" : ""}
                               </div>
                               {row.consumoAplicadoAteIso && (
                                 <div className="text-[9px] text-muted-foreground">
@@ -887,8 +917,8 @@ export default function EstoquePage() {
                             <TableCell className="px-0.5 align-top">
                               {podeEditar ? (
                               <div className="flex gap-0 justify-end">
-                                <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={() => openEdit(row)}>
-                                  <Pencil className="w-3 h-3" />
+                                <Button variant="ghost" size="sm" className="h-7 px-2 text-[10px]" onClick={() => openEdit(row)}>
+                                  Ajustar
                                 </Button>
                                 <Button
                                   variant="ghost"
@@ -1084,6 +1114,7 @@ export default function EstoquePage() {
                             <TableCell className="px-1.5 align-top text-right tabular-nums whitespace-normal break-words">
                               <div>
                                 {fmtNum(row.quantidadeTotal, 2)} {labelUnidadeEstoque(row.unidadeTipo)}
+                                {row.quantidadeTotal < 0 ? " · saldo negativo" : row.quantidadeTotal === 0 ? " · saldo zero" : ""}
                               </div>
                               {row.consumoAplicadoAteIso && (
                                 <div className="text-[9px] text-muted-foreground">
@@ -1123,8 +1154,8 @@ export default function EstoquePage() {
                             <TableCell className="px-0.5 align-top">
                               {podeEditar ? (
                               <div className="flex gap-0 justify-end">
-                                <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={() => openEdit(row)}>
-                                  <Pencil className="w-3 h-3" />
+                                <Button variant="ghost" size="sm" className="h-7 px-2 text-[10px]" onClick={() => openEdit(row)}>
+                                  Ajustar
                                 </Button>
                                 <Button
                                   variant="ghost"
