@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Link } from "wouter";
 import { trpc } from "@/lib/trpc";
 import { MargensProduto } from "./MargensProduto";
+import { TabelaPrecosContaAzul } from "./TabelaPrecosContaAzul";
 import type { ReceitaMixLinha } from "./ReceitaMixInsumos";
 import { CAMPOS_PERDA, ehMixReceita, perdaEfetiva, type AjustesSimulacaoInsumo, type CampoPerda } from "@shared/custosInsumo";
 import {
@@ -100,7 +101,6 @@ import {
   Package,
   AlertTriangle,
   Copy,
-  FileText,
   Save,
   Pencil,
   RefreshCw,
@@ -119,8 +119,6 @@ const fmtDecimalInput = (value: unknown, maximumFractionDigits = 4) => {
   if (n == null || !Number.isFinite(n)) return String(value);
   return formatDecimalForInput(n, maximumFractionDigits);
 };
-
-const margemTabelaClienteOptions = [5, 10, 20, 30] as const;
 
 function htmlEscape(value: string): string {
   return value
@@ -298,13 +296,6 @@ function gerarTabelaClientePdf(rows: Array<{ produto: string; unidade: string; p
   win.document.close();
   win.focus();
   setTimeout(() => win.print(), 300);
-}
-
-function precoVendaPorMargem(row: any, margemPct: number): number | null {
-  const match = row.resultado.precosVendaPorMargem?.find(
-    (p: { margemPct: number; precoVenda: number }) => p.margemPct === margemPct,
-  );
-  return match?.precoVenda ?? null;
 }
 
 function fichaAtiva(row: any): boolean {
@@ -2563,7 +2554,6 @@ export function CustosProdutosTab({
   const simResultFichaId = useRef<number | null>(null);
   const [compraDraft, setCompraDraft] = useState<Record<number, string>>({});
   const [orcamentosDraft, setOrcamentosDraft] = useState<Record<number, string[]>>({});
-  const [margemTabelaCliente, setMargemTabelaCliente] = useState<string>("20");
   const [filtroAtivo, setFiltroAtivo] = useState<"todos" | "ativos" | "inativos">("todos");
   const [filtroClasse, setFiltroClasse] = useState<"todas" | CategoriaOperacaoOuOutros>("todas");
   const [modoSimuladorRapido, setModoSimuladorRapido] = useState(false);
@@ -2791,27 +2781,6 @@ export function CustosProdutosTab({
     return { itens, total: filtradas.length };
   }, [resumoProdutos, classePorFichaId, filtroAtivo, filtroClasse]);
 
-  const tabelaClienteRows = useMemo(() => {
-    const margem = Number(margemTabelaCliente);
-    return resumoProdutos
-      .filter(fichaAtiva)
-      .map((row) => ({
-        id: row.ficha.id,
-        produto: row.ficha.nome,
-        unidade: row.ficha.unidadeVenda,
-        preco: precoVendaPorMargem(row, margem),
-      }))
-      .filter((row) => row.preco != null);
-  }, [margemTabelaCliente, resumoProdutos]);
-
-  const tabelaClienteTexto = useMemo(() => {
-    const linhas = [`Tabela de valores - margem ${margemTabelaCliente}%`, "Produto\tUnidade\tValor"];
-    for (const row of tabelaClienteRows) {
-      linhas.push(`${row.produto}\t${row.unidade}\t${fmtMoney(row.preco)}`);
-    }
-    return linhas.join("\n");
-  }, [margemTabelaCliente, tabelaClienteRows]);
-
   const abrirLinhaParaEdicao = (row: (typeof resumoProdutos)[number]) => {
     setModoSimuladorRapido(false);
     setEditingId(row.ficha.id);
@@ -2876,7 +2845,7 @@ export function CustosProdutosTab({
             Fichas de custo
             <TooltipInfo label="Fichas de custo">
               Produtos, classes, preços e receitas vêm do cadastro em <strong>Produtos</strong>.
-              Aqui se trabalha só o custo: insumos, processo, mão de obra e margem.
+              A tabela usa o custo salvo e permite confirmar os novos preços no Conta Azul.
             </TooltipInfo>
           </h3>
           <div className="flex flex-wrap items-center gap-2">
@@ -3099,81 +3068,8 @@ export function CustosProdutosTab({
           </Card>
         )}
 
-        {editingId == null && form.nome === "" && resumoProdutos.length > 0 && (
-          <Card>
-            <CardHeader className="pb-2">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <CardTitle className="text-base">
-                    Tabela de valores para clientes
-                    <TooltipInfo label="Tabela de valores para clientes" text="Gera uma tabela sem custo de compra, custo interno ou margem. Escolha a margem usada para formar o valor final." />
-                  </CardTitle>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="w-36">
-                    <Select value={margemTabelaCliente} onValueChange={setMargemTabelaCliente}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {margemTabelaClienteOptions.map((m) => (
-                          <SelectItem key={m} value={String(m)}>
-                            Margem {m}%
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={tabelaClienteRows.length === 0}
-                    onClick={async () => {
-                      await navigator.clipboard.writeText(tabelaClienteTexto);
-                      toast.success("Tabela copiada");
-                    }}
-                  >
-                    <Copy className="h-4 w-4 mr-1" /> Copiar
-                  </Button>
-                  <Button
-                    size="sm"
-                    disabled={tabelaClienteRows.length === 0}
-                    onClick={() => gerarTabelaClientePdf(tabelaClienteRows)}
-                  >
-                    <FileText className="h-4 w-4 mr-1" /> Gerar PDF
-                  </Button>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Produto</TableHead>
-                    <TableHead>Unidade</TableHead>
-                    <TableHead className="text-right">Valor cliente</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {tabelaClienteRows.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={3} className="text-muted-foreground text-center py-4">
-                        Nenhum produto tem valor calculado para essa margem.
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    tabelaClienteRows.map((row) => (
-                      <TableRow key={row.id}>
-                        <TableCell className="font-medium">{row.produto}</TableCell>
-                        <TableCell>{row.unidade}</TableCell>
-                        <TableCell className="text-right font-semibold tabular-nums">{fmtMoney(row.preco)}</TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
+        {resumoProdutos.length > 0 && (!editorAberto || editingId != null) && (
+          <TabelaPrecosContaAzul fichas={resumoProdutos} individualId={editingId} gerarPdf={gerarTabelaClientePdf} />
         )}
 
         {editingId == null && form.nome === "" && resumoProdutos.length > 0 && (

@@ -127,6 +127,7 @@ export async function contaAzulPatch(
   client: AxiosInstance,
   path: string,
   body: unknown,
+  tentativas = 4,
 ): Promise<void> {
   try {
     await withRetry(
@@ -138,7 +139,7 @@ export async function contaAzulPatch(
         });
       },
       {
-        tentativas: 4,
+        tentativas,
         delayMs: 1000,
         fator: 2,
         isRetryable: isContaAzulRetryable,

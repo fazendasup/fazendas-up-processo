@@ -561,11 +561,13 @@ export function mapProdutoContaAzulItem(
       : typeof codigoRaw === "number" && Number.isFinite(codigoRaw)
         ? String(codigoRaw)
         : null;
-  const valorRaw = item.valor_venda ?? item.valorVenda;
+  // A listagem traz o preço na raiz; GET /produtos/{id} retorna estoque.valor_venda.
+  const estoque = item.estoque as { valor_venda?: unknown } | null;
+  const valorRaw = item.valor_venda ?? item.valorVenda ?? estoque?.valor_venda;
   const valorVenda =
     typeof valorRaw === "number"
       ? valorRaw
-      : typeof valorRaw === "string"
+      : typeof valorRaw === "string" && valorRaw.trim()
         ? Number(valorRaw)
         : null;
   let status = typeof item.status === "string" ? item.status.toUpperCase().trim() : null;

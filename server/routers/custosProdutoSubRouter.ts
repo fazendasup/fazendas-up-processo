@@ -1,6 +1,8 @@
 import { mapaProdutosComerciaisPorIds, produtoForaDaOperacao, sincronizarCatalogoComFichasCusto } from "../custosCatalogoUnificado";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import { isOperationalAdminRole } from "@shared/const";
+import { getComercialOwnerProjetoId } from "../comercial/owner-projeto";
 import { CAMPOS_PERDA, ehMixReceita } from "@shared/custosInsumo";
 import { receitaResolvidaDoProduto } from "../custosMixReceitaDb";
 import { gramasTotaisReceita } from "@shared/custosMixReceita";
@@ -43,11 +45,16 @@ import {
   type MapeamentoProdutoComercial,
 } from "@shared/custosProdutoProcessoPadrao";
 import {
+  adminCustosProducaoProjectProcedure,
   commercialEditorCustosProducaoProjectProcedure,
   custosProducaoModuleProcedure,
   projetoIdFromCtx,
   router,
 } from "../_core/trpc";
+import {
+  consultarPrecoContaAzul, exigirProjetoComercial, margensPublicadas,
+  produtoPrecoInput, publicarPrecoContaAzul, publicarPrecoInput,
+} from "../custosPrecoContaAzul";
 import * as custosProdutoDb from "../custosProdutoDb";
 import * as processoDb from "../custosProdutoProcessoDb";
 import * as modelosDb from "../custosProdutoProcessoModelosDb";
@@ -463,7 +470,25 @@ function fichaFakeFromInput(
   } satisfies CustoProdutoFichaRow;
 }
 
+const precosCaProcedure = adminCustosProducaoProjectProcedure.use(async ({ ctx, next }) => {
+  await exigirProjetoComercial(projetoIdFromCtx(ctx), ctx.projetoModulos?.comercial);
+  return next({ ctx });
+});
+
 export const custosProdutoSubRouter = router({
+  margensContaAzul: custosProducaoModuleProcedure.query(async ({ ctx }) => {
+    const projetoId = projetoIdFromCtx(ctx);
+    if (!isOperationalAdminRole(ctx.user?.role) || !ctx.projetoModulos?.comercial ||
+        projetoId !== await getComercialOwnerProjetoId()) return null;
+    return margensPublicadas(projetoId);
+  }),
+
+  consultarPrecoContaAzul: precosCaProcedure.input(produtoPrecoInput).mutation(({ ctx, input }) =>
+    consultarPrecoContaAzul(projetoIdFromCtx(ctx), input)),
+
+  atualizarPrecoContaAzul: precosCaProcedure.input(publicarPrecoInput).mutation(({ ctx, input }) =>
+    publicarPrecoContaAzul(projetoIdFromCtx(ctx), ctx.user.id, input)),
+
   catalogos: custosProducaoModuleProcedure.query(async ({ ctx }) => {
     return catalogosCustosProduto(projetoIdFromCtx(ctx));
   }),

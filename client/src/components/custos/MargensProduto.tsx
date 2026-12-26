@@ -1,4 +1,5 @@
 import type { ResultadoCustoProduto } from "@shared/custosProduto";
+import { centavosParaManterMargem } from "@shared/custosPrecoContaAzul";
 import { TooltipInfo } from "@/components/ui/TooltipInfo";
 
 type Resultado = Pick<ResultadoCustoProduto,
@@ -6,6 +7,7 @@ type Resultado = Pick<ResultadoCustoProduto,
 >;
 
 const reais = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const vendaSugerida = (preco: number) => reais.format(centavosParaManterMargem(preco) / 100);
 
 export function MargensProduto({ resultado, compacto = false }: { resultado: Resultado; compacto?: boolean }) {
   const { precosVendaPorMargem: metas, referenciaCompra: compra, precoVendaReferencia: venda } = resultado;
@@ -35,7 +37,7 @@ export function MargensProduto({ resultado, compacto = false }: { resultado: Res
           {metas.map((p) => (
             <tr key={p.margemPct}>
               <th scope="row" className="text-left font-medium">{p.margemPct}%</th>
-              <td>{reais.format(p.precoVenda)}</td>
+              <td>{vendaSugerida(p.precoVenda)}</td>
               <td className="font-medium">{teto(p.precoCompraMaximo)}</td>
             </tr>
           ))}
@@ -68,7 +70,7 @@ export function MargensProduto({ resultado, compacto = false }: { resultado: Res
             <dl className="space-y-1 text-xs">
               <div className="flex flex-wrap justify-between gap-x-2">
                 <dt className="text-muted-foreground">Venda sugerida</dt>
-                <dd className="font-medium">{reais.format(p.precoVenda)}</dd>
+                <dd className="font-medium">{vendaSugerida(p.precoVenda)}</dd>
               </div>
               {p.precoCompraMaximo != null && (
                 <div className="flex flex-wrap items-baseline justify-between gap-x-2">
