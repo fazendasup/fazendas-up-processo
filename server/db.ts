@@ -16,6 +16,7 @@ import {
   NOME_CAIXA_MATURACAO_PRINCIPAL,
   VOLUME_CAIXA_MATURACAO_PRINCIPAL_L,
   VOLUME_CAIXA_MATURACAO_ISOLADA_L,
+  caixaIdParaQuimica,
 } from "../shared/maturacaoCaixaPrincipal";
 import {
   hojeYmdSaoPaulo,
@@ -4074,12 +4075,29 @@ export async function registrarAplicacaoCicloNaCaixa(input: {
   const ciclo = rows[0];
   if (!ciclo) throw new Error("Ciclo não encontrado.");
 
-  const ids = parseCaixaIdsJson(ciclo.caixaIds);
-  if (!ids.includes(input.caixaAguaId)) {
-    throw new Error("Esta caixa não faz parte deste ciclo.");
-  }
   const caixa = await getCaixaAguaById(input.projetoId, input.caixaAguaId);
   if (!caixa) throw new Error("Caixa não encontrada.");
+  const caixaAlvoId = caixaIdParaQuimica({
+    id: caixa.id,
+    circuito: caixa.circuito,
+    caixaPrincipalId: caixa.caixaPrincipalId,
+  });
+  const ids = parseCaixaIdsJson(ciclo.caixaIds);
+  const satelites =
+    caixaAlvoId === caixa.id
+      ? []
+      : await db
+          .select({ id: caixasAgua.id })
+          .from(caixasAgua)
+          .where(and(eq(caixasAgua.projetoId, input.projetoId), eq(caixasAgua.caixaPrincipalId, caixaAlvoId)));
+  const cobreCiclo =
+    ids.includes(caixaAlvoId) ||
+    ids.includes(input.caixaAguaId) ||
+    satelites.some((s) => ids.includes(s.id));
+  if (!cobreCiclo) {
+    throw new Error("Esta caixa não faz parte deste ciclo.");
+  }
+  input = { ...input, caixaAguaId: caixaAlvoId };
 
   const agora =
     input.dataHora instanceof Date && !Number.isNaN(input.dataHora.getTime())

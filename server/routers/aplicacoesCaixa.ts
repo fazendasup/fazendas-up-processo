@@ -1,5 +1,6 @@
 import { projetoIdFromCtx, adminProjectProcedure, projectProcedure, router } from "../_core/trpc";
 import { z } from "zod";
+import { caixaIdParaQuimica } from "@shared/maturacaoCaixaPrincipal";
 import * as db from "../db";
 
 export const aplicacoesCaixaRouter = router({
@@ -25,8 +26,14 @@ export const aplicacoesCaixaRouter = router({
       if (!caixa) {
         throw new Error("Caixa não encontrada");
       }
+      const caixaAguaId = caixaIdParaQuimica({
+        id: caixa.id,
+        circuito: caixa.circuito,
+        caixaPrincipalId: caixa.caixaPrincipalId,
+      });
       return db.createAplicacaoCaixa({
         ...input,
+        caixaAguaId,
         projetoId: projetoIdFromCtx(ctx),
         executadoPorId: ctx.user.id,
         executadoPorNome: ctx.user.name || "Usuário",

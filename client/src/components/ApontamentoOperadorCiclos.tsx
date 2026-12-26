@@ -25,6 +25,7 @@ import {
 } from "@shared/apontamentoSeguranca";
 import { infinitosCarregadosPorLote } from "@shared/quadroAplicacoesProtocolo";
 import { hojeYmdSaoPaulo, ymdCalendario } from "@shared/cicloSequencia";
+import { caixaEfetivaDoCircuito } from "@shared/maturacaoCaixaPrincipal";
 import {
   caixaElegivelProgramacao,
   idCaixaMudasCompartilhada,
@@ -118,9 +119,16 @@ export default function ApontamentoOperadorCiclos() {
     if (!ciclo) return [];
     const ids = new Set(ciclo.caixaIds ?? []);
     const cartao = cartaoSolucao(produtoAtivo);
+    const vistas = new Set<string>();
     return data.caixasAgua
       .filter((c) => ids.has(c.id))
       .filter((c) => caixaElegivelProgramacao(c, data.torres, caixaMudasId))
+      .map((c) => caixaEfetivaDoCircuito(c, data.caixasAgua))
+      .filter((c) => {
+        if (vistas.has(c.id)) return false;
+        vistas.add(c.id);
+        return true;
+      })
       .filter((c) => {
         if (produtoAtivo === "infinito" || produtoAtivo === "cercobin") {
           return cartao.fases.includes(c.fase as "vegetativa" | "maturacao" | "mudas");
@@ -185,10 +193,14 @@ export default function ApontamentoOperadorCiclos() {
     }
     setProdutoAtivo(id);
     const mudasId = idCaixaMudasCompartilhada(data.torres);
+    const vistas = new Set<string>();
     const elegiveis = data.caixasAgua
       .filter((c) => (ciclo.caixaIds ?? []).includes(c.id))
       .filter((c) => caixaElegivelProgramacao(c, data.torres, mudasId))
+      .map((c) => caixaEfetivaDoCircuito(c, data.caixasAgua))
       .filter((c) => {
+        if (vistas.has(c.id)) return false;
+        vistas.add(c.id);
         if (id === "infinito" || id === "cercobin") return c.fase !== "mudas";
         return true;
       })
@@ -441,7 +453,7 @@ export default function ApontamentoOperadorCiclos() {
                 {!ciclo ? (
                   <p className="mt-2 text-[11px] text-destructive">Não cadastrado nesta fazenda</p>
                 ) : (
-                  <p className="mt-2 text-[11px] text-primary">Toque para apontar →</p>
+                  <p className="mt-2 text-[11px] text-primary">Registrar aplicação de {cartao.nome}</p>
                 )}
               </button>
             );
@@ -484,7 +496,7 @@ export default function ApontamentoOperadorCiclos() {
                 onClick={checarERegistrar}
                 disabled={pendenteRegistro || caixasSel.length === 0}
               >
-                Registrar aplicação
+                Registrar aplicação de {cartaoSolucao(produtoAtivo).nome}
               </Button>
               <Button
                 type="button"

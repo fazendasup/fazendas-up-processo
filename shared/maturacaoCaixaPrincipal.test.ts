@@ -4,6 +4,9 @@ import {
   caixaSlugParaQuimica,
   escalarDoseProtocolo,
   isSateliteMaturacao,
+  agruparCaixasMaturacaoParaProgramacao,
+  caixaEfetivaDoCircuito,
+  idsDoCircuitoOperacional,
   VOLUME_CAIXA_MATURACAO_PRINCIPAL_L,
   VOLUME_CAIXA_MATURACAO_ISOLADA_L,
 } from "./maturacaoCaixaPrincipal";
@@ -69,6 +72,32 @@ describe("escalarDoseProtocolo", () => {
 
   it("retorna string inalterada se não for numérica", () => {
     expect(escalarDoseProtocolo("N/A")).toBe("N/A");
+  });
+});
+
+describe("circuito unificado na programação", () => {
+  const principal = { id: "p", nome: "Caixa Maturação Principal", fase: "maturacao", circuito: "normal" };
+  const ligada = { id: "s1", nome: "Caixa Torre Maturação 1", fase: "maturacao", circuito: "conectado", caixaPrincipalId: "p" };
+  const isolada = { id: "s2", nome: "Caixa Torre Maturação 5", fase: "maturacao", circuito: "isolado", caixaPrincipalId: "p" };
+  const todas = [principal, ligada, isolada];
+
+  it("satélite conectada usa a principal; isolada permanece nela", () => {
+    expect(caixaEfetivaDoCircuito(ligada, todas).nome).toBe("Caixa Maturação Principal");
+    expect(caixaEfetivaDoCircuito(isolada, todas).id).toBe("s2");
+    expect(idsDoCircuitoOperacional("p", todas)).toEqual(["p", "s1"]);
+  });
+
+  it("agrupa torres conectadas na principal e mantém a isolada", () => {
+    const agrupadas = agruparCaixasMaturacaoParaProgramacao(
+      [
+        { caixa: ligada, torres: [{ nome: "Torre 1" }] },
+        { caixa: isolada, torres: [{ nome: "Torre 5" }] },
+      ],
+      todas,
+      (id) => (id === "s1" ? [{ nome: "Torre 1" }, { nome: "Torre 2" }] : id === "s2" ? [{ nome: "Torre 5" }] : []),
+    );
+    expect(agrupadas.map((a) => a.caixa.nome)).toEqual(["Caixa Maturação Principal", "Caixa Torre Maturação 5"]);
+    expect(agrupadas[0]?.torres.map((t) => t.nome)).toEqual(["Torre 1", "Torre 2"]);
   });
 });
 

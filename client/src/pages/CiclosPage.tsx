@@ -11,6 +11,7 @@ type FrequenciaCiclo = "diaria" | "semanal" | "quinzenal" | "mensal" | "personal
 type AlvoCiclo = "ambos" | "caixa" | "andar";
 
 import { cicloPendenteNoProtocolo, formatarDataHora, DIAS_SEMANA } from '@/lib/utils-farm';
+import { rotuloAgendaCiclo } from '@/lib/ciclosRotuloAgenda';
 import {
   adicionarDiasYmd,
   aplicarFolgaSegurancaYmd,
@@ -21,6 +22,7 @@ import {
 import { programacaoCiclos } from '@/data/cicloFases14d';
 import { numeroNoNomeCadastro, rotuloCaixaComoCadastro } from '@/lib/rotuloCaixaCadastro';
 import { caixaElegivelProgramacao, idCaixaMudasCompartilhada } from '@shared/mudasBandejas';
+import { agruparCaixasMaturacaoParaProgramacao, caixaEfetivaDoCircuito } from '@shared/maturacaoCaixaPrincipal';
 import AplicacaoFoliar from '@/components/AplicacaoFoliar';
 import AplicacaoSolucao from '@/components/AplicacaoSolucao';
 import ProtocoloFases14d from '@/components/ProtocoloFases14d';
@@ -103,7 +105,7 @@ function referenciaHojeFazenda(): Date {
   return new Date(ano, (mes || 1) - 1, dia || 1, 12, 0, 0);
 }
 
-function caixasNaSequencia<T extends { id: string; nome: string; fase: Fase }>(
+function caixasNaSequencia<T extends { id: string; nome: string; fase: Fase; circuito?: string | null; caixaPrincipalId?: string | null }>(
   caixas: T[],
   torres: {
     nome: string;
@@ -121,7 +123,7 @@ function caixasNaSequencia<T extends { id: string; nome: string; fase: Fase }>(
       cultivo: t.cultivo,
     })),
   );
-  return caixas
+  const lista = caixas
     .filter((c) => c.fase === fase)
     .filter((c) =>
       caixaElegivelProgramacao(
@@ -139,7 +141,15 @@ function caixasNaSequencia<T extends { id: string; nome: string; fase: Fase }>(
       torres: torres
         .filter((t) => t.caixaAguaId === caixa.id && torreEstaAtivaNoDashboard(t))
         .sort((a, b) => numeroNoNomeCadastro(a.nome) - numeroNoNomeCadastro(b.nome) || a.nome.localeCompare(b.nome, 'pt-BR')),
-    }))
+    }));
+  const agrupada = fase === 'maturacao'
+    ? agruparCaixasMaturacaoParaProgramacao(lista, caixas, (caixaId) =>
+        torres
+          .filter((t) => t.caixaAguaId === caixaId && torreEstaAtivaNoDashboard(t))
+          .map((t) => ({ nome: t.nome })),
+      )
+    : lista;
+  return agrupada
     .sort((a, b) => {
       const oa = a.torres[0] ? numeroNoNomeCadastro(a.torres[0].nome) : 10_000 + numeroNoNomeCadastro(a.caixa.nome);
       const ob = b.torres[0] ? numeroNoNomeCadastro(b.torres[0].nome) : 10_000 + numeroNoNomeCadastro(b.caixa.nome);
@@ -155,6 +165,15 @@ export default function CiclosPage() {
   const isHidroponia = data.projetoTipo === 'hidroponia';
   const mutations = useFazendaMutations();
   const resolver = useDbIdResolver();
+  const caixasDoCicloNoCircuito = (ids: string[]) => {
+    const efetivas: string[] = [];
+    for (const id of ids) {
+      const caixa = data.caixasAgua.find((c) => c.id === id);
+      const efetiva = caixa ? caixaEfetivaDoCircuito(caixa, data.caixasAgua).id : id;
+      if (!efetivas.includes(efetiva)) efetivas.push(efetiva);
+    }
+    return efetivas;
+  };
   const [showForm, setShowForm] = useState(false);
   const [mostrarInativos, setMostrarInativos] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -238,7 +257,7 @@ export default function CiclosPage() {
     setAlvo(ciclo.alvo);
     setDiasSelecionados(ciclo.diasSemana || []);
     setFasesSelecionadas([...ciclo.fasesAplicaveis]);
-    setCaixasSelecionadas([...(ciclo.caixaIds ?? [])]);
+    setCaixasSelecionadas(caixasDoCicloNoCircuito(ciclo.caixaIds ?? []));
     setIntervaloDiasStr(
       ciclo.intervaloDias != null && ciclo.intervaloDias > 0 ? String(ciclo.intervaloDias) : ''
     );
@@ -272,7 +291,7 @@ export default function CiclosPage() {
     setAlvo(ciclo.alvo);
     setDiasSelecionados([...(ciclo.diasSemana || [])]);
     setFasesSelecionadas([...ciclo.fasesAplicaveis]);
-    setCaixasSelecionadas([...(ciclo.caixaIds ?? [])]);
+    setCaixasSelecionadas(caixasDoCicloNoCircuito(ciclo.caixaIds ?? []));
     setIntervaloDiasStr(
       ciclo.intervaloDias != null && ciclo.intervaloDias > 0 ? String(ciclo.intervaloDias) : ''
     );
@@ -663,9 +682,12 @@ export default function CiclosPage() {
   };
 
   const referenciaHoje = referenciaHojeFazenda();
-  const ciclosPendentes = data.ciclos.filter((c) =>
-    cicloPendenteNoProtocolo(c, data.ciclos, referenciaHoje),
-  );
+  const hojeYmdAgenda = hojeYmdSaoPaulo();
+  const ciclosPendentes = data.ciclos.filter((c) => {
+    if (c.ativo === false) return false;
+    const agenda = rotuloAgendaCiclo(proximaYmdCiclo(c, data.ciclos, hojeYmdAgenda), hojeYmdAgenda);
+    return agenda.atrasada || agenda.hoje || cicloPendenteNoProtocolo(c, data.ciclos, referenciaHoje);
+  });
   const ciclosLista = useMemo(() => {
     const hojeRef = referenciaHojeFazenda();
     return data.ciclos
@@ -713,7 +735,70 @@ export default function CiclosPage() {
     <div className="min-h-screen bg-background">
       <Header />
 
-      <main className="container py-6 max-w-6xl">
+      <main className="container py-6 max-w-6xl pb-24">
+        <section className="mb-6 space-y-3">
+          <div>
+            <h1 className="font-display text-2xl font-bold">Para fazer agora</h1>
+            <p className="text-sm text-muted-foreground">
+              Atrasadas primeiro, depois as de hoje. O restante da fazenda fica recolhido abaixo.
+            </p>
+          </div>
+          {(() => {
+            const hojeYmd = hojeYmdSaoPaulo();
+            const pendentes = ciclosPendentes
+              .map((ciclo) => ({
+                ciclo,
+                agenda: rotuloAgendaCiclo(proximaYmdCiclo(ciclo, data.ciclos, hojeYmd), hojeYmd),
+              }))
+              .sort((a, b) => Number(b.agenda.atrasada) - Number(a.agenda.atrasada) || b.agenda.dias - a.agenda.dias);
+            if (pendentes.length === 0) {
+              return (
+                <p className="rounded-xl border bg-card px-3 py-4 text-sm text-muted-foreground">
+                  Nenhuma aplicação pendente ou atrasada neste momento.
+                </p>
+              );
+            }
+            return (
+              <ul className="space-y-2">
+                {pendentes.map(({ ciclo, agenda }) => (
+                  <li key={ciclo.id} className={`rounded-xl border px-3 py-3 ${agenda.atrasada ? "border-red-300 bg-red-50" : "border-amber-200 bg-amber-50"}`}>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold">{ciclo.nome}</p>
+                        <p className={`text-xs font-medium ${agenda.atrasada ? "text-red-700" : "text-amber-800"}`}>
+                          {agenda.texto}
+                          {ciclo.produto ? ` · ${ciclo.produto}` : ""}
+                        </p>
+                        {(() => {
+                          const locais = Array.from(new Set((ciclo.caixaIds ?? [])
+                            .map((id) => {
+                              const caixa = data.caixasAgua.find((c) => c.id === id);
+                              if (!caixa) return null;
+                              if (caixa.circuito === "conectado" && caixa.caixaPrincipalId) {
+                                return data.caixasAgua.find((c) => c.id === caixa.caixaPrincipalId)?.nome ?? caixa.nome;
+                              }
+                              return caixa.nome;
+                            })
+                            .filter((nome): nome is string => Boolean(nome))));
+                          const local = locais.join(", ") || ciclo.fasesAplicaveis.map((f) => FASES_CONFIG[f].label).join(", ");
+                          return local ? <p className="text-xs text-muted-foreground">{local}</p> : null;
+                        })()}
+                      </div>
+                      <Button
+                        type="button"
+                        className="h-auto min-h-11 w-full whitespace-normal px-3 py-2 text-sm leading-snug sm:w-auto"
+                        onClick={() => abrirMarcarFeito(ciclo.id)}
+                      >
+                        Registrar aplicação de {ciclo.nome}
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            );
+          })()}
+        </section>
+
         <CiclosTorresPainel />
 
         <CicloRecorrente14d />
@@ -751,7 +836,7 @@ export default function CiclosPage() {
           {ciclosPendentes.length > 0 ? (
             <p className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-amber-800 dark:text-amber-200">
               <AlertTriangle className="h-4 w-4" />
-              {ciclosPendentes.length} pendente(s) hoje — use Feito e escolha a data.
+              {ciclosPendentes.length} pendente(s) — registre a aplicação e escolha a data.
             </p>
           ) : null}
           {ciclosLista.length === 0 ? (
@@ -765,17 +850,23 @@ export default function CiclosPage() {
                 <CicloItem
                   key={ciclo.id}
                   ciclo={ciclo}
-                  pendente={cicloPendenteNoProtocolo(ciclo, data.ciclos, referenciaHoje)}
+                  pendente={ciclosPendentes.some((c) => c.id === ciclo.id)}
                   todosCiclos={data.ciclos}
-                  caixasLabel={(ciclo.caixaIds ?? [])
-                    .map((id) => data.caixasAgua.find((c) => c.id === id)?.nome)
-                    .filter(Boolean)
-                    .join(', ')}
+                  caixasLabel={Array.from(new Set((ciclo.caixaIds ?? [])
+                    .map((id) => {
+                      const caixa = data.caixasAgua.find((c) => c.id === id);
+                      if (!caixa) return null;
+                      if (caixa.circuito === 'conectado' && caixa.caixaPrincipalId) {
+                        return data.caixasAgua.find((c) => c.id === caixa.caixaPrincipalId)?.nome ?? caixa.nome;
+                      }
+                      return caixa.nome;
+                    })
+                    .filter((nome): nome is string => Boolean(nome)))).join(', ')}
                   onDelete={isAdmin ? handleDelete : undefined}
                   onToggle={handleToggle}
                   onExecutar={abrirMarcarFeito}
-                  onEdit={handleEditCiclo}
-                  onDuplicate={handleDuplicateCiclo}
+                  onEdit={isAdmin ? handleEditCiclo : undefined}
+                  onDuplicate={isAdmin ? handleDuplicateCiclo : undefined}
                 />
               ))}
             </div>
@@ -818,7 +909,7 @@ export default function CiclosPage() {
                 disabled={mutations.marcarCicloExecutado.isPending}
                 onClick={confirmarMarcarFeito}
               >
-                {mutations.marcarCicloExecutado.isPending ? 'Salvando…' : 'Confirmar'}
+                {mutations.marcarCicloExecutado.isPending ? 'Salvando…' : `Confirmar aplicação de ${cicloFeitoNome ?? 'ciclo'}`}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -1419,99 +1510,105 @@ function CicloItem({
       case 'personalizada': return `A cada ${ciclo.intervaloDias} dias`;
     }
   };
+  const [aberto, setAberto] = useState(false);
+  const hojeYmd = hojeYmdSaoPaulo();
+  const agenda = rotuloAgendaCiclo(proximaYmdCiclo(ciclo, todosCiclos, hojeYmd), hojeYmd);
+  const local = caixasLabel || ciclo.fasesAplicaveis.map((f) => FASES_CONFIG[f].label).join(', ');
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 5 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`flex items-center gap-3 p-3 rounded-xl border transition-all ${
-        pendente && ciclo.ativo
+      className={`rounded-xl border p-3 transition-all ${
+        agenda.atrasada && ciclo.ativo
+          ? 'bg-red-50 border-red-200'
+          : pendente && ciclo.ativo
           ? 'bg-amber-50 border-amber-200'
           : !ciclo.ativo
           ? 'bg-muted/50 border-muted opacity-60'
           : 'bg-card'
       }`}
     >
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 mb-1 flex-wrap">
-          <h3 className="font-semibold text-sm">{ciclo.nome}</h3>
-          {pendente && ciclo.ativo && (
-            <span className="text-[10px] font-semibold bg-amber-200 text-amber-800 px-1.5 py-0.5 rounded-full animate-pulse">
-              PENDENTE HOJE
-            </span>
-          )}
-          {!ciclo.ativo && (
-            <span className="text-[10px] font-semibold bg-muted text-muted-foreground px-1.5 py-0.5 rounded-full">
-              INATIVO
-            </span>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <span>{frequenciaLabel()}</span>
-          <span className="font-medium">{ciclo.produto}</span>
-          {(() => {
-            const fit = atalhoBpfDoTexto(ciclo.produto, ciclo.nome);
-            if (!fit) return null;
-            return (
-              <Link href={hrefBpf(fit.view)} className="font-medium text-primary hover:underline">
-                {fit.codigo}
-              </Link>
-            );
-          })()}
-          {ciclo.dosagem && <span>Dosagem: {ciclo.dosagem}</span>}
-          <span>
-            {ciclo.fasesAplicaveis.map((f) => FASES_CONFIG[f].label).join(', ')}
-          </span>
-          {(ciclo.caixaIds?.length ?? 0) > 0 && caixasLabel ? (
-            <span>{caixasLabel}</span>
-          ) : null}
-          {ciclo.dataInicio && (
-            <span>Início: {ciclo.dataInicio.split('-').reverse().join('/')}</span>
-          )}
-          {ciclo.ultimaExecucao && (
-            <span>Última: {formatarDataHora(ciclo.ultimaExecucao)}</span>
-          )}
-          {(() => {
-            const proxima = proximaDataAgenda(ciclo, todosCiclos);
-            return proxima ? (
-              <span className="font-medium text-foreground">Próxima: {proxima}</span>
-            ) : null;
-          })()}
-        </div>
-      </div>
-      <div className="flex items-center gap-1 shrink-0">
+      <div className="flex items-start gap-2">
+        <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setAberto((v) => !v)} aria-expanded={aberto}>
+          <div className="flex items-center gap-2 mb-1 flex-wrap">
+            <h3 className="font-semibold text-sm">{ciclo.nome}</h3>
+            {agenda.atrasada && ciclo.ativo && (
+              <span className="text-[10px] font-semibold bg-red-200 text-red-800 px-1.5 py-0.5 rounded-full">
+                {agenda.texto}
+              </span>
+            )}
+            {pendente && ciclo.ativo && !agenda.atrasada && (
+              <span className="text-[10px] font-semibold bg-amber-200 text-amber-800 px-1.5 py-0.5 rounded-full">
+                Hoje
+              </span>
+            )}
+            {!ciclo.ativo && (
+              <span className="text-[10px] font-semibold bg-muted text-muted-foreground px-1.5 py-0.5 rounded-full">
+                INATIVO
+              </span>
+            )}
+          </div>
+          <p className={`text-xs ${agenda.atrasada ? "font-semibold text-red-700" : "text-muted-foreground"}`}>
+            {agenda.texto}
+            {local ? ` · ${local}` : ""}
+          </p>
+        </button>
         {pendente && ciclo.ativo && (
-          <Button variant="outline" size="sm" className="h-8 text-xs gap-1 text-emerald-600 dark:text-emerald-400 border-emerald-300 hover:bg-emerald-50 dark:border-emerald-700 dark:hover:bg-emerald-950/50" onClick={() => onExecutar(ciclo.id)}>
-            <CheckCircle2 className="w-3 h-3" />
-            Feito
+          <Button size="sm" className="h-auto min-h-10 max-w-[46%] whitespace-normal px-2 py-2 text-xs leading-snug" onClick={() => onExecutar(ciclo.id)}>
+            Registrar aplicação de {ciclo.nome}
           </Button>
         )}
-        {onEdit && (
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onEdit(ciclo.id)} title="Editar">
-            <Edit className="w-3.5 h-3.5" />
-          </Button>
-        )}
-        {onDuplicate && (
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => onDuplicate(ciclo.id)} title="Copiar para novo ciclo">
-            <Copy className="w-3.5 h-3.5" />
-          </Button>
-        )}
-        <Button
-          variant={ciclo.ativo ? 'outline' : 'default'}
-          size="sm"
-          className="h-8 gap-1 text-xs"
-          onClick={() => onToggle(ciclo.id)}
-          title={ciclo.ativo ? 'Desativar (mantém histórico)' : 'Reativar'}
-        >
-          <Power className={`w-3.5 h-3.5 ${ciclo.ativo ? 'text-emerald-600 dark:text-emerald-400' : ''}`} />
-          {ciclo.ativo ? 'Desativar' : 'Ativar'}
-        </Button>
-        {onDelete ? (
-        <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => onDelete(ciclo.id)} title="Excluir cadastro (prefira desativar)">
-          <Trash2 className="w-3.5 h-3.5" />
-        </Button>
-        ) : null}
       </div>
+      {aberto ? (
+        <div className="mt-3 space-y-2 border-t pt-3">
+          <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span>{frequenciaLabel()}</span>
+            <span className="font-medium">{ciclo.produto}</span>
+            {(() => {
+              const fit = atalhoBpfDoTexto(ciclo.produto, ciclo.nome);
+              if (!fit) return null;
+              return (
+                <Link href={hrefBpf(fit.view)} className="font-medium text-primary hover:underline">
+                  {fit.codigo}
+                </Link>
+              );
+            })()}
+            {ciclo.dosagem && <span>Dosagem: {ciclo.dosagem}</span>}
+            {ciclo.dataInicio && (
+              <span>Início: {ciclo.dataInicio.split('-').reverse().join('/')}</span>
+            )}
+            {ciclo.ultimaExecucao && (
+              <span>Última: {formatarDataHora(ciclo.ultimaExecucao)}</span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {onEdit && (
+              <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => onEdit(ciclo.id)}>
+                Editar cadastro
+              </Button>
+            )}
+            {onDuplicate && (
+              <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => onDuplicate(ciclo.id)}>
+                Copiar cadastro
+              </Button>
+            )}
+            <Button
+              variant={ciclo.ativo ? 'outline' : 'default'}
+              size="sm"
+              className="h-8 gap-1 text-xs"
+              onClick={() => onToggle(ciclo.id)}
+            >
+              {ciclo.ativo ? 'Desativar' : 'Ativar'}
+            </Button>
+            {onDelete ? (
+              <Button variant="ghost" size="sm" className="ml-auto h-8 text-xs text-destructive" onClick={() => onDelete(ciclo.id)}>
+                Excluir cadastro
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
     </motion.div>
   );
 }

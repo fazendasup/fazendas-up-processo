@@ -54,6 +54,66 @@ export function isSateliteMaturacao(caixa: {
   return caixa.caixaPrincipalId != null;
 }
 
+export type CaixaCircuitoRef = {
+  id: string;
+  nome: string;
+  fase?: string;
+  circuito?: string | null;
+  caixaPrincipalId?: string | null;
+};
+
+/** Caixa que recebe medição e aplicação: a principal, se a satélite estiver conectada. */
+export function caixaEfetivaDoCircuito<T extends CaixaCircuitoRef>(caixa: T, todas: T[]): T {
+  const id = caixaSlugParaQuimica(caixa);
+  return todas.find((c) => c.id === id) ?? caixa;
+}
+
+/** Principal conectada e as satélites ainda ligadas a ela. Caixa isolada fica sozinha. */
+export function idsDoCircuitoOperacional(caixaEfetivaId: string, todas: CaixaCircuitoRef[]): string[] {
+  const ids = new Set<string>([caixaEfetivaId]);
+  for (const caixa of todas) {
+    if (caixa.circuito === "conectado" && caixa.caixaPrincipalId === caixaEfetivaId) {
+      ids.add(caixa.id);
+    }
+  }
+  return Array.from(ids);
+}
+
+/**
+ * Na programação, satélites conectadas viram uma única caixa principal.
+ * Satélite isolada continua como caixa própria.
+ */
+export function agruparCaixasMaturacaoParaProgramacao<T extends CaixaCircuitoRef>(
+  itens: { caixa: T; torres: { nome: string }[] }[],
+  todas: T[],
+  torresDaCaixa: (caixaId: string) => { nome: string }[],
+): { caixa: T; torres: { nome: string }[] }[] {
+  const saida: { caixa: T; torres: { nome: string }[] }[] = [];
+  const principais = new Set<string>();
+
+  for (const item of itens) {
+    const efetiva = caixaEfetivaDoCircuito(item.caixa, todas);
+    if (efetiva.id === item.caixa.id) {
+      saida.push(item);
+      continue;
+    }
+    if (principais.has(efetiva.id)) continue;
+    principais.add(efetiva.id);
+    const ids = idsDoCircuitoOperacional(efetiva.id, todas);
+    const torres = ids.flatMap((id) => torresDaCaixa(id));
+    const vistos = new Set<string>();
+    saida.push({
+      caixa: efetiva,
+      torres: torres.filter((t) => {
+        if (vistos.has(t.nome)) return false;
+        vistos.add(t.nome);
+        return true;
+      }),
+    });
+  }
+  return saida;
+}
+
 /** Escala doses do protocolo ×9 (500 → 4500). */
 export function escalarDoseProtocolo(dose500: string, fator = 9): string {
   const match = dose500.match(/^([\d,.]+)\s*(.*)$/);

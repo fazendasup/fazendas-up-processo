@@ -1,5 +1,5 @@
 import { TooltipInfo } from "@/components/ui/TooltipInfo";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   CalendarClock,
@@ -25,13 +25,17 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FASES_CONFIG, torreEstaAtivaNoDashboard, type CicloAplicacao, type Torre } from "@/lib/types";
-import { formatarDataHora } from "@/lib/utils-farm";
+import { cicloPendenteNoProtocolo, formatarDataHora } from "@/lib/utils-farm";
 import {
   caixaElegivelProgramacao,
   idCaixaMudasCompartilhada,
   torreEhMicroverdesCultivo,
 } from "@shared/mudasBandejas";
 import { hojeYmdSaoPaulo } from "@shared/cicloSequencia";
+import {
+  caixaEfetivaDoCircuito,
+  idsDoCircuitoOperacional,
+} from "@shared/maturacaoCaixaPrincipal";
 
 const STORAGE_TORRES_MIN = "ciclos.torresMinimizadas";
 const STORAGE_PAINEL_MIN = "ciclos.painelTorresMinimizado";
@@ -46,10 +50,14 @@ function fmtYmdBr(ymd: string | null | undefined): string {
   return ymd.slice(0, 10).split("-").reverse().join("/");
 }
 
-function ultimaAplicacaoYmd(ciclo: CicloAplicacao, caixaSlug: string | undefined): string | null {
-  if (!caixaSlug) return ciclo.ultimaExecucao?.slice(0, 10) ?? null;
-  const ex = ciclo.execucoesCaixa?.find((e) => e.caixaId === caixaSlug);
-  return (ex?.ultimaExecucao ?? ciclo.ultimaExecucao)?.slice(0, 10) ?? null;
+function ultimaAplicacaoYmd(ciclo: CicloAplicacao, caixaSlugs: string[]): string | null {
+  if (caixaSlugs.length === 0) return ciclo.ultimaExecucao?.slice(0, 10) ?? null;
+  const datas = (ciclo.execucoesCaixa ?? [])
+    .filter((e) => caixaSlugs.includes(e.caixaId))
+    .map((e) => e.ultimaExecucao?.slice(0, 10))
+    .filter((d): d is string => Boolean(d))
+    .sort();
+  return datas.at(-1) ?? ciclo.ultimaExecucao?.slice(0, 10) ?? null;
 }
 
 /**
@@ -76,14 +84,14 @@ export default function CiclosTorresPainel() {
       return false;
     }
   });
-  const [torresMinimizadas, setTorresMinimizadas] = useState<Set<string>>(() => {
+  const [torresMinimizadas, setTorresMinimizadas] = useState<Set<string> | null>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_TORRES_MIN);
-      if (!raw) return new Set();
+      if (!raw) return null;
       const arr = JSON.parse(raw) as unknown;
-      return Array.isArray(arr) ? new Set(arr.map(String)) : new Set();
+      return Array.isArray(arr) ? new Set(arr.map(String)) : null;
     } catch {
-      return new Set();
+      return null;
     }
   });
 
@@ -116,9 +124,24 @@ export default function CiclosTorresPainel() {
     }
   }
 
+  function idsDosGrupos(): string[] {
+    const ids = new Set<string>();
+    for (const torre of torres) {
+      const { efetiva } = caixaDaTorre(torre);
+      ids.add(efetiva?.id ?? `torre:${torre.id}`);
+    }
+    return Array.from(ids);
+  }
+
+  function caixaRecolhida(id: string): boolean {
+    if (torresMinimizadas == null) return true;
+    return torresMinimizadas.has(id);
+  }
+
   function toggleTorreMin(id: string) {
     setTorresMinimizadas((prev) => {
-      const next = new Set(prev);
+      const base = prev ?? new Set(idsDosGrupos());
+      const next = new Set(base);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       try {
@@ -131,7 +154,7 @@ export default function CiclosTorresPainel() {
   }
 
   function minimizarTodas() {
-    const ids = torres.map((t) => t.id);
+    const ids = idsDosGrupos();
     const next = new Set(ids);
     setTorresMinimizadas(next);
     try {
@@ -150,14 +173,66 @@ export default function CiclosTorresPainel() {
     }
   }
 
+  function caixaDaTorre(torre: Torre) {
+    const satelite = data.caixasAgua.find((c) => c.id === torre.caixaAguaId);
+    if (!satelite) return { satelite: undefined, efetiva: undefined, ids: [] as string[] };
+    const efetiva = caixaEfetivaDoCircuito(satelite, data.caixasAgua);
+    const ids = efetiva.id === satelite.id ? [satelite.id] : idsDoCircuitoOperacional(efetiva.id, data.caixasAgua);
+    return { satelite, efetiva, ids };
+  }
+
+  function cicloCobreCaixa(ciclo: CicloAplicacao, ids: string[]): boolean {
+    return (ciclo.caixaIds ?? []).some((id) => ids.includes(id));
+  }
+
+  useEffect(() => {
+    if (torresMinimizadas == null || torres.length === 0) return;
+    const groupIds = new Set(torres.map((t) => caixaDaTorre(t).efetiva?.id ?? `torre:${t.id}`));
+    const legado = [...torresMinimizadas].some((id) => torres.some((t) => t.id === id) && !groupIds.has(id));
+    if (!legado) return;
+    setTorresMinimizadas(null);
+    try {
+      localStorage.removeItem(STORAGE_TORRES_MIN);
+    } catch {
+      /* ignore */
+    }
+  }, [torres, torresMinimizadas, data.caixasAgua]);
+
+  const gruposCaixa = useMemo(() => {
+    const mapa = new Map<string, {
+      id: string;
+      caixa: (typeof data.caixasAgua)[number] | undefined;
+      torres: Torre[];
+      ids: string[];
+      sateliteIsolada: boolean;
+    }>();
+    for (const torre of torres) {
+      const { satelite, efetiva, ids } = caixaDaTorre(torre);
+      const id = efetiva?.id ?? `torre:${torre.id}`;
+      const atual = mapa.get(id);
+      if (atual) {
+        atual.torres.push(torre);
+        continue;
+      }
+      mapa.set(id, {
+        id,
+        caixa: efetiva,
+        torres: [torre],
+        ids,
+        sateliteIsolada: satelite?.circuito === "isolado",
+      });
+    }
+    return Array.from(mapa.values());
+  }, [torres, data.caixasAgua]);
+
   function abrirRegistrar(torre: Torre) {
     setTorreFoco(torre);
     setDataAplicacaoYmd(hoje);
-    const caixa = data.caixasAgua.find((c) => c.id === torre.caixaAguaId);
+    const { efetiva, ids } = caixaDaTorre(torre);
     const elegiveis = ciclosAtivos.filter((c) => {
       if (c.alvo === "andar") return c.fasesAplicaveis.includes(torre.fase);
-      if (!caixa) return false;
-      return (c.caixaIds ?? []).includes(caixa.id);
+      if (!efetiva) return false;
+      return cicloCobreCaixa(c, ids);
     });
     setCicloIdFront(elegiveis[0]?.id ?? "");
     setDialogOpen(true);
@@ -184,11 +259,11 @@ export default function CiclosTorresPainel() {
       toast.error("Data da aplicação inválida.");
       return;
     }
-    const caixa = data.caixasAgua.find((c) => c.id === torreFoco.caixaAguaId);
+    const { efetiva } = caixaDaTorre(torreFoco);
     if (
       !confirmarContextoGravacao({
         projeto: activeProjeto?.nome ?? "Projeto ativo",
-        local: `${torreFoco.nome}${caixa ? ` · ${caixa.nome}` : ""}`,
+        local: `${torreFoco.nome}${efetiva ? ` · ${efetiva.nome}` : ""}`,
         acao: `Registrar aplicação ${ciclo.nome}`,
       })
     ) {
@@ -199,16 +274,16 @@ export default function CiclosTorresPainel() {
       if (ciclo.alvo === "andar" || !(ciclo.caixaIds?.length)) {
         await marcarFoliar.mutateAsync({ id: cicloDbId, ultimaExecucao: dataHora });
       } else {
-        const caixaSlug = torreFoco.caixaAguaId;
-        if (!caixaSlug) {
+        const { efetiva, ids } = caixaDaTorre(torreFoco);
+        if (!efetiva) {
           toast.error("Esta torre não tem caixa d'água ligada.");
           return;
         }
-        if (!(ciclo.caixaIds ?? []).includes(caixaSlug)) {
+        if (!cicloCobreCaixa(ciclo, ids)) {
           toast.error("Este ciclo não se aplica à caixa desta torre.");
           return;
         }
-        const caixaDbId = resolver.caixaSlugToId.get(caixaSlug);
+        const caixaDbId = resolver.caixaSlugToId.get(efetiva.id);
         if (caixaDbId == null) {
           toast.error("Caixa não encontrada.");
           return;
@@ -233,12 +308,18 @@ export default function CiclosTorresPainel() {
 
   const ciclosDialog = useMemo(() => {
     if (!torreFoco) return [];
-    const caixa = data.caixasAgua.find((c) => c.id === torreFoco.caixaAguaId);
+    const satelite = data.caixasAgua.find((c) => c.id === torreFoco.caixaAguaId);
+    const efetiva = satelite ? caixaEfetivaDoCircuito(satelite, data.caixasAgua) : undefined;
+    const ids = !satelite || !efetiva
+      ? []
+      : efetiva.id === satelite.id
+        ? [satelite.id]
+        : idsDoCircuitoOperacional(efetiva.id, data.caixasAgua);
     return ciclosAtivos.filter((c) => {
       if (c.alvo === "andar") return c.fasesAplicaveis.includes(torreFoco.fase);
-      if (!caixa) return false;
-      if (!caixaElegivelProgramacao(caixa, data.torres, caixaMudasId)) return false;
-      return (c.caixaIds ?? []).includes(caixa.id);
+      if (!satelite || !efetiva) return false;
+      if (!caixaElegivelProgramacao(satelite, data.torres, caixaMudasId)) return false;
+      return (c.caixaIds ?? []).some((id) => ids.includes(id));
     });
   }, [torreFoco, ciclosAtivos, data.caixasAgua, data.torres, caixaMudasId]);
 
@@ -288,8 +369,8 @@ export default function CiclosTorresPainel() {
                 <ChevronDown className="h-3.5 w-3.5" />
               )}
               {painelMinimizado
-                ? `Mostrar torres (${torres.length})`
-                : "Ocultar torres"}
+                ? `Mostrar caixas (${torres.length} torres)`
+                : "Ocultar caixas"}
             </Button>
           </div>
         ) : null}
@@ -305,32 +386,38 @@ export default function CiclosTorresPainel() {
         </p>
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {torres.map((torre) => {
-            const caixa = data.caixasAgua.find((c) => c.id === torre.caixaAguaId);
-            const apps = [...(caixa?.aplicacoes ?? [])].sort(
-              (a, b) => new Date(b.dataHora).getTime() - new Date(a.dataHora).getTime(),
-            );
+          {gruposCaixa.map((grupo) => {
+            const torre = grupo.torres.find((t) => !torreEhMicroverdesCultivo(t)) ?? grupo.torres[0]!;
+            const caixa = grupo.caixa;
+            const idsCircuito = grupo.ids;
+            const apps = data.caixasAgua
+              .filter((c) => idsCircuito.includes(c.id))
+              .flatMap((c) => c.aplicacoes ?? [])
+              .sort((a, b) => new Date(b.dataHora).getTime() - new Date(a.dataHora).getTime());
             const recentes = apps.slice(0, 5);
             const ciclosTorre = ciclosAtivos.filter((c) => {
-              if (c.alvo === "andar") return c.fasesAplicaveis.includes(torre.fase);
+              if (c.alvo === "andar") return grupo.torres.some((t) => c.fasesAplicaveis.includes(t.fase));
               if (!caixa) return false;
-              return (c.caixaIds ?? []).includes(caixa.id);
+              return (c.caixaIds ?? []).some((id) => idsCircuito.includes(id));
             });
-            const micro = torreEhMicroverdesCultivo(torre);
-            const minimizada = torresMinimizadas.has(torre.id);
+            const micro = grupo.torres.every((t) => torreEhMicroverdesCultivo(t));
+            const minimizada = caixaRecolhida(grupo.id);
             const ultimaHist = recentes[0];
+            const nomesTorres = grupo.torres.map((t) => t.nome).join(", ");
+            const pendentesGrupo = ciclosTorre.filter((c) => cicloPendenteNoProtocolo(c, data.ciclos));
+            const pendente = pendentesGrupo[0];
 
             return (
               <article
-                key={torre.id}
+                key={grupo.id}
                 className="flex flex-col rounded-xl border bg-card p-3 shadow-sm"
               >
-                <div className="flex items-start justify-between gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                   <button
                     type="button"
                     className="flex min-w-0 flex-1 items-start gap-1.5 text-left"
-                    onClick={() => toggleTorreMin(torre.id)}
-                    title={minimizada ? "Expandir torre" : "Minimizar torre"}
+                    onClick={() => toggleTorreMin(grupo.id)}
+                    title={minimizada ? "Expandir caixa" : "Minimizar caixa"}
                   >
                     {minimizada ? (
                       <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
@@ -338,11 +425,14 @@ export default function CiclosTorresPainel() {
                       <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
                     )}
                     <div className="min-w-0">
-                      <h2 className="truncate font-display text-sm font-bold">{torre.nome}</h2>
+                      <h2 className="truncate font-display text-sm font-bold">{caixa?.nome ?? torre.nome}</h2>
                       <p className="text-[11px] text-muted-foreground">
-                        {FASES_CONFIG[torre.fase]?.label ?? torre.fase}
+                        {grupo.torres.length > 1 ? `Torres: ${nomesTorres}` : nomesTorres}
                         {micro ? " · Microverdes (só manual)" : null}
-                        {caixa ? ` · ${caixa.nome}` : " · Sem caixa"}
+                        {grupo.sateliteIsolada ? " · isolada" : null}
+                        {pendente
+                          ? ` · ${pendentesGrupo.length} pendente${pendentesGrupo.length === 1 ? "" : "s"}: ${pendente.nome}`
+                          : " · Sem pendência"}
                         {minimizada && ultimaHist
                           ? ` · Última: ${formatarDataHora(ultimaHist.dataHora)}`
                           : null}
@@ -354,11 +444,11 @@ export default function CiclosTorresPainel() {
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="h-8 shrink-0 gap-1 text-xs"
+                      className="h-auto min-h-10 w-full whitespace-normal gap-1 px-3 py-2 text-xs leading-snug sm:w-auto"
                       onClick={() => abrirRegistrar(torre)}
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      Registrar
+                      Registrar aplicação na {caixa?.nome ?? torre.nome}
                     </Button>
                   ) : null}
                 </div>
@@ -367,14 +457,14 @@ export default function CiclosTorresPainel() {
                   <>
                     <div className="mb-2 mt-2 space-y-1">
                       <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                        Ciclos nesta torre
+                        Ciclos nesta caixa
                       </p>
                       {ciclosTorre.length === 0 ? (
                         <p className="text-xs text-muted-foreground">Nenhum ciclo ativo ligado.</p>
                       ) : (
                         <ul className="space-y-1">
                           {ciclosTorre.map((c) => {
-                            const ult = ultimaAplicacaoYmd(c, caixa?.id);
+                            const ult = ultimaAplicacaoYmd(c, idsCircuito);
                             return (
                               <li
                                 key={c.id}
@@ -395,6 +485,7 @@ export default function CiclosTorresPainel() {
                       <p className="mb-1 flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
                         <Droplets className="h-3 w-3" />
                         Histórico da caixa
+                        {grupo.torres.length > 1 ? ` · compartilhado por ${nomesTorres}` : ""}
                       </p>
                       {recentes.length === 0 ? (
                         <p className="text-xs text-muted-foreground">
@@ -440,7 +531,7 @@ export default function CiclosTorresPainel() {
           <DialogHeader>
             <DialogTitle className="font-display text-base">
               Registrar aplicação
-              {torreFoco ? ` — ${torreFoco.nome}` : ""}
+              {torreFoco ? ` na ${caixaDaTorre(torreFoco).efetiva?.nome ?? torreFoco.nome}` : ""}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
@@ -493,7 +584,9 @@ export default function CiclosTorresPainel() {
               onClick={() => void confirmarRegistro()}
             >
               <CheckCircle2 className="h-4 w-4" />
-              {pendenteRegistro ? "Salvando…" : "Registrar"}
+              {pendenteRegistro
+                ? "Salvando…"
+                : `Registrar aplicação${cicloIdFront ? ` de ${data.ciclos.find((c) => c.id === cicloIdFront)?.nome ?? ""}` : ""}${torreFoco ? ` na ${caixaDaTorre(torreFoco).efetiva?.nome ?? torreFoco.nome}` : ""}`}
             </Button>
           </DialogFooter>
         </DialogContent>

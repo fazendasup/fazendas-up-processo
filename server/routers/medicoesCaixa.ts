@@ -1,6 +1,7 @@
 import { projetoIdFromCtx, adminProjectProcedure, projectProcedure, router } from "../_core/trpc";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import { caixaIdParaQuimica } from "@shared/maturacaoCaixaPrincipal";
 import * as db from "../db";
 
 export const medicoesCaixaRouter = router({
@@ -26,8 +27,14 @@ export const medicoesCaixaRouter = router({
       if (!caixa) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Caixa não encontrada" });
       }
+      const caixaAguaId = caixaIdParaQuimica({
+        id: caixa.id,
+        circuito: caixa.circuito,
+        caixaPrincipalId: caixa.caixaPrincipalId,
+      });
       return db.createMedicaoCaixa({
         ...input,
+        caixaAguaId,
         projetoId: projetoIdFromCtx(ctx),
         executadoPorId: ctx.user.id,
         executadoPorNome: ctx.user.name || "Usuário",

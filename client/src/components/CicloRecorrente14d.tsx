@@ -256,7 +256,7 @@ export default function CicloRecorrente14d() {
             onClick={() => aplicar.mutate({ protocoloId, produto })}
           >
             <FlaskConical className="mr-1 h-4 w-4" />
-            Registrar aplicação
+            Registrar aplicação de {NOME_PRODUTO[produto]}
           </Button>
         </div>
         {v && !v.ok ? (
