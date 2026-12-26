@@ -278,6 +278,19 @@ async function startServer() {
     );
   }
 
+  try {
+    const { registerErpOperacaoApiRoutes } = await import("../erpApi/operacaoRoutes");
+    registerErpOperacaoApiRoutes(app);
+    console.log(
+      `[Server] API de operação /api/erp/operacao/v1 registrada${process.env.ERP_OPERACAO_API_KEY?.trim() ? "" : " (sem ERP_OPERACAO_API_KEY: responde 503)"}.`,
+    );
+  } catch (e) {
+    console.warn(
+      "[Server] API de operação não carregada:",
+      e instanceof Error ? e.message : e,
+    );
+  }
+
   /** Site (HTML/JS/CSS) já disponível durante a inicialização da BD — evita página em branco / 404. */
   if (process.env.NODE_ENV !== "development") {
     serveStatic(app);

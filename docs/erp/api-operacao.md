@@ -1,0 +1,56 @@
+# API de operação — leitura e edição (v1)
+
+Base: `https://app.fazendasup.com.br/api/erp/operacao/v1`
+
+Feita para um agente ler o estado e registrar os mesmos inputs das telas. Cada ação chama o procedimento tRPC da página, com as mesmas regras.
+
+Páginas: Dashboard, Ciclos, Testes, Correção EC/pH, Plantio, Perdas processamento, Automação, Manutenção, POP e FIT, Estoque.
+
+## Segurança
+
+- Chave própria: `ERP_OPERACAO_API_KEY`. A `ERP_API_KEY` do comercial continua somente leitura e não abre esta API.
+- Usuário: `ERP_OPERACAO_USER_ID` precisa ser um usuário `admin` ou `platform_admin`. As gravações ficam no nome dele.
+- Header: `Authorization: Bearer <chave>` ou `X-API-Key: <chave>`.
+- Projeto: header `x-projeto-id`. Sem ele, usa o projeto comercial principal.
+- Sem a chave ou o usuário, a API responde `503`. Chave errada: `401`.
+- Só as ações do catálogo existem. Não há rota genérica para qualquer procedimento.
+- Exclusões e limpezas exigem `"confirmar": true`. Apagar todos os planos exige `"confirmacao": "APAGAR TODOS OS PLANOS"`.
+- Toda edição fica em `erp_operacao_api_log`. O agente pode enviar o pedido original em `X-Agente-Pedido`.
+- Limite: 60 requisições/min (`ERP_OPERACAO_API_RATE_LIMIT_PER_MINUTE`).
+
+## Uso
+
+`GET /api/erp/operacao/v1` lista as ações, os campos e se exigem confirmação.
+
+```http
+POST /api/erp/operacao/v1/acoes/dashboard.fazenda
+X-API-Key: <chave>
+Content-Type: application/json
+
+{}
+```
+
+```http
+POST /api/erp/operacao/v1/acoes/medicoes.criar
+X-API-Key: <chave>
+X-Agente-Pedido: registrar EC 1.4 e pH 5.9 da caixa 3
+Content-Type: application/json
+
+{ "entrada": { "caixaAguaId": 3, "ec": 1.4, "ph": 5.9, "temperaturaAgua": 24, "dataHora": "2026-12-26T16:00:00-04:00" } }
+```
+
+Datas: `AAAA-MM-DD` (meio-dia de Manaus) ou ISO com hora.
+
+Cálculos da calculadora, sem gravar:
+
+- `POST /correcao/ec` — `volumeCaixaL`, `ecAtual`, `ecAlvo`, `receita` opcional
+- `POST /correcao/ph` — `volumeCaixaL`, `phAtual`, `phAlvo`
+
+POP e FIT:
+
+- `GET /bpf`
+- `PUT /bpf` — `{ "conteudo": {}, "resumo": "...", "registrarRevisao": true }`
+- `POST /bpf/restaurar` — `{ "id": 12, "confirmar": true }`
+
+Sucesso: `{ "ok": true, "acao": "...", "dados": ... }`
+Erro: `{ "ok": false, "erro": "..." }` com 400, 401, 404, 409 (falta confirmação), 429, 500 ou 503.
