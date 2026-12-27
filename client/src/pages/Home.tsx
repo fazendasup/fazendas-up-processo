@@ -31,7 +31,7 @@ import {
 import { trpc } from '@/lib/trpc';
 import { motion } from 'framer-motion';
 import { Link } from 'wouter';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useAuth } from '@/_core/hooks/useAuth';
 import { useProjeto } from '@/contexts/ProjetoContext';
 import {
@@ -60,7 +60,12 @@ export default function Home() {
   const { activeProjetoId, activeProjeto, projetos, ready: projetoReady } = useProjeto();
   const isHidroDashboard = Boolean(activeProjetoId && activeProjeto?.tipo === 'hidroponia');
   const isMicroverdesDashboard = Boolean(activeProjetoId && activeProjeto?.tipo === 'microverdes');
-  const { data, loading: fazendaLoading } = useFazenda();
+  const { data, loading: fazendaLoading, detalheCompleto, pedirDetalheCompleto } = useFazenda();
+  const resumoLeve = trpc.fazenda.resumo.useQuery(undefined, { enabled: Boolean(user && activeProjetoId && projetoReady) });
+  useEffect(() => {
+    if (isHidroDashboard || isMicroverdesDashboard) pedirDetalheCompleto();
+  }, [isHidroDashboard, isMicroverdesDashboard, pedirDetalheCompleto]);
+  const qualidadeQ = trpc.fazenda.qualidade.useQuery(undefined, { enabled: Boolean(user && activeProjetoId && projetoReady) });
   const torresAtivas = data.torres.filter(torreEstaAtivaNoDashboard);
   const torresAtivasIds = new Set(torresAtivas.map((t) => t.id));
   const dataAtiva = {
@@ -130,7 +135,27 @@ export default function Home() {
     return { fase, plantadas, colhidas };
   });
 
-  const aguardandoProjeto = Boolean(user && (!projetoReady || (activeProjetoId != null && !activeProjeto) || fazendaLoading));
+  const aguardandoProjeto = Boolean(
+    user && (!projetoReady || (activeProjetoId != null && !activeProjeto) || (!detalheCompleto && resumoLeve.isLoading) || (detalheCompleto && fazendaLoading)),
+  );
+  const kpisTela = detalheCompleto
+    ? kpis
+    : {
+        ...kpis,
+        totalPlantas: resumoLeve.data?.totalPlantas ?? 0,
+        taxaOcupacao: resumoLeve.data?.taxaOcupacao ?? 0,
+        plantasProntasColheita: resumoLeve.data?.plantasProntasColheita ?? 0,
+        taxaGerminacao: resumoLeve.data?.taxaGerminacao ?? 0,
+        manutencoesAbertas: resumoLeve.data?.manutencoesAbertas ?? 0,
+      };
+  const resumoTela = detalheCompleto
+    ? resumo
+    : {
+        ...resumo,
+        totalTorres: resumoLeve.data?.totalTorres ?? 0,
+        totalAndares: resumoLeve.data?.totalAndares ?? 0,
+        andaresOcupados: resumo.andaresOcupados,
+      };
 
   return (
     <div className="min-h-screen bg-background">
@@ -169,7 +194,7 @@ export default function Home() {
         !isHidroDashboard &&
         !isMicroverdesDashboard &&
         activeProjetoId != null &&
-        data.torres.length === 0 && (
+        (detalheCompleto ? data.torres.length === 0 : (resumoLeve.data?.totalTorres ?? 0) === 0) && (
           <div className="container pt-4">
             <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-sm text-sky-950 dark:text-sky-100">
               <p className="font-semibold">
@@ -219,7 +244,7 @@ export default function Home() {
                 Painel de Controle
               </h1>
               <p className="text-sm mt-1.5 text-white/90">
-                {resumo.totalTorres} torres &middot; {resumo.totalAndares} andares &middot; {resumo.andaresOcupados} ocupados
+                {resumoTela.totalTorres} torres &middot; {resumoTela.totalAndares} andares &middot; {detalheCompleto ? `${resumo.andaresOcupados} ocupados` : "resumo leve"}
               </p>
             </div>
           </div>
@@ -239,30 +264,31 @@ export default function Home() {
             <KPICard
               icon={<Sprout className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
               label="Cultivo ativo"
-              value={kpis.totalPlantas}
+              value={kpisTela.totalPlantas}
               color="emerald"
             />
             <KPICard
               icon={<Target className="w-4 h-4 text-blue-600" />}
               label="Ocupação geral"
-              value={`${kpis.taxaOcupacao}%`}
+              value={`${kpisTela.taxaOcupacao}%`}
               color="blue"
             />
             <ProntasColheitaKpiDialog
               icon={<Scissors className="w-4 h-4 text-amber-600 dark:text-amber-400" />}
               label="Prontas Colheita"
-              value={kpis.plantasProntasColheita}
-              rows={prontosColheitaPorVariedade}
+              value={kpisTela.plantasProntasColheita}
+              rows={detalheCompleto ? prontosColheitaPorVariedade : []}
               unidade="plantas"
               dialogDescription="Torres em fase de colheita (maturação): cada número é um furo com planta pronta a colher."
             />
-            <KPICard icon={<Leaf className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />} label="Taxa Germinação" value={kpis.taxaGerminacao > 0 ? `${kpis.taxaGerminacao}%` : '-'} color="emerald" />
+            <KPICard icon={<Leaf className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />} label="Taxa Germinação" value={kpisTela.taxaGerminacao > 0 ? `${kpisTela.taxaGerminacao}%` : '-'} color="emerald" />
             <KPICard icon={<AlertTriangle className="w-4 h-4 text-red-600" />} label="Desperdício" value={kpis.totalDesperdicio > 0 ? `${kpis.taxaDesperdicio}%` : '-'} color="red" />
-            <KPICard icon={<Wrench className="w-4 h-4 text-orange-600" />} label="Manutenções" value={kpis.manutencoesAbertas} color={kpis.manutencoesVencidas > 0 ? 'red' : 'orange'} />
+            <KPICard icon={<Wrench className="w-4 h-4 text-orange-600" />} label="Manutenções" value={kpisTela.manutencoesAbertas} color={kpis.manutencoesVencidas > 0 ? 'red' : 'orange'} />
           </div>
         </section>
 
         {/* Ocupação + contagem por fase (unificado) */}
+        {detalheCompleto ? (
         <section>
           <h2 className="font-display font-bold text-base mb-2 flex items-center gap-2 text-foreground">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/20">
@@ -334,6 +360,7 @@ export default function Home() {
             })}
           </div>
         </section>
+        ) : null}
 
         {/* Alertas rápidos */}
         {(resumo.previsaoVencida > 0 ||
@@ -419,7 +446,51 @@ export default function Home() {
           </section>
         )}
 
-        {torresMicroverdes.length > 0 && (
+        {(qualidadeQ.data?.length ?? 0) > 0 ? (
+          <section className="rounded-xl border border-amber-300 bg-amber-50 p-3">
+            <h2 className="font-display text-base font-bold text-amber-950">Pendências de cadastro</h2>
+            <p className="mt-1 text-xs text-amber-900">Lista para conferência. Nenhum dado foi corrigido sozinho.</p>
+            <ul className="mt-2 space-y-2">
+              {(qualidadeQ.data ?? []).slice(0, 12).map((p) => (
+                <li key={p.id}>
+                  <Link href={p.href} className="block rounded-lg border border-amber-200 bg-white px-3 py-2 no-underline">
+                    <span className="block text-sm font-semibold text-foreground">{p.titulo}</span>
+                    <span className="block text-xs text-muted-foreground">{p.detalhe}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {(qualidadeQ.data?.length ?? 0) > 12 ? (
+              <p className="mt-2 text-xs text-amber-900">Mais {(qualidadeQ.data?.length ?? 0) - 12} pendência(s) no cadastro.</p>
+            ) : null}
+          </section>
+        ) : qualidadeQ.isLoading ? (
+          <p className="text-sm text-muted-foreground">Carregando pendências de cadastro…</p>
+        ) : null}
+
+        {!detalheCompleto ? (
+          <section className="rounded-xl border bg-card p-4">
+            <p className="text-sm font-semibold">Detalhe das torres</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              O painel abriu com o resumo. Toque para carregar torres, andares e furos.
+            </p>
+            {(resumoLeve.data?.caixasSemMedicaoRecente ?? 0) > 0 ? (
+              <p className="mt-2 text-xs text-red-700">
+                {resumoLeve.data?.caixasSemMedicaoRecente} caixa(s) sem medição recente.
+              </p>
+            ) : null}
+            <button
+              type="button"
+              className="mt-3 h-11 w-full rounded-lg bg-primary text-sm font-semibold text-primary-foreground"
+              onClick={() => pedirDetalheCompleto()}
+            >
+              Carregar torres
+            </button>
+            {fazendaLoading ? <p className="mt-2 text-xs text-muted-foreground">Carregando detalhe das torres…</p> : null}
+          </section>
+        ) : null}
+
+        {detalheCompleto && torresMicroverdes.length > 0 && (
           <section>
             <div className="flex items-center justify-between mb-3">
               <h2 className="font-display font-bold text-base flex items-center gap-2">
@@ -439,7 +510,7 @@ export default function Home() {
         )}
 
         {/* Torres por fase */}
-        {fases.map((fase) => {
+        {detalheCompleto && fases.map((fase) => {
           const cfg = data.fasesConfig?.[fase] || FASES_CONFIG[fase];
           const torresFase = torresAtivas.filter((t) => t.fase === fase && t.cultivo !== 'microverdes');
 

@@ -651,6 +651,9 @@ export default function PlanejamentoPage() {
     <div className="min-h-screen bg-background">
       <Header />
       <main className="container py-6 space-y-6">
+        {planosQuery.isLoading ? (
+          <p className="text-sm text-muted-foreground">Carregando planos de plantio…</p>
+        ) : null}
         <div className="flex items-center justify-between">
           <div>
             <h1 className="font-display text-2xl font-bold flex items-center gap-2">

@@ -4,17 +4,25 @@
 // ============================================================
 
 import React, { createContext, useContext, useCallback, useEffect, useState, useMemo } from 'react';
+import { useLocation } from 'wouter';
 import { useAuth } from '@/_core/hooks/useAuth';
 import { trpc } from '@/lib/trpc';
 import { useProjeto } from '@/contexts/ProjetoContext';
 import type { FazendaData } from '@/lib/types';
 import { EMPTY_FAZENDA_DATA, transformFazendaLoadAllResponse } from '@/lib/fazendaTransform';
 
+function rotaUsaResumoLeve(path: string): boolean {
+  const limpo = (path.split('?')[0] ?? '').replace(/\/$/, '') || '/';
+  return limpo === '/' || limpo === '/hoje';
+}
+
 // ---- Context ----
 
 interface FazendaContextType {
   data: FazendaData;
   loading: boolean;
+  detalheCompleto: boolean;
+  pedirDetalheCompleto: () => void;
   error: any;
   refetch: () => void;
   updateData: (updater: (prev: FazendaData) => FazendaData) => void;
@@ -29,7 +37,17 @@ const FazendaContext = createContext<FazendaContextType | null>(null);
 export function FazendaProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const { activeProjetoId, ready: projetoReady } = useProjeto();
-  const loadEnabled = Boolean(user && activeProjetoId && projetoReady);
+  const [location] = useLocation();
+  const [detalhePedido, setDetalhePedido] = useState(false);
+  const rotaLeve = rotaUsaResumoLeve(location);
+  const detalheCompleto = !rotaLeve || detalhePedido;
+  const loadEnabled = Boolean(user && activeProjetoId && projetoReady && detalheCompleto);
+
+  useEffect(() => {
+    if (!rotaLeve) setDetalhePedido(true);
+  }, [rotaLeve]);
+
+  const pedirDetalheCompleto = useCallback(() => setDetalhePedido(true), []);
 
   const { data: rawData, isLoading, isFetched, error, refetch } = trpc.fazenda.loadAll.useQuery(undefined, {
     enabled: loadEnabled,
@@ -131,6 +149,8 @@ export function FazendaProvider({ children }: { children: React.ReactNode }) {
   const contextValue = useMemo(() => ({
     data: mergedData,
     loading: Boolean(user) && (!projetoReady || (loadEnabled && (isLoading || (!isFetched && !error)))),
+    detalheCompleto,
+    pedirDetalheCompleto,
     error,
     refetch,
     updateData,
@@ -138,7 +158,7 @@ export function FazendaProvider({ children }: { children: React.ReactNode }) {
     exportCSV,
     backupJSON,
     importJSON,
-  }), [mergedData, isLoading, isFetched, error, refetch, updateData, resetData, exportCSV, backupJSON, importJSON, user, projetoReady, loadEnabled]);
+  }), [mergedData, isLoading, isFetched, error, refetch, updateData, resetData, exportCSV, backupJSON, importJSON, user, projetoReady, loadEnabled, detalheCompleto, pedirDetalheCompleto]);
 
   return (
     <FazendaContext.Provider value={contextValue}>

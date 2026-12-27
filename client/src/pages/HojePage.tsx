@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
 import { Link } from "wouter";
 import Header from "@/components/Header";
-import { useFazenda } from "@/contexts/FazendaContext";
 import { useProjeto } from "@/contexts/ProjetoContext";
 import { trpc } from "@/lib/trpc";
+import { transformFazendaLoadAllResponse } from "@/lib/fazendaTransform";
 import {
   montarGruposHoje,
   rotuloSecaoHoje,
@@ -26,14 +26,33 @@ const ORDEM: SecaoHoje[] = [
 ];
 
 export default function HojePage() {
-  const { data, loading } = useFazenda();
-  const { activeProjeto, ready } = useProjeto();
-  const planosQuery = trpc.planosPlantio.list.useQuery();
-  const grupos = useMemo(
-    () => montarGruposHoje({ data, planos: (planosQuery.data ?? []) as never[] }),
-    [data, planosQuery.data],
+  const { activeProjeto, activeProjetoId, ready } = useProjeto();
+  const hojeQ = trpc.fazenda.hoje.useQuery(undefined, { enabled: Boolean(ready && activeProjetoId) });
+  const qualidadeQ = trpc.fazenda.qualidade.useQuery(undefined, { enabled: Boolean(ready && activeProjetoId) });
+  const data = useMemo(
+    () => (hojeQ.data ? transformFazendaLoadAllResponse(hojeQ.data) : null),
+    [hojeQ.data],
   );
+  const grupos = useMemo(() => {
+    if (!data || !hojeQ.data) return [];
+    const base = montarGruposHoje({ data, planos: (hojeQ.data.planosPlantio ?? []) as never[] });
+    const prontos = hojeQ.data.andaresProntos ?? [];
+    if (prontos.length === 0) return base;
+    const extra: GrupoHoje = {
+      id: "colheita-leve",
+      secao: "colheita",
+      causa: "Andares de maturação com plantas",
+      itens: prontos.map((a) => ({
+        id: `colheita-${a.andarId}`,
+        titulo: `${a.torreNome} · andar ${a.andarNumero}`,
+        detalhe: "Há plantas neste andar. Abra a torre para confirmar a colheita.",
+        href: a.torreSlug ? `/torre/${a.torreSlug}?andar=${encodeURIComponent(String(a.andarId))}` : "/ciclos",
+      })),
+    };
+    return [...base, extra];
+  }, [data, hojeQ.data]);
   const hoje = ymdManaus().split("-").reverse().join("/");
+  const loading = !ready || hojeQ.isLoading;
 
   return (
     <div className="min-h-screen bg-background">
@@ -56,8 +75,10 @@ export default function HojePage() {
           </Button>
         </div>
 
-        {!ready || loading || planosQuery.isLoading ? (
+        {loading ? (
           <p className="text-sm text-muted-foreground">Carregando o trabalho de hoje…</p>
+        ) : hojeQ.isError ? (
+          <p className="text-sm text-destructive">Não foi possível carregar o resumo de hoje.</p>
         ) : grupos.length === 0 ? (
           <div className="rounded-xl border bg-card px-4 py-8 text-center">
             <ClipboardList className="mx-auto mb-2 h-8 w-8 text-muted-foreground/40" />
@@ -80,6 +101,21 @@ export default function HojePage() {
             );
           })
         )}
+
+        {qualidadeQ.isLoading ? (
+          <p className="text-sm text-muted-foreground">Carregando pendências de cadastro…</p>
+        ) : (qualidadeQ.data?.length ?? 0) > 0 ? (
+          <section className="space-y-2">
+            <h2 className="font-display text-base font-bold">Pendências de cadastro</h2>
+            <p className="text-xs text-muted-foreground">Nada foi corrigido automaticamente.</p>
+            {(qualidadeQ.data ?? []).slice(0, 8).map((p) => (
+              <Link key={p.id} href={p.href} className="block rounded-xl border bg-card px-3 py-3 no-underline">
+                <p className="text-sm font-semibold text-foreground">{p.titulo}</p>
+                <p className="text-xs text-muted-foreground">{p.detalhe}</p>
+              </Link>
+            ))}
+          </section>
+        ) : null}
       </main>
     </div>
   );

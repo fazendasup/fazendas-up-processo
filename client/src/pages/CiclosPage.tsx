@@ -159,7 +159,7 @@ function caixasNaSequencia<T extends { id: string; nome: string; fase: Fase; cir
 }
 
 export default function CiclosPage() {
-  const { data } = useFazenda();
+  const { data, loading: fazendaLoading } = useFazenda();
   const { activeProjeto } = useProjeto();
   const { isAdmin } = useRole();
   const isHidroponia = data.projetoTipo === 'hidroponia';
@@ -736,6 +736,9 @@ export default function CiclosPage() {
       <Header />
 
       <main className="container py-6 max-w-6xl pb-24">
+        {fazendaLoading ? (
+          <p className="mb-4 text-sm text-muted-foreground">Carregando ciclos deste projeto…</p>
+        ) : null}
         <section className="mb-6 space-y-3">
           <div>
             <h1 className="font-display text-2xl font-bold">Para fazer agora</h1>

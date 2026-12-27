@@ -28,6 +28,9 @@ const acao = (
 export const ACOES_OPERACAO: AcaoOperacao[] = [
   // Dashboard e agenda
   acao("dashboard.fazenda", "Dashboard", "Torres, andares, caixas, ciclos, manutenções e medições do projeto.", "fazenda.loadAll", "query"),
+  acao("dashboard.resumo", "Dashboard", "Indicadores leves do projeto, sem furos nem histórico completo.", "fazenda.resumo", "query"),
+  acao("dashboard.qualidade", "Dashboard", "Pendências de cadastro, sem corrigir dados.", "fazenda.qualidade", "query"),
+  acao("dashboard.hoje", "Hoje", "Exceções do dia sem furos e sem histórico completo.", "fazenda.hoje", "query"),
   acao("dashboard.tarefas", "Dashboard", "Tarefas da agenda.", "tarefas.list", "query"),
   acao("dashboard.planos", "Dashboard", "Planos de plantio.", "planosPlantio.list", "query"),
   acao("tarefas.criar", "Dashboard", "Cria tarefa.", "tarefas.create", "mutation", ["titulo", "dataVencimento", "descricao?", "tipo?", "prioridade?", "torreId?", "andarNumero?", "caixaAguaId?", "cicloId?", "atribuidoParaId?", "atribuidoParaNome?"]),
