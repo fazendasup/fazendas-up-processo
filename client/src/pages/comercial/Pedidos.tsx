@@ -625,16 +625,22 @@ export function Pedidos({
     trpc.comercial.pedidos.copiarSemanaAnterior.useMutation({
       onSuccess: async result => {
         const descParts: string[] = [];
-        if (result.ignorados) descParts.push(`${result.ignorados} ignorado(s) (já existem)`);
-        if (result.semPadrao) descParts.push(`${result.semPadrao} sem padrão definido (defina na aba Regras)`);
-        const description = descParts.length ? descParts.join(". ") : undefined;
+        if (result.copiadosDoPadrao)
+          descParts.push(`${result.copiadosDoPadrao} pelo padrão da regra`);
+        if (result.copiadosDaSemanaAnterior)
+          descParts.push(`${result.copiadosDaSemanaAnterior} pela emissão da semana anterior`);
+        if (result.ignorados) descParts.push(`${result.ignorados} ignorado(s)`);
+        if (result.semPadrao && result.copiadosDaSemanaAnterior)
+          descParts.push(
+            `${result.semPadrao} cliente(s) ainda sem padrão — defina na aba Regras para as próximas cópias`,
+          );
+        const description = result.mensagem || (descParts.length ? descParts.join(". ") : undefined);
         if (result.criados === 0) {
           toast.message(result.mensagem ?? "Nenhum pedido novo foi copiado.", { description });
         } else {
-          toast.success(
-            `${result.criados} pedido(s) criado(s) a partir do padrão da regra comercial.`,
-            { description: result.mensagem || description },
-          );
+          toast.success(`${result.criados} pedido(s) trazido(s) para esta semana.`, {
+            description,
+          });
         }
         await invalidarVisaoOperacionalDia();
         void utils.comercial.pedidos.clientes.invalidate();
@@ -1496,7 +1502,7 @@ export function Pedidos({
     const origemLabel = origem.toLocaleDateString("pt-BR");
     const destinoLabel = diaDate.toLocaleDateString("pt-BR");
     const ok = window.confirm(
-      `Trazer pedidos de ${origemLabel} para ${destinoLabel}?\n\nO histórico da semana anterior será mantido. O dia de entrega segue a regra comercial do cliente (não o dia excepcional da semana passada). Clientes que já têm pedido no dia de destino serão ignorados.`
+      `Trazer pedidos da semana de ${origemLabel} para a semana de ${destinoLabel}?\n\nO histórico da semana anterior será mantido. Clientes com padrão na regra comercial recebem esse padrão. Quem ainda não tem padrão recebe a emissão da semana anterior. O dia de entrega segue a regra comercial (não o dia excepcional da semana passada). Clientes que já têm pedido no dia de destino serão ignorados.`
     );
     if (!ok) return;
     copiarSemanaAnterior.mutate({ dia: diaDate });
@@ -1703,15 +1709,17 @@ export function Pedidos({
               </Link>
             </Button>
           ) : null}
-          <Button
-            variant="outline"
-            disabled={copiarSemanaAnterior.isPending}
-            onClick={trazerSemanaAnterior}
-          >
-            {copiarSemanaAnterior.isPending
-              ? "Copiando..."
-              : "Trazer planos/recorrentes da semana anterior"}
-          </Button>
+          {canEditarComercial ? (
+            <Button
+              variant="outline"
+              disabled={copiarSemanaAnterior.isPending}
+              onClick={trazerSemanaAnterior}
+            >
+              {copiarSemanaAnterior.isPending
+                ? "Copiando..."
+                : "Trazer planos/recorrentes da semana anterior"}
+            </Button>
+          ) : null}
           <Button variant="outline" asChild>
             <Link href="/comercial/pedidos-historico">Histórico</Link>
           </Button>

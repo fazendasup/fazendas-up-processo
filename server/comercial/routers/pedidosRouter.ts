@@ -30,7 +30,13 @@ import { obterBloqueioSemanaComReparo } from "../lib/fechamento-gate.js";
 import { calcularConciliacaoSemanal } from "../lib/conciliacao-semanal.js";
 import { repararConciliacaoSemana, usuarioReparo } from "../lib/conciliacao-semana-reparo.js";
 import { comRecuperacaoEspacoMysql, liberarEspacoComercial } from "../lib/mysql-espaco.js";
-import { fimSemana, GO_LIVE_PEDIDOS, inicioSemana, semanaIgnoraConciliacaoFechamento } from "../lib/semana.js";
+import { fimSemana, GO_LIVE_PEDIDOS, inicioSemana, semanaAnteriorInicio, semanaIgnoraConciliacaoFechamento } from "../lib/semana.js";
+import {
+  chaveDestinoCopia,
+  dataDestinoFallbackSemanaAnterior,
+  fonteCopiaSemanal,
+  mensagemCopiaSemanal,
+} from "../lib/copiar-semana.js";
 import {
   comercialProcedure,
   comercialRequirePerfis,
@@ -2433,12 +2439,12 @@ export const pedidosRouter = router({
     }),
 
   /**
-   * Copia pedidos para a semana destino a partir do **padrão de pedido** (regra comercial).
+   * Copia pedidos para a semana destino.
    * Regras COM padrão: cria pedido por DOW do template (a "verdade"), com preços recalculados.
-   * Regras SEM padrão: **pula com aviso** — NÃO copia da emissão anterior para evitar propagação de edição mid-week.
-   * Use "Importar padrão da emissão" para popular o template a partir da semana atual.
+   * Regras SEM padrão: copia a emissão da semana anterior, remapeando o dia pela regra comercial.
    */
   copiarSemanaAnterior: comercialProcedure
+    .use(podeConfigurarEstoqueVivo)
     .input(z.object({ dia: z.coerce.date() }))
     .mutation(async ({ ctx, input }) => {
       const usuario = ctx.comercialUsuario;
@@ -2450,48 +2456,195 @@ export const pedidosRouter = router({
 
       const semanaDestinoInicio = inicioSemana(input.dia);
       const semanaDestinoFim = fimSemana(input.dia);
+      const semanaOrigemInicio = semanaAnteriorInicio(semanaDestinoInicio);
+      const semanaOrigemFim = fimSemana(semanaOrigemInicio);
 
       // Gate de fechamento desativado — cópia liberada mesmo com semana anterior aberta.
       await assertSemanaAnteriorFechada(ctx.prisma!, semanaDestinoInicio);
 
-      // Load all commercial rules WITH their templates and prices
-      const regras = await ctx.prisma!.regraComercialCliente.findMany({
-        include: {
-          precosEspeciais: true,
-          cliente: { select: { id: true, externalId: true, nome: true } },
-          padraoDias: {
-            include: {
-              itens: {
-                include: { produto: { select: { id: true, nome: true, precoBase: true, categoria: true, ativo: true, importadoOperacao: true, contaAzulProdutoId: true } } },
+      const [regras, clientesDestino, pedidosOrigem] = await Promise.all([
+        ctx.prisma!.regraComercialCliente.findMany({
+          include: {
+            precosEspeciais: true,
+            cliente: { select: { id: true, externalId: true, nome: true } },
+            padraoDias: {
+              include: {
+                itens: {
+                  include: { produto: { select: { id: true, nome: true, precoBase: true, categoria: true, ativo: true, importadoOperacao: true, contaAzulProdutoId: true } } },
+                },
               },
             },
           },
-        },
-      });
+        }),
+        ctx.prisma!.pedidoOperacional.findMany({
+          where: {
+            dataEntrega: { gte: semanaDestinoInicio, lte: semanaDestinoFim },
+          },
+          select: { contaAzulCustomerId: true, dataEntrega: true },
+        }),
+        ctx.prisma!.pedidoOperacional.findMany({
+          where: {
+            dataEntrega: { gte: semanaOrigemInicio, lte: semanaOrigemFim },
+            status: { not: "CANCELADO" },
+          },
+          include: { itens: true },
+          orderBy: [
+            { dataEntrega: "asc" },
+            { prioridadeEntrega: "asc" },
+            { criadoEm: "asc" },
+          ],
+        }),
+      ]);
 
-      // Existing pedidos in the destination week
-      const clientesDestino = await ctx.prisma!.pedidoOperacional.findMany({
-        where: {
-          dataEntrega: { gte: semanaDestinoInicio, lte: semanaDestinoFim },
-        },
-        select: { contaAzulCustomerId: true, dataEntrega: true },
-      });
-
-      const destinoKey = (contaAzulCustomerId: string, data: Date) =>
-        `${contaAzulCustomerId}:${inicioDia(data).toISOString().slice(0, 10)}`;
       const clientesJaNoDestino = new Set(
-        clientesDestino.map(p => destinoKey(p.contaAzulCustomerId, p.dataEntrega))
+        clientesDestino.map(p => chaveDestinoCopia(p.contaAzulCustomerId, p.dataEntrega))
       );
+      const pedidosOrigemPorCliente = new Map<string, typeof pedidosOrigem>();
+      for (const pedido of pedidosOrigem) {
+        const lista = pedidosOrigemPorCliente.get(pedido.contaAzulCustomerId) ?? [];
+        lista.push(pedido);
+        pedidosOrigemPorCliente.set(pedido.contaAzulCustomerId, lista);
+      }
 
       let criados = 0;
       let ignorados = 0;
       let semPadrao = 0;
+      let semOrigem = 0;
+      let copiadosDoPadrao = 0;
+      let copiadosDaSemanaAnterior = 0;
       let falhasEspaco = 0;
+      const clientesComRegra = new Set(regras.map(r => r.contaAzulCustomerId));
+
+      const falhaEspacoDisco = (err: unknown) =>
+        err instanceof Error &&
+        (err.message.includes("1114") ||
+          /table ['`].+['`] is full/i.test(err.message) ||
+          err.message.includes("sem espaço em disco") ||
+          err.message.includes("3019") ||
+          /undo log/i.test(err.message));
+
+      const criarPedidoCopiado = async (opts: {
+        clienteId: string | null;
+        contaAzulCustomerId: string;
+        dataDestino: Date;
+        tipoVenda: "RECORRENTE_SEMANAL" | "RECORRENTE_QUINZENAL" | "PLANO" | "AVULSO";
+        observacoes?: string | null;
+        freteCortesia?: boolean;
+        prioridadeEntrega?: number | null;
+        itens: Array<{
+          produtoId: string;
+          produtoNome: string;
+          categoria: string | null;
+          quantidade: Prisma.Decimal | number;
+          precoUnit: Prisma.Decimal | number | null;
+          precoEspecial: boolean;
+          observacoes: string | null;
+        }>;
+      }) => {
+        await ctx.prisma!.$transaction(async tx => {
+          const novoPedido = await tx.pedidoOperacional.create({
+            data: {
+              clienteId: opts.clienteId,
+              contaAzulCustomerId: opts.contaAzulCustomerId,
+              dataEntrega: opts.dataDestino,
+              diaSemana: diaSemana(opts.dataDestino),
+              tipoVenda: opts.tipoVenda,
+              status: "PENDENTE",
+              statusConciliacao: "PLANEJADO",
+              observacoes: opts.observacoes ?? undefined,
+              freteCortesia: opts.freteCortesia ?? false,
+              prioridadeEntrega: opts.prioridadeEntrega ?? undefined,
+              criadoPorId: usuario.id,
+              editadoPorId: usuario.id,
+            },
+          });
+          await tx.pedidoOperacionalItem.createMany({
+            data: opts.itens.map(item => ({
+              pedidoId: novoPedido.id,
+              produtoId: item.produtoId,
+              produtoNome: item.produtoNome,
+              categoria: item.categoria,
+              quantidade: item.quantidade,
+              precoUnit: item.precoUnit,
+              precoEspecial: item.precoEspecial,
+              observacoes: item.observacoes,
+            })),
+          });
+        });
+      };
+
+      const copiarEmissaoAnterior = async (opts: {
+        contaAzulCustomerId: string;
+        clienteId: string | null;
+        tipoVendaPadrao: "RECORRENTE_SEMANAL" | "RECORRENTE_QUINZENAL" | "PLANO" | "AVULSO" | null;
+        diasEntrega: unknown;
+      }) => {
+        const origem = pedidosOrigemPorCliente.get(opts.contaAzulCustomerId) ?? [];
+        if (origem.length === 0) {
+          semOrigem++;
+          return;
+        }
+        const diasRegra = normalizarDiasEntregaRegra(opts.diasEntrega);
+        let indice = 0;
+        for (const pedidoOrigem of origem) {
+          const tipoVendaDestino = opts.tipoVendaPadrao ?? pedidoOrigem.tipoVenda;
+          if (tipoVendaDestino === "AVULSO") {
+            ignorados++;
+            continue;
+          }
+          if (pedidoOrigem.itens.length === 0) {
+            ignorados++;
+            continue;
+          }
+          const dataDestino = dataDestinoFallbackSemanaAnterior({
+            semanaDestinoInicio,
+            dataOrigem: pedidoOrigem.dataEntrega,
+            diasRegra,
+            indicePedidoCliente: indice,
+          });
+          indice++;
+          const keyDestino = chaveDestinoCopia(opts.contaAzulCustomerId, dataDestino);
+          if (clientesJaNoDestino.has(keyDestino)) {
+            ignorados++;
+            continue;
+          }
+          try {
+            await criarPedidoCopiado({
+              clienteId: opts.clienteId ?? pedidoOrigem.clienteId,
+              contaAzulCustomerId: opts.contaAzulCustomerId,
+              dataDestino,
+              tipoVenda: tipoVendaDestino,
+              observacoes: pedidoOrigem.observacoes,
+              freteCortesia: pedidoOrigem.freteCortesia,
+              prioridadeEntrega: pedidoOrigem.prioridadeEntrega,
+              itens: pedidoOrigem.itens.map(item => ({
+                produtoId: item.produtoId,
+                produtoNome: item.produtoNome,
+                categoria: item.categoria,
+                quantidade: item.quantidade,
+                precoUnit: item.precoUnit,
+                precoEspecial: item.precoEspecial,
+                observacoes: item.observacoes,
+              })),
+            });
+            clientesJaNoDestino.add(keyDestino);
+            criados++;
+            copiadosDaSemanaAnterior++;
+          } catch (err) {
+            if (falhaEspacoDisco(err)) {
+              falhasEspaco++;
+              await liberarEspacoComercial(ctx.prisma!, { emergencia: true, shrink: false }).catch(
+                () => null,
+              );
+              continue;
+            }
+            throw err;
+          }
+        }
+      };
 
       for (const regra of regras) {
-        // Skip AVULSO clients
         if (regra.tipoVendaPadrao === "AVULSO") { ignorados++; continue; }
-        // Client must exist
         if (!regra.cliente) { ignorados++; continue; }
 
         const precoEspecial = new Map(
@@ -2499,21 +2652,25 @@ export const pedidosRouter = router({
         );
         const diasComPadrao = regra.padraoDias.filter(d => d.itens.length > 0);
 
-        if (diasComPadrao.length === 0) {
-          // Fallback: skip with warning — no template defined yet
+        if (fonteCopiaSemanal(diasComPadrao.length) === "semana_anterior") {
           semPadrao++;
+          await copiarEmissaoAnterior({
+            contaAzulCustomerId: regra.contaAzulCustomerId,
+            clienteId: regra.cliente.id,
+            tipoVendaPadrao: regra.tipoVendaPadrao,
+            diasEntrega: regra.diasEntrega,
+          });
           continue;
         }
 
         for (const diaPadrao of diasComPadrao) {
           const dataDestino = dataNaSemanaPorDow(semanaDestinoInicio, diaPadrao.diaSemana);
-          const keyDestino = destinoKey(regra.contaAzulCustomerId, dataDestino);
+          const keyDestino = chaveDestinoCopia(regra.contaAzulCustomerId, dataDestino);
           if (clientesJaNoDestino.has(keyDestino)) {
             ignorados++;
             continue;
           }
 
-          // Filter only active, importado products
           const itensValidos = diaPadrao.itens.filter(
             it => it.produto.ativo && it.produto.importadoOperacao && it.produto.contaAzulProdutoId
           );
@@ -2522,49 +2679,30 @@ export const pedidosRouter = router({
           const tipoVenda = regra.tipoVendaPadrao ?? "RECORRENTE_SEMANAL";
 
           try {
-            await ctx.prisma!.$transaction(async tx => {
-              const novoPedido = await tx.pedidoOperacional.create({
-                data: {
-                  clienteId: regra.cliente!.id,
-                  contaAzulCustomerId: regra.contaAzulCustomerId,
-                  dataEntrega: dataDestino,
-                  diaSemana: diaSemana(dataDestino),
-                  tipoVenda,
-                  status: "PENDENTE",
-                  statusConciliacao: "PLANEJADO",
-                  criadoPorId: usuario.id,
-                  editadoPorId: usuario.id,
-                },
-              });
-
-              await tx.pedidoOperacionalItem.createMany({
-                data: itensValidos.map(item => {
-                  const especial = precoEspecial.get(item.produtoId);
-                  const preco = especial ?? item.produto.precoBase;
-                  return {
-                    pedidoId: novoPedido.id,
-                    produtoId: item.produtoId,
-                    produtoNome: item.produto.nome,
-                    categoria: item.produto.categoria,
-                    quantidade: item.quantidade,
-                    precoUnit: preco ?? null,
-                    precoEspecial: Boolean(especial),
-                    observacoes: item.observacoes,
-                  };
-                }),
-              });
+            await criarPedidoCopiado({
+              clienteId: regra.cliente.id,
+              contaAzulCustomerId: regra.contaAzulCustomerId,
+              dataDestino,
+              tipoVenda,
+              itens: itensValidos.map(item => {
+                const especial = precoEspecial.get(item.produtoId);
+                const preco = especial ?? item.produto.precoBase;
+                return {
+                  produtoId: item.produtoId,
+                  produtoNome: item.produto.nome,
+                  categoria: item.produto.categoria,
+                  quantidade: item.quantidade,
+                  precoUnit: preco ?? null,
+                  precoEspecial: Boolean(especial),
+                  observacoes: item.observacoes,
+                };
+              }),
             });
             clientesJaNoDestino.add(keyDestino);
             criados++;
+            copiadosDoPadrao++;
           } catch (err) {
-            if (
-              err instanceof Error &&
-              (err.message.includes("1114") ||
-                /table ['`].+['`] is full/i.test(err.message) ||
-                err.message.includes("sem espaço em disco") ||
-                err.message.includes("3019") ||
-                /undo log/i.test(err.message))
-            ) {
+            if (falhaEspacoDisco(err)) {
               falhasEspaco++;
               await liberarEspacoComercial(ctx.prisma!, { emergencia: true, shrink: false }).catch(
                 () => null,
@@ -2576,6 +2714,18 @@ export const pedidosRouter = router({
         }
       }
 
+      for (const [contaAzulCustomerId, origem] of Array.from(pedidosOrigemPorCliente.entries())) {
+        if (clientesComRegra.has(contaAzulCustomerId)) continue;
+        const primeiro = origem[0];
+        if (!primeiro) continue;
+        await copiarEmissaoAnterior({
+          contaAzulCustomerId,
+          clienteId: primeiro.clienteId,
+          tipoVendaPadrao: primeiro.tipoVenda === "AVULSO" ? "AVULSO" : primeiro.tipoVenda,
+          diasEntrega: [],
+        });
+      }
+
       if (criados === 0 && falhasEspaco > 0) {
         throw new TRPCError({
           code: "INTERNAL_SERVER_ERROR",
@@ -2584,21 +2734,25 @@ export const pedidosRouter = router({
         });
       }
 
-      const partes: string[] = [];
-      if (semPadrao > 0)
-        partes.push(`${semPadrao} cliente(s) sem padrão definido (pulados — defina o padrão na aba Regras Comerciais)`);
-      if (falhasEspaco > 0)
-        partes.push(`${falhasEspaco} falharam por falta de espaço (rode /api/diagnostico/espaco/liberar e copie de novo)`);
-
       return {
         criados,
         ignorados,
         semPadrao,
+        semOrigem,
+        copiadosDoPadrao,
+        copiadosDaSemanaAnterior,
         falhasEspaco,
+        origem: semanaOrigemInicio,
         destino: semanaDestinoInicio,
-        mensagem: partes.length > 0
-          ? `Copiados ${criados}. ${partes.join(". ")}.`
-          : undefined,
+        mensagem: mensagemCopiaSemanal({
+          criados,
+          copiadosDoPadrao,
+          copiadosDaSemanaAnterior,
+          ignorados,
+          semPadrao,
+          semOrigem,
+          falhasEspaco,
+        }),
       };
     }),
 
