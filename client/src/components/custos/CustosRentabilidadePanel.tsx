@@ -126,6 +126,23 @@ function isoLocal(d: Date) {
   return `${y}-${m}-${day}`;
 }
 
+/** Data civil do período. Meia-noite UTC não pode voltar um dia no fuso de Manaus. */
+function dataIsoCalendario(value: Date | string) {
+  if (typeof value === "string") {
+    const civil = value.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (civil) return civil[1];
+  }
+  const d = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  if (d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0) {
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(d.getUTCDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+  return isoLocal(d);
+}
+
 function inicioMesAtual() {
   const d = new Date();
   return isoLocal(new Date(d.getFullYear(), d.getMonth(), 1));
@@ -148,7 +165,7 @@ function aplicarMesReferencia(mesRef: string) {
 }
 
 function mesRefDePeriodo(inicio: Date | string) {
-  return mesReferenciaDeInicio(isoLocal(new Date(inicio)));
+  return mesReferenciaDeInicio(dataIsoCalendario(inicio));
 }
 
 function encontrarPeriodoSalvoMes(
@@ -492,8 +509,8 @@ export function CustosRentabilidadePanel() {
     if (!detalhe.data || periodoId == null) return;
     const p = detalhe.data.periodo;
     setTitulo(p.titulo);
-    setInicio(isoLocal(new Date(p.inicio)));
-    setFim(isoLocal(new Date(p.fim)));
+    setInicio(dataIsoCalendario(p.inicio));
+    setFim(dataIsoCalendario(p.fim));
     const modo =
       (p as { modoOverhead?: ModoOverheadRentabilidade }).modoOverhead ??
       (p.usarCustoSugerido ? "sugerido" : "manual");
@@ -840,7 +857,7 @@ export function CustosRentabilidadePanel() {
             <SelectItem value="__novo__">+ Novo período</SelectItem>
             {(periodos.data ?? []).map((p) => (
               <SelectItem key={p.id} value={String(p.id)}>
-                {p.titulo} ({isoLocal(new Date(p.inicio))} — {isoLocal(new Date(p.fim))})
+                {p.titulo} ({dataIsoCalendario(p.inicio)} — {dataIsoCalendario(p.fim)})
               </SelectItem>
             ))}
           </SelectContent>
