@@ -1,12 +1,20 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CustoProdutoComponenteRow, CustoProdutoEtapaRow, CustoProdutoFichaRow } from "../drizzle/schema";
 import { calcularCustoProduto, MIX_SEM_RECEITA } from "@shared/custosProduto";
 import { ehMixReceita } from "@shared/custosInsumo";
 import { resolverComponentesReceita } from "@shared/custosMixReceita";
 import { receitaResolvidaDoProduto } from "./custosMixReceitaDb";
-import { fichaParaCalculoInput } from "./custosProdutoResolver";
+import {
+  fichaParaCalculoInput,
+  limparPrecosBaseCatalogoCache,
+  precoVendaParaCalculo,
+} from "./custosProdutoResolver";
 
 vi.mock("./custosMixReceitaDb", () => ({ receitaResolvidaDoProduto: vi.fn() }));
+const findMany = vi.fn();
+vi.mock("./comercial/db", () => ({
+  getComercialPrisma: () => ({ produtoComercial: { findMany } }),
+}));
 
 const ficha = {
   tipo: "manual", categoria: "mix", nome: "Salada Leve", produtoComercialId: "salada",
@@ -22,6 +30,12 @@ const etapas = [
 ] as CustoProdutoEtapaRow[];
 
 describe("ficha de mix vinculada a Produtos", () => {
+  beforeEach(() => {
+    limparPrecosBaseCatalogoCache();
+    findMany.mockReset();
+    findMany.mockResolvedValue([]);
+  });
+
   it("usa somente a receita e a gramatura de Produtos, mesmo em ficha antiga", async () => {
     const receita = {
       mixId: "1", produtoReferenciaId: "salada", nome: "Salada Leve", perdaPct: 0,
@@ -47,6 +61,20 @@ describe("ficha de mix vinculada a Produtos", () => {
     const r = calcularCustoProduto(await fichaParaCalculoInput(2, ficha, legados, etapas));
     expect(r.alertas).toEqual([MIX_SEM_RECEITA]);
     expect(r.custoPorUnidade).toBeNull();
+  });
+
+  it("usa o preço-base do cadastro comercial na margem da ficha vinculada", async () => {
+    findMany.mockResolvedValueOnce([{ id: "batata", precoBase: "11.99" }]);
+    await expect(precoVendaParaCalculo({
+      produtoComercialId: "batata",
+      precoVendaReferencia: "31.63",
+    })).resolves.toBe(11.99);
+    limparPrecosBaseCatalogoCache();
+    findMany.mockResolvedValueOnce([{ id: "batata", precoBase: null }]);
+    await expect(precoVendaParaCalculo({
+      produtoComercialId: "batata",
+      precoVendaReferencia: "12.50",
+    })).resolves.toBe(12.5);
   });
 
   it("identifica mixes pelo tipo, categoria ou nome sem confundir o produto de flores", () => {

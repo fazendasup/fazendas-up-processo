@@ -642,14 +642,6 @@ function precoCompraKgEfetivoForm(form: FichaForm): number | null {
   });
 }
 
-function periodoMesCorrente() {
-  const d = new Date();
-  return {
-    inicio: new Date(d.getFullYear(), d.getMonth(), 1),
-    fim: new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999),
-  };
-}
-
 function rotuloLucroPrejuizo(margemBruta: number | null | undefined): string {
   if (margemBruta == null) return "Margem";
   if (margemBruta < 0) return "Prejuízo";
@@ -836,9 +828,14 @@ function rowToFichaForm(
     nome: row.ficha.nome,
     produtoComercialId: row.ficha.produtoComercialId ?? "",
     unidadeVenda: row.ficha.unidadeVenda,
-    precoVendaReferencia: fmtDecimalInput(row.ficha.precoVendaReferencia, 2),
+    precoVendaReferencia: fmtDecimalInput(
+      row.produtoComercial?.precoBase ?? row.resultado?.precoVendaReferencia ?? row.ficha.precoVendaReferencia,
+      2,
+    ),
     precoVendaReferenciaModo:
-      row.ficha.precoVendaReferenciaModo === "manual" ? "manual" : "automatico",
+      row.produtoComercial?.precoBase != null
+        ? "manual"
+        : row.ficha.precoVendaReferenciaModo === "manual" ? "manual" : "automatico",
     orcamentosCompraKg: orcamentosCompraSlotsFromRow(row),
     precoCompraKg: fmtDecimalInput(precoCompraKgEfetivoRow(row.ficha), 4),
     custoCompraUn: fmtDecimalInput(row.ficha.custoCompraUn, 4),
@@ -974,14 +971,16 @@ function ResultadoCustoCard({ resultado }: { resultado: any }) {
             </>
           )}
           <div>
-            <p className="text-muted-foreground text-xs">Preço venda referência</p>
+            <p className="text-muted-foreground text-xs">Preço-base</p>
             <p className="font-semibold tabular-nums">{fmtMoney(resultado.precoVendaReferencia)}</p>
           </div>
           <div>
             <p className="text-muted-foreground text-xs">{rotuloLucroPrejuizo(resultado.margemLiquida)} líquido</p>
             <p className={`font-semibold tabular-nums ${classeLucroPrejuizo(resultado.margemLiquida)}`}>
               {fmtMoney(resultado.margemLiquida)}
-              {resultado.margemLiquidaPct != null ? ` (${resultado.margemLiquidaPct.toFixed(1)}%)` : ""}
+              {resultado.margemLiquidaPct != null
+                ? ` (${resultado.margemLiquidaPct.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%)`
+                : ""}
             </p>
           </div>
         </div>
@@ -1268,7 +1267,6 @@ function FichaEditor({
   custoMix: number | null;
   limparResultado: () => void;
 }) {
-  const utils = trpc.useUtils();
   const modelosQuery = trpc.custosProducao.produtos.listarProcessoModelos.useQuery();
   const produtosComercialQuery = trpc.custosProducao.produtos.listarProdutosComercial.useQuery();
   const insumosQuery = trpc.custosProducao.insumos.listar.useQuery();
@@ -1560,54 +1558,31 @@ function FichaEditor({
           </Select>
         </div>
         <div className="space-y-2 md:col-span-2">
-          <Label>Preço venda referência (R$)</Label>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-            <div className="space-y-1 shrink-0 sm:w-56">
-              <p className="text-[10px] text-muted-foreground">
-                Origem do preço
-                <TooltipInfo label="Origem do preço">
-                  {form.precoVendaReferenciaModo === "automatico"
-                    ? "Média do mês (receita ÷ quantidade, Conta Azul). Atualiza a cada ~2 min."
-                    : "Informe o preço de referência para margem e simulação."}
-                </TooltipInfo>
-              </p>
-              <Select
-                value={form.precoVendaReferenciaModo}
-                onValueChange={(v) =>
-                  setForm((f) => ({
-                    ...f,
-                    precoVendaReferenciaModo: v as PrecoVendaReferenciaModo,
-                  }))
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="automatico">Automático (vendas CA)</SelectItem>
-                  <SelectItem value="manual">Manual</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex-1 space-y-1">
-              <Input
-                type="text"
-                inputMode="decimal"
-                readOnly={form.precoVendaReferenciaModo === "automatico"}
-                tabIndex={form.precoVendaReferenciaModo === "automatico" ? -1 : 0}
-                className={
-                  form.precoVendaReferenciaModo === "automatico"
-                    ? "bg-muted/50 cursor-default"
-                    : undefined
-                }
-                placeholder={form.precoVendaReferenciaModo === "manual" ? "Ex.: 12,50" : undefined}
-                value={form.precoVendaReferencia}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, precoVendaReferencia: e.target.value }))
-                }
-              />
-            </div>
-          </div>
+          <Label
+            help={
+              prodComercialAtual?.precoBase != null
+                ? "Preço de venda do cadastro comercial. A margem da ficha usa este preço-base."
+                : "Sem preço-base no cadastro, informe o preço usado na margem e na simulação."
+            }
+          >
+            {prodComercialAtual?.precoBase != null ? "Preço-base (R$)" : "Preço venda referência (R$)"}
+          </Label>
+          <Input
+            type="text"
+            inputMode="decimal"
+            readOnly={prodComercialAtual?.precoBase != null}
+            tabIndex={prodComercialAtual?.precoBase != null ? -1 : 0}
+            className={prodComercialAtual?.precoBase != null ? "bg-muted/50 cursor-default" : undefined}
+            placeholder={prodComercialAtual?.precoBase != null ? undefined : "Ex.: 12,50"}
+            value={
+              prodComercialAtual?.precoBase != null
+                ? fmtDecimalInput(prodComercialAtual.precoBase, 2)
+                : form.precoVendaReferencia
+            }
+            onChange={(e) =>
+              setForm((f) => ({ ...f, precoVendaReferencia: e.target.value }))
+            }
+          />
         </div>
         <div className="flex items-center justify-between gap-3 rounded-lg border p-3 md:col-span-2">
           <div>
@@ -1936,7 +1911,7 @@ function FichaEditor({
                           </p>
                           {precoVenda != null && precoVenda > 0 ? (
                             <p>
-                              Venda referência: <strong>{fmtMoney(precoVenda)}</strong>/pote
+                              {prodComercialAtual?.precoBase != null ? "Preço-base" : "Venda referência"}: <strong>{fmtMoney(precoVenda)}</strong>/pote
                               {margemMp != null ? (
                                 <>
                                   {" "}
@@ -1947,7 +1922,9 @@ function FichaEditor({
                             </p>
                           ) : (
                             <p className="text-muted-foreground">
-                              Preencha o preço de venda referência acima (ex.: 27) para ver a margem bruta de MP.
+                              {prodComercialAtual?.precoBase != null
+                                ? "Informe o preço-base no cadastro do produto para ver a margem bruta de MP."
+                                : "Preencha o preço de venda acima (ex.: 27) para ver a margem bruta de MP."}
                             </p>
                           )}
                         </div>
@@ -2560,21 +2537,6 @@ export function CustosProdutosTab({
   const editorTopRef = useRef<HTMLDivElement | null>(null);
   const ultimoProdutoAbertoRef = useRef<string | null>(null);
 
-  const sincronizarPrecoVenda = trpc.custosProducao.produtos.sincronizarPrecoVendaReferencia.useMutation({
-    onSuccess: async (r) => {
-      if (r.atualizados > 0) {
-        await utils.custosProducao.produtos.listarFichas.invalidate();
-      }
-    },
-  });
-
-  useEffect(() => {
-    const tick = () => sincronizarPrecoVenda.mutate(periodoMesCorrente());
-    tick();
-    const id = window.setInterval(tick, 120_000);
-    return () => window.clearInterval(id);
-  }, []);
-
   useEffect(() => {
     if (editingId == null) {
       simResultFichaId.current = null;
@@ -2583,11 +2545,11 @@ export function CustosProdutosTab({
     if (!fichas.data) return;
     const row = fichas.data.find((r) => r.ficha.id === editingId);
     if (!row) return;
-    const modoServidor =
-      row.ficha.precoVendaReferenciaModo === "manual" ? "manual" : "automatico";
     setForm((f) => {
-      if (modoServidor !== "automatico" || f.precoVendaReferenciaModo !== "automatico") return f;
-      const preco = fmtDecimalInput(row.ficha.precoVendaReferencia, 2);
+      const preco = fmtDecimalInput(
+        row.produtoComercial?.precoBase ?? row.resultado.precoVendaReferencia,
+        2,
+      );
       return f.precoVendaReferencia === preco ? f : { ...f, precoVendaReferencia: preco };
     });
     if (simResultFichaId.current !== editingId) {
@@ -3436,7 +3398,7 @@ export function CustosProdutosTab({
                               <span className="text-muted-foreground">Venda </span>
                               {fmtMoney(row.resultado.precoVendaReferencia)}
                               <span className="block text-[10px] text-muted-foreground font-normal">
-                                {row.ficha.precoVendaReferenciaModo === "manual" ? "manual" : "média CA"}
+                                {row.produtoComercial?.precoBase != null ? "preço-base" : "referência"}
                               </span>
                             </p>
                             <p>
@@ -3445,7 +3407,7 @@ export function CustosProdutosTab({
                               </span>
                               <span className={classeLucroPrejuizo(row.resultado.margemLiquida)}>
                                 {row.resultado.margemLiquidaPct != null
-                                  ? `${row.resultado.margemLiquidaPct.toFixed(1)}%`
+                                  ? `${row.resultado.margemLiquidaPct.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
                                   : "—"}
                               </span>
                             </p>
@@ -3541,7 +3503,7 @@ export function CustosProdutosPainelResumo() {
               <TableHead>Produto</TableHead>
               <TableHead>Tipo</TableHead>
               <TableHead className="text-right">Custo/un</TableHead>
-              <TableHead className="text-right">Venda ref.</TableHead>
+              <TableHead className="text-right">Preço-base</TableHead>
               <TableHead className="text-right">Lucro / prejuízo</TableHead>
             </TableRow>
           </TableHeader>
@@ -3555,7 +3517,9 @@ export function CustosProdutosPainelResumo() {
                   {fmtMoney(r.resultado.precoVendaReferencia)}
                 </TableCell>
                 <TableCell className={`text-right tabular-nums ${classeLucroPrejuizo(r.resultado.margemLiquida)}`}>
-                  {r.resultado.margemLiquidaPct != null ? `${r.resultado.margemLiquidaPct.toFixed(1)}%` : "—"}
+                  {r.resultado.margemLiquidaPct != null
+                    ? `${r.resultado.margemLiquidaPct.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
+                    : "—"}
                 </TableCell>
               </TableRow>
             ))}

@@ -29,6 +29,90 @@ function num(v: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+const PRECO_BASE_TTL_MS = 30_000;
+const precosBaseCache = new Map<string, { ate: number; preco: number | null }>();
+let precosBasePendentes = new Map<string, Array<(preco: number | null | undefined) => void>>();
+let precosBaseFlushAgendado = false;
+
+export function limparPrecosBaseCatalogoCache() {
+  precosBaseCache.clear();
+  precosBasePendentes = new Map();
+  precosBaseFlushAgendado = false;
+}
+
+export function registrarPrecosBaseCatalogo(
+  produtos: Iterable<{ id: string; precoBase: number | null }>,
+) {
+  const ate = Date.now() + PRECO_BASE_TTL_MS;
+  for (const produto of Array.from(produtos)) {
+    precosBaseCache.set(produto.id, { ate, preco: produto.precoBase });
+  }
+}
+
+function precoBaseEmCache(id: string): number | null | undefined {
+  const hit = precosBaseCache.get(id);
+  if (!hit || hit.ate <= Date.now()) return undefined;
+  return hit.preco;
+}
+
+async function flushPrecosBaseCatalogo() {
+  precosBaseFlushAgendado = false;
+  const lote = precosBasePendentes;
+  precosBasePendentes = new Map();
+  const ids = Array.from(lote.keys());
+  if (ids.length === 0) return;
+  const ate = Date.now() + PRECO_BASE_TTL_MS;
+  try {
+    const rows = await getComercialPrisma().produtoComercial.findMany({
+      where: { id: { in: ids } },
+      select: { id: true, precoBase: true },
+    });
+    const achados = new Set<string>();
+    for (const row of rows) {
+      achados.add(row.id);
+      const preco = num(row.precoBase);
+      precosBaseCache.set(row.id, { ate, preco });
+      for (const resolve of lote.get(row.id) ?? []) resolve(preco);
+    }
+    for (const id of ids) {
+      if (achados.has(id)) continue;
+      precosBaseCache.set(id, { ate, preco: null });
+      for (const resolve of lote.get(id) ?? []) resolve(null);
+    }
+  } catch {
+    for (const resolves of Array.from(lote.values())) {
+      for (const resolve of resolves) resolve(undefined);
+    }
+  }
+}
+
+function agendarPrecoBase(id: string): Promise<number | null | undefined> {
+  const cached = precoBaseEmCache(id);
+  if (cached !== undefined) return Promise.resolve(cached);
+  return new Promise((resolve) => {
+    const espera = precosBasePendentes.get(id) ?? [];
+    espera.push(resolve);
+    precosBasePendentes.set(id, espera);
+    if (!precosBaseFlushAgendado) {
+      precosBaseFlushAgendado = true;
+      queueMicrotask(() => {
+        void flushPrecosBaseCatalogo();
+      });
+    }
+  });
+}
+
+/** Margem da ficha usa o preço-base do cadastro comercial quando o produto está vinculado. */
+export async function precoVendaParaCalculo(
+  ficha: Pick<CustoProdutoFichaRow, "produtoComercialId" | "precoVendaReferencia">,
+): Promise<number | null> {
+  if (ficha.produtoComercialId) {
+    const precoBase = await agendarPrecoBase(ficha.produtoComercialId);
+    if (precoBase != null && precoBase > 0) return precoBase;
+  }
+  return num(ficha.precoVendaReferencia);
+}
+
 export async function mapaCustoPorVariedade(projetoId: number): Promise<Map<number, number>> {
   const [variedades, itens] = await Promise.all([
     db.getAllVariedades(projetoId),
@@ -207,7 +291,7 @@ export async function fichaParaCalculoInput(
   const base: FichaCalculoInput = {
     tipo: ficha.tipo as FichaCalculoInput["tipo"],
     unidadeVenda: ficha.unidadeVenda as FichaCalculoInput["unidadeVenda"],
-    precoVendaReferencia: num(ficha.precoVendaReferencia),
+    precoVendaReferencia: await precoVendaParaCalculo(ficha),
     precoCompraKg: precoCompraKgEfetivo({
       orcamentosCompraKg: ficha.orcamentosCompraKg,
       precoCompraKg: num(ficha.precoCompraKg),

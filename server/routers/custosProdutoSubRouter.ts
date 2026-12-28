@@ -77,6 +77,7 @@ import {
   calcularFichaCompleta,
   calcularFichaFromRows,
   catalogosCustosProduto,
+  registrarPrecosBaseCatalogo,
   type CalcularFichaOptions,
 } from "../custosProdutoResolver";
 
@@ -507,6 +508,7 @@ export const custosProdutoSubRouter = router({
       custosProdutoDb.listEtapasByFichaIds(ids),
       mapaProdutosComerciaisPorIds(prodIds),
     ]);
+    registrarPrecosBaseCatalogo(produtosMap.values());
     const compByFicha = new Map<number, typeof componentes>();
     const etapByFicha = new Map<number, typeof etapas>();
     for (const c of componentes) {

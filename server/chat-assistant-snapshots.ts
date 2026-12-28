@@ -375,14 +375,9 @@ export async function buildCustosAssistantResumo(
           unidadeVenda: f.unidadeVenda,
           produtoComercialId: f.produtoComercialId,
           variedadeId: f.variedadeId,
-          precoVendaReferencia: numOrNull(f.precoVendaReferencia),
+          precoVendaReferencia: calc.precoVendaReferencia != null ? round2(calc.precoVendaReferencia) : null,
           custoPorUnidade: calc.custoPorUnidade != null ? round2(calc.custoPorUnidade) : null,
-          margemReferenciaPct:
-            calc.custoPorUnidade != null && numOrNull(f.precoVendaReferencia)
-              ? round2(
-                  ((num(f.precoVendaReferencia) - calc.custoPorUnidade) / num(f.precoVendaReferencia)) * 100,
-                )
-              : null,
+          margemReferenciaPct: calc.margemLiquidaPct != null ? round2(calc.margemLiquidaPct) : null,
           detalhesCusto: calc.detalhes?.slice(0, 8).map((e) => ({
             grupo: e.grupo,
             label: e.label,
