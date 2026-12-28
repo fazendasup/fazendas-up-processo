@@ -147,7 +147,7 @@ export function TabelaPrecosContaAzul({ fichas, individualId }: {
       <CardHeader className="flex flex-wrap items-center justify-between gap-3 pb-2">
         <CardTitle className="text-base">
           {unico ? "Preço no Conta Azul" : "Tabela de valores para clientes"}
-          <TooltipInfo label="Margem líquida" text="Margem atual é a margem líquida do preço-base de hoje, depois de imposto e taxa. A margem individual substitui a geral na meta usada para o valor cliente. Apague o campo para voltar à geral. O preço é arredondado para cima no centavo. A margem individual fica salva após a confirmação. Exportar gera um PDF só com o nome do item e o valor final, sem a margem." />
+          <TooltipInfo label="Margem líquida" text="Margem atual é a margem líquida do preço-base de hoje, depois de imposto e taxa. A margem individual substitui a geral na meta usada para o valor cliente. Apague o campo para voltar à geral. O preço é arredondado para cima no centavo. A margem individual fica salva após a confirmação. Exportar gera um PDF só com o nome do item e o valor final, sem a margem. Nas alfaces, o 100g não vai no arquivo." />
         </CardTitle>
         {!unico && (
           <div className="flex flex-wrap items-center gap-2">

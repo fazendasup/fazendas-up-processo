@@ -34,6 +34,17 @@ export function formatarValorCliente(centavos: number): string {
   return reais.format(centavos / 100);
 }
 
+/** No arquivo do cliente, alface e mix de alface saem sem o peso da embalagem. */
+export function nomeItemExportacaoCliente(nome: string): string {
+  const item = nome.trim();
+  if (!/alface/i.test(item)) return item;
+  const semPeso = item
+    .replace(/\s*\d+(?:[.,]\d+)?\s*(?:kg|g|gr|gramas?)\b/gi, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return semPeso || item;
+}
+
 /** Arquivo para o cliente: só o nome do item e o valor final. */
 export function montarExportacaoTabelaClientes(
   linhas: LinhaValorCliente[],
@@ -41,7 +52,7 @@ export function montarExportacaoTabelaClientes(
 ): ExportacaoTabelaClientes {
   const rows: [string, string][] = [];
   for (const linha of linhas) {
-    const item = linha.item.trim();
+    const item = nomeItemExportacaoCliente(linha.item);
     if (!item || linha.centavos == null || !Number.isSafeInteger(linha.centavos) || linha.centavos <= 0) continue;
     rows.push([item, formatarValorCliente(linha.centavos)]);
   }

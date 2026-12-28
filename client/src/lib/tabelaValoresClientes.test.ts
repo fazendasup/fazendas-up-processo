@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { montarExportacaoTabelaClientes, textoTabelaClientes } from "./tabelaValoresClientes";
+import { montarExportacaoTabelaClientes, nomeItemExportacaoCliente, textoTabelaClientes } from "./tabelaValoresClientes";
 
 describe("montarExportacaoTabelaClientes", () => {
   const agora = new Date("2026-12-28T16:00:00.000Z");
@@ -12,7 +12,7 @@ describe("montarExportacaoTabelaClientes", () => {
 
     expect(exportacao.headers).toEqual(["Item", "Valor"]);
     expect(exportacao.rows).toEqual([
-      ["Alface Americana 100g", "R$ 8,61"],
+      ["Alface Americana", "R$ 8,61"],
       ["Batata Portuguesa 500g", "R$ 8,12"],
     ]);
     expect(exportacao.filename).toBe("fazendas-up-tabela-valores-2026-12-28.pdf");
@@ -38,5 +38,15 @@ describe("montarExportacaoTabelaClientes", () => {
     ], agora);
     expect(exportacao.rows).toEqual([["Alface", "R$ 7,59"]]);
     expect(exportacao.omitidas).toBe(2);
+  });
+
+  it("tira o 100g das alfaces e mantém o peso dos outros itens", () => {
+    expect(nomeItemExportacaoCliente("Alface Americana 100g")).toBe("Alface Americana");
+    expect(nomeItemExportacaoCliente("Alface Crespa Verde 100g")).toBe("Alface Crespa Verde");
+    expect(nomeItemExportacaoCliente("Mix Alfaces Desfolhados 100g")).toBe("Mix Alfaces Desfolhados");
+    expect(nomeItemExportacaoCliente("MIx de Alfaces com Rúcula 100g")).toBe("MIx de Alfaces com Rúcula");
+    expect(nomeItemExportacaoCliente("Alface Excentric - Frisee")).toBe("Alface Excentric - Frisee");
+    expect(nomeItemExportacaoCliente("Batata Portuguesa 500g")).toBe("Batata Portuguesa 500g");
+    expect(nomeItemExportacaoCliente("Cenoura 200g")).toBe("Cenoura 200g");
   });
 });
