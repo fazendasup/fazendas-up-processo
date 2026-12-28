@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../../server/routers";
 import { margemDigitada, margemLiquidaNoPreco, precoComMargemIndividual } from "@shared/custosPrecoContaAzul";
-import { baixarPdfTabelaClientes, montarExportacaoTabelaClientes, textoTabelaClientes } from "@/lib/tabelaValoresClientes";
+import { baixarPdfTabelaClientes, linhasSelecionadasParaExportacao, montarExportacaoTabelaClientes, textoTabelaClientes } from "@/lib/tabelaValoresClientes";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -81,10 +81,14 @@ export function TabelaPrecosContaAzul({ fichas, individualId }: {
     });
   const propostas = linhas.flatMap(l => l.proposta ? [l.proposta] : []);
   const escolhidas = propostas.filter(p => selecao.includes(p.fichaId));
+  const exportaveis = linhas.filter(l => l.centavos != null);
   const exportacao = montarExportacaoTabelaClientes(
-    linhas.map(l => ({ item: l.ficha.nome, centavos: l.centavos })),
+    linhasSelecionadasParaExportacao(
+      linhas.map(l => ({ id: l.ficha.id, item: l.ficha.nome, centavos: l.centavos })),
+      selecao,
+    ),
   );
-  const podeExportar = !margens.isLoading && exportacao.rows.length > 0;
+  const podeExportar = !margens.isLoading && selecao.length > 0 && exportacao.rows.length > 0;
   const prontos = revisao.filter(r => r.anterior != null && !r.erro);
   const emEnvio = fase === "envio";
 
@@ -147,7 +151,7 @@ export function TabelaPrecosContaAzul({ fichas, individualId }: {
       <CardHeader className="flex flex-wrap items-center justify-between gap-3 pb-2">
         <CardTitle className="text-base">
           {unico ? "Preço no Conta Azul" : "Tabela de valores para clientes"}
-          <TooltipInfo label="Margem líquida" text="Margem atual é a margem líquida do preço-base de hoje, depois de imposto e taxa. A margem individual substitui a geral na meta usada para o valor cliente. Apague o campo para voltar à geral. O preço é arredondado para cima no centavo. A margem individual fica salva após a confirmação. Exportar gera um PDF só com o nome do item e o valor final, sem a margem. Nas alfaces, o 100g não vai no arquivo." />
+          <TooltipInfo label="Margem líquida" text="Margem atual é a margem líquida do preço-base de hoje, depois de imposto e taxa. A margem individual substitui a geral na meta usada para o valor cliente. Apague o campo para voltar à geral. O preço é arredondado para cima no centavo. A margem individual fica salva após a confirmação. Marque os produtos do cliente e exporte: o PDF leva só o nome do item e o valor final, sem a margem. Nas alfaces, o 100g não vai no arquivo." />
         </CardTitle>
         {!unico && (
           <div className="flex flex-wrap items-center gap-2">
@@ -158,22 +162,22 @@ export function TabelaPrecosContaAzul({ fichas, individualId }: {
             <Button size="sm" variant="outline" disabled={!podeExportar} onClick={async () => {
               try {
                 await navigator.clipboard.writeText(textoTabelaClientes(exportacao));
-                toast.success("Tabela copiada");
+                toast.success(`Tabela copiada com ${exportacao.rows.length} ${exportacao.rows.length === 1 ? "item" : "itens"}.`);
               } catch { toast.error("Não foi possível copiar a tabela."); }
             }}>
-              <Copy className="size-4" /> Copiar
+              <Copy className="size-4" /> Copiar{selecao.length ? ` (${exportacao.rows.length})` : ""}
             </Button>
             <Button size="sm" variant="outline" disabled={!podeExportar} onClick={() => {
               try {
                 baixarPdfTabelaClientes(exportacao);
                 toast.success(exportacao.omitidas
                   ? `Arquivo exportado. ${exportacao.omitidas} ${exportacao.omitidas === 1 ? "item ficou" : "itens ficaram"} de fora por falta de valor final.`
-                  : "Arquivo exportado com o nome do item e o valor final.");
+                  : `Arquivo exportado com ${exportacao.rows.length} ${exportacao.rows.length === 1 ? "item" : "itens"}.`);
               } catch (e) {
                 toast.error(e instanceof Error ? e.message : "Não foi possível exportar o arquivo.");
               }
             }}>
-              <Download className="size-4" /> Exportar
+              <Download className="size-4" /> Exportar{selecao.length ? ` (${exportacao.rows.length})` : ""}
             </Button>
             {permitido && (
               <Button size="sm" disabled={!escolhidas.length || escolhidas.length !== selecao.length}
@@ -187,21 +191,26 @@ export function TabelaPrecosContaAzul({ fichas, individualId }: {
       <CardContent className="space-y-2">
         {unico && <p className="text-xs text-muted-foreground">Cálculo pela ficha salva. Salve as alterações da simulação antes de publicar.</p>}
         {margens.isError && <Button size="sm" variant="outline" onClick={() => void margens.refetch()}>Tentar carregar margens do Conta Azul</Button>}
+        {!unico && (
+          <p className="text-xs text-muted-foreground">
+            Marque os produtos deste cliente. Exportar e copiar levam só os selecionados.
+          </p>
+        )}
         {!unico && permitido && escolhidas.length !== selecao.length && (
           <p role="alert" className="text-sm text-destructive">
-            Há produtos selecionados sem preço válido.{" "}
+            Há produtos selecionados sem vínculo válido no Conta Azul. A exportação continua disponível.{" "}
             <button type="button" className="underline" onClick={() => setSelecao(escolhidas.map(p => p.fichaId))}>
-              Remover da seleção
+              Manter só os do Conta Azul
             </button>
           </p>
         )}
         {!linhas.length ? <p className="py-4 text-sm text-muted-foreground">Nenhuma ficha ativa.</p> : (
           <div className="divide-y">
             <div className="flex items-center gap-3 py-2 text-xs font-medium text-muted-foreground">
-              {permitido && !unico && (
-                <Checkbox aria-label="Selecionar todos os produtos disponíveis" disabled={!propostas.length && !selecao.length}
-                  checked={selecao.length > 0 && escolhidas.length === propostas.length && selecao.length === propostas.length}
-                  onCheckedChange={v => setSelecao(v ? propostas.map(p => p.fichaId) : [])} />
+              {!unico && (
+                <Checkbox aria-label="Selecionar todos os produtos com valor" disabled={!exportaveis.length && !selecao.length}
+                  checked={exportaveis.length > 0 && exportaveis.every(l => selecao.includes(l.ficha.id))}
+                  onCheckedChange={v => setSelecao(v ? exportaveis.map(l => l.ficha.id) : [])} />
               )}
               <span className="flex-1">Produto</span>
               <span className="hidden w-24 text-right md:block">Preço-base</span>
@@ -215,9 +224,9 @@ export function TabelaPrecosContaAzul({ fichas, individualId }: {
               const alterar = (v: string) => setIndividuais(m => ({ ...m, [ficha.id]: v }));
               return (
                 <div key={ficha.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2 text-sm tabular-nums">
-                  {permitido && !unico && (
+                  {!unico && (
                     <Checkbox aria-label={`Selecionar ${ficha.nome}`} checked={selecionado}
-                      disabled={!proposta && !selecionado}
+                      disabled={centavos == null && !selecionado}
                       onCheckedChange={v => setSelecao(ids => v ? [...ids, ficha.id] : ids.filter(id => id !== ficha.id))} />
                   )}
                   <div className="min-w-0 flex-1 basis-4/5 md:basis-0">

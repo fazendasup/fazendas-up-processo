@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { montarExportacaoTabelaClientes, nomeItemExportacaoCliente, textoTabelaClientes } from "./tabelaValoresClientes";
+import { linhasSelecionadasParaExportacao, montarExportacaoTabelaClientes, nomeItemExportacaoCliente, textoTabelaClientes } from "./tabelaValoresClientes";
 
 describe("montarExportacaoTabelaClientes", () => {
   const agora = new Date("2026-12-28T16:00:00.000Z");
@@ -48,5 +48,18 @@ describe("montarExportacaoTabelaClientes", () => {
     expect(nomeItemExportacaoCliente("Alface Excentric - Frisee")).toBe("Alface Excentric - Frisee");
     expect(nomeItemExportacaoCliente("Batata Portuguesa 500g")).toBe("Batata Portuguesa 500g");
     expect(nomeItemExportacaoCliente("Cenoura 200g")).toBe("Cenoura 200g");
+  });
+
+  it("exporta só os itens selecionados", () => {
+    const linhas = [
+      { id: 1, item: "Alface Americana 100g", centavos: 861 },
+      { id: 2, item: "Batata Portuguesa 500g", centavos: 812 },
+      { id: 3, item: "Mix exclusivo", centavos: 1500 },
+    ];
+    expect(linhasSelecionadasParaExportacao(linhas, [1, 3]).map((l) => l.item)).toEqual([
+      "Alface Americana 100g",
+      "Mix exclusivo",
+    ]);
+    expect(linhasSelecionadasParaExportacao(linhas, [])).toEqual([]);
   });
 });

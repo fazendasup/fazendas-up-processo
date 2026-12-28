@@ -8,6 +8,14 @@ export type LinhaValorCliente = {
   centavos: number | null;
 };
 
+export function linhasSelecionadasParaExportacao<T extends { id: number }>(
+  linhas: T[],
+  selecionados: number[],
+): T[] {
+  const ids = new Set(selecionados);
+  return linhas.filter((linha) => ids.has(linha.id));
+}
+
 export type ExportacaoTabelaClientes = {
   title: string;
   subtitle: string;
