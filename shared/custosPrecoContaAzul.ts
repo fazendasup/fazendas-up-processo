@@ -2,6 +2,7 @@ import { precoVendaParaMargemLiquida } from "./custosDeducoesVenda";
 import type { ResultadoCustoProduto } from "./custosProduto";
 
 type BasePreco = Pick<ResultadoCustoProduto, "custoPorUnidade" | "deducoesVenda" | "alertas">;
+type BaseMargemAtual = Pick<ResultadoCustoProduto, "custoPorUnidade" | "deducoesVenda">;
 
 export function margemDigitada(texto: string): number | null {
   const valor = texto.trim();
@@ -28,4 +29,13 @@ export function precoComMargemIndividual(resultado: BasePreco, geral: string, in
   const personalizada = !!individual?.trim();
   const margemPct = margemDigitada(personalizada ? individual! : geral);
   return { personalizada, margemPct, centavos: precoPorMetaCentavos(resultado, margemPct) };
+}
+
+/** Margem líquida do preço informado, depois de imposto e taxa de cobrança. */
+export function margemLiquidaNoPreco(resultado: BaseMargemAtual, preco: number | null | undefined): number | null {
+  const { custoPorUnidade, deducoesVenda } = resultado;
+  if (preco == null || !(preco > 0) || custoPorUnidade == null || !deducoesVenda) return null;
+  const imposto = (preco * deducoesVenda.impostoPct) / 100;
+  const margem = preco - custoPorUnidade - imposto - deducoesVenda.taxaPagamentoPorUnidade;
+  return (margem / preco) * 100;
 }

@@ -17,6 +17,8 @@ const LONG_TRPC_PATHS = new Set([
   "financeiroCfo.dashboard",
   "financeiroCfo.projecaoDesembolso",
   "financeiroCfo.comparativoProjecao",
+  /** Lista fichas e recalcula custos; no catálogo completo passa de 25s. */
+  "custosProducao.produtos.listarFichas",
 ]);
 
 export function isLongRunningTrpcOp(path: string): boolean {

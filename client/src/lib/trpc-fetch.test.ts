@@ -19,4 +19,8 @@ describe("isLongRunningTrpcOp", () => {
   it("mantém consulta curta no lote padrão", () => {
     expect(isLongRunningTrpcOp("financeiroCfo.listClassificacoes")).toBe(false);
   });
+
+  it("trata a lista de fichas de custo como consulta longa", () => {
+    expect(isLongRunningTrpcOp("custosProducao.produtos.listarFichas")).toBe(true);
+  });
 });

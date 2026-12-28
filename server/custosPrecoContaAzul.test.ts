@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { precoComMargemIndividual, precoPorMetaCentavos } from "@shared/custosPrecoContaAzul";
+import { margemLiquidaNoPreco, precoComMargemIndividual, precoPorMetaCentavos } from "@shared/custosPrecoContaAzul";
 import {
   consultarPrecoContaAzul, exigirProjetoComercial, publicarPrecoContaAzul, publicarPrecoInput,
 } from "./custosPrecoContaAzul";
@@ -59,6 +59,16 @@ describe("proposta de preço pela margem líquida", () => {
     expect(precoPorMetaCentavos({ ...custo, alertas: ["sem receita"] }, 20)).toBeNull();
     expect(precoPorMetaCentavos({ ...custo, deducoesVenda: null }, 20)).toBeNull();
     expect(precoPorMetaCentavos({ ...custo, custoPorUnidade: null }, 20)).toBeNull();
+    expect(margemLiquidaNoPreco({ ...custo, deducoesVenda: null }, 8.37)).toBeNull();
+    expect(margemLiquidaNoPreco(custo, null)).toBeNull();
+    expect(margemLiquidaNoPreco(custo, 0)).toBeNull();
+  });
+
+  it("mostra a margem líquida atual do preço informado", () => {
+    const imposto = 8.37 * 0.06;
+    const margem = 8.37 - 5.12 - imposto - 0.06;
+    expect(margemLiquidaNoPreco(custo, 8.37)).toBeCloseTo((margem / 8.37) * 100, 8);
+    expect(margemLiquidaNoPreco(custo, 5)).toBeLessThan(0);
   });
 });
 

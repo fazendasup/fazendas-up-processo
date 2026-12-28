@@ -3,7 +3,7 @@ import { Copy, FileText, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../../server/routers";
-import { margemDigitada, precoComMargemIndividual } from "@shared/custosPrecoContaAzul";
+import { margemDigitada, margemLiquidaNoPreco, precoComMargemIndividual } from "@shared/custosPrecoContaAzul";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,6 +27,8 @@ type LinhaCliente = { produto: string; unidade: string; preco: number };
 const reais = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const moeda = (centavos: number) => reais.format(centavos / 100);
 const percentual = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+const percentualAtual = (n: number) =>
+  `${n.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 const mensagem = (e: unknown) => e instanceof Error ? e.message : "Falha ao acessar o Conta Azul.";
 
 function CampoMargem({ valor, rotulo, placeholder, alterar, invalido }: {
@@ -67,12 +69,15 @@ export function TabelaPrecosContaAzul({ fichas, individualId, gerarPdf }: {
       const valor = individuais[ficha.id] ?? (salva == null ? "" : percentual(salva));
       const { margemPct, personalizada, centavos } = precoComMargemIndividual(resultado, geral, valor);
       const incompleto = !resultado.custoPorUnidade || !resultado.deducoesVenda || resultado.alertas.length > 0;
+      const margemAtualPct = margemLiquidaNoPreco(resultado, produto?.precoBase)
+        ?? resultado.margemLiquidaPct
+        ?? resultado.margemPct;
       const proposta: Proposta | null = produto?.contaAzulProdutoId && produto.ativo && produto.importadoOperacao &&
         margemPct != null && centavos != null ? {
           fichaId: ficha.id, produtoId: produto.id, contaAzulId: produto.contaAzulProdutoId,
           produto: ficha.nome, novo: centavos, personalizada, margemPct,
         } : null;
-      return { ficha, produto, valor, centavos, proposta, incompleto };
+      return { ficha, produto, valor, centavos, proposta, incompleto, margemAtualPct };
     });
   const propostas = linhas.flatMap(l => l.proposta ? [l.proposta] : []);
   const escolhidas = propostas.filter(p => selecao.includes(p.fichaId));
@@ -142,7 +147,7 @@ export function TabelaPrecosContaAzul({ fichas, individualId, gerarPdf }: {
       <CardHeader className="flex flex-wrap items-center justify-between gap-3 pb-2">
         <CardTitle className="text-base">
           {unico ? "Preço no Conta Azul" : "Tabela de valores para clientes"}
-          <TooltipInfo label="Margem líquida" text="A margem individual substitui a geral. Apague o campo para voltar à geral. O preço é arredondado para cima no centavo e considera imposto e taxa de cobrança. A margem individual fica salva após a confirmação." />
+          <TooltipInfo label="Margem líquida" text="Margem atual é a margem líquida do preço-base de hoje, depois de imposto e taxa. A margem individual substitui a geral na meta usada para o valor cliente. Apague o campo para voltar à geral. O preço é arredondado para cima no centavo. A margem individual fica salva após a confirmação." />
         </CardTitle>
         {!unico && (
           <div className="flex flex-wrap items-center gap-2">
@@ -192,11 +197,12 @@ export function TabelaPrecosContaAzul({ fichas, individualId, gerarPdf }: {
               )}
               <span className="flex-1">Produto</span>
               <span className="hidden w-24 text-right md:block">Preço-base</span>
-              <span className="hidden w-28 text-right md:block">Margem líquida</span>
+              <span className="hidden w-24 text-right md:block">Margem atual</span>
+              <span className="hidden w-28 text-right md:block">Meta</span>
               <span className="hidden w-24 text-right md:block">Valor cliente</span>
               {permitido && <span className="hidden w-28 text-right md:block">Conta Azul</span>}
             </div>
-            {linhas.map(({ ficha, produto, centavos, valor, proposta, incompleto }) => {
+            {linhas.map(({ ficha, produto, centavos, valor, proposta, incompleto, margemAtualPct }) => {
               const selecionado = selecao.includes(ficha.id);
               const alterar = (v: string) => setIndividuais(m => ({ ...m, [ficha.id]: v }));
               return (
@@ -217,13 +223,22 @@ export function TabelaPrecosContaAzul({ fichas, individualId, gerarPdf }: {
                     <span className="block text-xs text-muted-foreground md:hidden">Base</span>
                     {produto?.precoBase == null ? "—" : reais.format(produto.precoBase)}
                   </div>
-                  <div className="flex w-28 items-center justify-end gap-1">
-                    {valor && <button type="button" aria-label={`Usar margem geral em ${ficha.nome}`}
-                      title="Usar margem geral" className="rounded text-muted-foreground hover:text-foreground" onClick={() => alterar("")}>
-                      <RotateCcw className="size-3.5" />
-                    </button>}
-                    <CampoMargem rotulo={`Margem de ${ficha.nome}`} valor={valor} placeholder={geral}
-                      alterar={alterar} invalido={!incompleto && centavos == null} />
+                  <div className="w-24 md:text-right">
+                    <span className="block text-xs text-muted-foreground md:hidden">Margem atual</span>
+                    {margemAtualPct == null ? "—" : (
+                      <span className={margemAtualPct < 0 ? "text-destructive" : ""}>{percentualAtual(margemAtualPct)}</span>
+                    )}
+                  </div>
+                  <div className="flex w-28 flex-col items-end gap-0.5">
+                    <span className="block text-xs text-muted-foreground md:hidden">Meta</span>
+                    <div className="flex items-center justify-end gap-1">
+                      {valor && <button type="button" aria-label={`Usar margem geral em ${ficha.nome}`}
+                        title="Usar margem geral" className="rounded text-muted-foreground hover:text-foreground" onClick={() => alterar("")}>
+                        <RotateCcw className="size-3.5" />
+                      </button>}
+                      <CampoMargem rotulo={`Margem meta de ${ficha.nome}`} valor={valor} placeholder={geral}
+                        alterar={alterar} invalido={!incompleto && centavos == null} />
+                    </div>
                   </div>
                   <div className="ml-auto w-24 text-right font-semibold">
                     <span className="block text-xs font-normal text-muted-foreground md:hidden">Novo preço</span>
