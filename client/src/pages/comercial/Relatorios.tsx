@@ -1,4 +1,13 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ArrowDownAZ,
   ArrowUpAZ,
@@ -27,6 +36,11 @@ import {
   RiscoChart,
   shortLabel,
 } from "./RelatoriosSections";
+import {
+  clearColumnFilterListScroll,
+  columnFilterListScrollTop,
+  rememberColumnFilterListScroll,
+} from "@/lib/columnTableFilters";
 import {
   Area,
   Bar,
@@ -243,6 +257,7 @@ type ColumnOption = {
 
 function ColumnHeaderFilter({
   label,
+  filterKey,
   options,
   selected,
   sortDirection,
@@ -255,6 +270,7 @@ function ColumnHeaderFilter({
   align = "left",
 }: {
   label: string;
+  filterKey: string;
   options: ColumnOption[];
   selected?: string[];
   sortDirection?: "asc" | "desc";
@@ -268,7 +284,7 @@ function ColumnHeaderFilter({
 }) {
   const [search, setSearch] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
-  const savedScrollTop = useRef(0);
+  const restoringScroll = useRef(false);
   const selectedSet = new Set(selected ?? []);
   const hasActiveFilter = selected != null && selected.length > 0;
   const pickingMode = selected != null && selected.length === 0;
@@ -276,14 +292,26 @@ function ColumnHeaderFilter({
     option.label.toLowerCase().includes(search.trim().toLowerCase())
   );
 
-  useLayoutEffect(() => {
-    if (!isOpen || !listRef.current) return;
-    listRef.current.scrollTop = savedScrollTop.current;
-  }, [isOpen, selected, visibleOptions.length]);
-
   const rememberScroll = () => {
-    savedScrollTop.current = listRef.current?.scrollTop ?? 0;
+    rememberColumnFilterListScroll(filterKey, listRef.current?.scrollTop ?? 0);
   };
+
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      clearColumnFilterListScroll(filterKey);
+      return;
+    }
+    const list = listRef.current;
+    if (!list) return;
+    const saved = columnFilterListScrollTop(filterKey);
+    restoringScroll.current = true;
+    list.scrollTop = saved;
+    const frame = requestAnimationFrame(() => {
+      if (listRef.current) listRef.current.scrollTop = saved;
+      restoringScroll.current = false;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [filterKey, isOpen, selected, visibleOptions.length]);
 
   return (
     <div
@@ -383,7 +411,8 @@ function ColumnHeaderFilter({
           <div
             ref={listRef}
             onScroll={() => {
-              savedScrollTop.current = listRef.current?.scrollTop ?? 0;
+              if (restoringScroll.current) return;
+              rememberScroll();
             }}
             className="max-h-56 space-y-1 overflow-y-auto pr-1"
           >
@@ -657,6 +686,50 @@ function Table({ children }: { children: ReactNode }) {
     <div className="min-h-[320px] overflow-x-auto rounded-xl border border-slate-200 dark:border-white/10">
       {children}
     </div>
+  );
+}
+
+const ReportExportContext = createContext({
+  exportSubtitle: "",
+  periodoIsoInicio: "",
+  periodoIsoFim: "",
+});
+
+function ReportSection({
+  title,
+  description,
+  children,
+  rows,
+  exportFooters,
+  exportKpis,
+  exportSubtitleExtra,
+}: {
+  title: string;
+  description: string;
+  children: ReactNode;
+  rows?: Record<string, unknown>[];
+  exportFooters?: Record<string, unknown>[];
+  exportKpis?: { label: string; value: string }[];
+  exportSubtitleExtra?: string;
+}) {
+  const { exportSubtitle, periodoIsoInicio, periodoIsoFim } =
+    useContext(ReportExportContext);
+  return (
+    <Section
+      title={title}
+      description={description}
+      rows={rows}
+      exportSubtitle={
+        exportSubtitleExtra
+          ? `${exportSubtitle} ${exportSubtitleExtra}`
+          : exportSubtitle
+      }
+      exportFilename={`${slugFilename(title)}_${periodoIsoInicio}_a_${periodoIsoFim}`}
+      exportFooters={exportFooters}
+      exportKpis={exportKpis}
+    >
+      {children}
+    </Section>
   );
 }
 
@@ -1209,6 +1282,7 @@ export function Relatorios() {
   ) => (
     <ColumnHeaderFilter
       label={label}
+      filterKey={`${id}:${key}`}
       align={align}
       options={uniqueColumnOptions(
         rawRowsByReport[id] ?? [],
@@ -1913,43 +1987,10 @@ export function Relatorios() {
     sortState,
   ]);
 
-  function ReportSection({
-    title,
-    description,
-    children,
-    rows,
-    exportFooters,
-    exportKpis,
-    exportSubtitleExtra,
-  }: {
-    title: string;
-    description: string;
-    children: ReactNode;
-    rows?: Record<string, unknown>[];
-    exportFooters?: Record<string, unknown>[];
-    exportKpis?: { label: string; value: string }[];
-    exportSubtitleExtra?: string;
-  }) {
-    return (
-      <Section
-        title={title}
-        description={description}
-        rows={rows}
-        exportSubtitle={
-          exportSubtitleExtra
-            ? `${exportSubtitle} ${exportSubtitleExtra}`
-            : exportSubtitle
-        }
-        exportFilename={`${slugFilename(title)}_${periodoIsoInicio}_a_${periodoIsoFim}`}
-        exportFooters={exportFooters}
-        exportKpis={exportKpis}
-      >
-        {children}
-      </Section>
-    );
-  }
-
   return (
+    <ReportExportContext.Provider
+      value={{ exportSubtitle, periodoIsoInicio, periodoIsoFim }}
+    >
     <div className="space-y-6 p-4 lg:p-8">
       <PageHeader
         kicker="Relatórios"
@@ -4026,5 +4067,6 @@ export function Relatorios() {
         </>
       )}
     </div>
+    </ReportExportContext.Provider>
   );
 }

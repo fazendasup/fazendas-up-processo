@@ -35,6 +35,20 @@ function rowToSearchText(value: unknown): string {
   return String(value);
 }
 
+const columnFilterListScroll = new Map<string, number>();
+
+export function rememberColumnFilterListScroll(key: string, top: number) {
+  columnFilterListScroll.set(key, top);
+}
+
+export function columnFilterListScrollTop(key: string) {
+  return columnFilterListScroll.get(key) ?? 0;
+}
+
+export function clearColumnFilterListScroll(key: string) {
+  columnFilterListScroll.delete(key);
+}
+
 export function columnValueLabel(value: unknown): string {
   const text = rowToSearchText(value).trim();
   return text || "—";
@@ -72,6 +86,7 @@ export function uniqueColumnOptions<T>(
 
 export function ColumnHeaderFilter({
   label,
+  filterKey,
   options,
   selected,
   sortDirection,
@@ -84,6 +99,7 @@ export function ColumnHeaderFilter({
   align = "left",
 }: {
   label: string;
+  filterKey: string;
   options: ColumnOption[];
   selected?: string[];
   sortDirection?: "asc" | "desc";
@@ -97,7 +113,7 @@ export function ColumnHeaderFilter({
 }) {
   const [search, setSearch] = useState("");
   const listRef = useRef<HTMLDivElement>(null);
-  const savedScrollTop = useRef(0);
+  const restoringScroll = useRef(false);
   const selectedSet = new Set(selected ?? []);
   /** Filtro ativo de verdade = há valores marcados. */
   const hasActiveFilter = selected != null && selected.length > 0;
@@ -107,14 +123,26 @@ export function ColumnHeaderFilter({
     option.label.toLowerCase().includes(search.trim().toLowerCase()),
   );
 
-  useLayoutEffect(() => {
-    if (!isOpen || !listRef.current) return;
-    listRef.current.scrollTop = savedScrollTop.current;
-  }, [isOpen, selected, visibleOptions.length]);
-
   const rememberScroll = () => {
-    savedScrollTop.current = listRef.current?.scrollTop ?? 0;
+    rememberColumnFilterListScroll(filterKey, listRef.current?.scrollTop ?? 0);
   };
+
+  useLayoutEffect(() => {
+    if (!isOpen) {
+      clearColumnFilterListScroll(filterKey);
+      return;
+    }
+    const list = listRef.current;
+    if (!list) return;
+    const saved = columnFilterListScrollTop(filterKey);
+    restoringScroll.current = true;
+    list.scrollTop = saved;
+    const frame = requestAnimationFrame(() => {
+      if (listRef.current) listRef.current.scrollTop = saved;
+      restoringScroll.current = false;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [filterKey, isOpen, selected, visibleOptions.length]);
 
   return (
     <div
@@ -217,7 +245,8 @@ export function ColumnHeaderFilter({
           <div
             ref={listRef}
             onScroll={() => {
-              savedScrollTop.current = listRef.current?.scrollTop ?? 0;
+              if (restoringScroll.current) return;
+              rememberScroll();
             }}
             className="max-h-56 space-y-1 overflow-y-auto pr-1"
           >
@@ -392,6 +421,7 @@ export function useColumnTableFilters(tableId: string) {
       return (
         <ColumnHeaderFilter
           label={label}
+          filterKey={`${tableId}:${key}`}
           align={align}
           options={options}
           selected={currentFilters[key]?.selected}
