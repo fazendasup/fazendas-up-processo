@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Copy, FileText, RotateCcw } from "lucide-react";
+import { Copy, Download, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../../server/routers";
 import { margemDigitada, margemLiquidaNoPreco, precoComMargemIndividual } from "@shared/custosPrecoContaAzul";
+import { baixarPdfTabelaClientes, montarExportacaoTabelaClientes, textoTabelaClientes } from "@/lib/tabelaValoresClientes";
 import { trpc } from "@/lib/trpc";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,7 +24,6 @@ type Proposta = {
   novo: number;
 };
 type Revisao = Proposta & { anterior?: number; erro?: string; resultado?: string };
-type LinhaCliente = { produto: string; unidade: string; preco: number };
 const reais = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const moeda = (centavos: number) => reais.format(centavos / 100);
 const percentual = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
@@ -44,8 +44,8 @@ function CampoMargem({ valor, rotulo, placeholder, alterar, invalido }: {
   );
 }
 
-export function TabelaPrecosContaAzul({ fichas, individualId, gerarPdf }: {
-  fichas: Fichas; individualId: number | null; gerarPdf: (linhas: LinhaCliente[]) => void;
+export function TabelaPrecosContaAzul({ fichas, individualId }: {
+  fichas: Fichas; individualId: number | null;
 }) {
   const utils = trpc.useUtils();
   const api = trpc.custosProducao.produtos;
@@ -81,10 +81,10 @@ export function TabelaPrecosContaAzul({ fichas, individualId, gerarPdf }: {
     });
   const propostas = linhas.flatMap(l => l.proposta ? [l.proposta] : []);
   const escolhidas = propostas.filter(p => selecao.includes(p.fichaId));
-  const exportar = linhas.flatMap(l => l.centavos == null ? [] :
-    [{ produto: l.ficha.nome, unidade: l.ficha.unidadeVenda, preco: l.centavos / 100 }]);
-  const invalida = linhas.some(l => !l.incompleto && l.centavos == null);
-  const podeExportar = !invalida && exportar.length > 0 && margens.isSuccess;
+  const exportacao = montarExportacaoTabelaClientes(
+    linhas.map(l => ({ item: l.ficha.nome, centavos: l.centavos })),
+  );
+  const podeExportar = !margens.isLoading && exportacao.rows.length > 0;
   const prontos = revisao.filter(r => r.anterior != null && !r.erro);
   const emEnvio = fase === "envio";
 
@@ -147,7 +147,7 @@ export function TabelaPrecosContaAzul({ fichas, individualId, gerarPdf }: {
       <CardHeader className="flex flex-wrap items-center justify-between gap-3 pb-2">
         <CardTitle className="text-base">
           {unico ? "Preço no Conta Azul" : "Tabela de valores para clientes"}
-          <TooltipInfo label="Margem líquida" text="Margem atual é a margem líquida do preço-base de hoje, depois de imposto e taxa. A margem individual substitui a geral na meta usada para o valor cliente. Apague o campo para voltar à geral. O preço é arredondado para cima no centavo. A margem individual fica salva após a confirmação." />
+          <TooltipInfo label="Margem líquida" text="Margem atual é a margem líquida do preço-base de hoje, depois de imposto e taxa. A margem individual substitui a geral na meta usada para o valor cliente. Apague o campo para voltar à geral. O preço é arredondado para cima no centavo. A margem individual fica salva após a confirmação. Exportar gera um PDF só com o nome do item e o valor final, sem a margem." />
         </CardTitle>
         {!unico && (
           <div className="flex flex-wrap items-center gap-2">
@@ -157,15 +157,23 @@ export function TabelaPrecosContaAzul({ fichas, individualId, gerarPdf }: {
             </label>
             <Button size="sm" variant="outline" disabled={!podeExportar} onClick={async () => {
               try {
-                await navigator.clipboard.writeText(["Produto\tUnidade\tValor",
-                  ...exportar.map(l => `${l.produto}\t${l.unidade}\t${reais.format(l.preco)}`)].join("\n"));
+                await navigator.clipboard.writeText(textoTabelaClientes(exportacao));
                 toast.success("Tabela copiada");
               } catch { toast.error("Não foi possível copiar a tabela."); }
             }}>
               <Copy className="size-4" /> Copiar
             </Button>
-            <Button size="sm" variant="outline" disabled={!podeExportar} onClick={() => gerarPdf(exportar)}>
-              <FileText className="size-4" /> Gerar PDF
+            <Button size="sm" variant="outline" disabled={!podeExportar} onClick={() => {
+              try {
+                baixarPdfTabelaClientes(exportacao);
+                toast.success(exportacao.omitidas
+                  ? `Arquivo exportado. ${exportacao.omitidas} ${exportacao.omitidas === 1 ? "item ficou" : "itens ficaram"} de fora por falta de valor final.`
+                  : "Arquivo exportado com o nome do item e o valor final.");
+              } catch (e) {
+                toast.error(e instanceof Error ? e.message : "Não foi possível exportar o arquivo.");
+              }
+            }}>
+              <Download className="size-4" /> Exportar
             </Button>
             {permitido && (
               <Button size="sm" disabled={!escolhidas.length || escolhidas.length !== selecao.length}
