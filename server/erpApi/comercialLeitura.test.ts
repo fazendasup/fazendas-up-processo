@@ -43,6 +43,9 @@ describe("somente leitura", () => {
       /fora do comercial/,
     );
   });
+  it("GET continua somente leitura; edição fica em /acoes com outra chave", () => {
+    expect(ROTAS_LEITURA_COMERCIAL.every((r) => r.procedimento.startsWith("comercial."))).toBe(true);
+  });
   it("não expõe conciliação com reparo, configurações nem integrações", () => {
     const procs = ROTAS_LEITURA_COMERCIAL.map((r) => r.procedimento);
     expect(procs).not.toContain("comercial.pedidos.conciliacaoPainel");

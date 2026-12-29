@@ -133,6 +133,10 @@ export function registerErpComercialApiRoutes(app: Express): void {
   });
 
   app.use(PREFIXO_API_ERP, limiter, (req: Request, res: Response, next: NextFunction) => {
+    if (ehRotaAcoesComercial(req)) {
+      next();
+      return;
+    }
     res.setHeader("Cache-Control", "no-store");
     const chave = process.env.ERP_API_KEY?.trim();
     if (!chave) {
@@ -152,7 +156,17 @@ export function registerErpComercialApiRoutes(app: Express): void {
   });
 
   app.get(PREFIXO_API_ERP, (_req, res) => {
-    res.json({ ok: true, versao: "v1", somenteLeitura: true, rotas: catalogo() });
+    res.json({
+      ok: true,
+      versao: "v1",
+      somenteLeitura: true,
+      escrita: {
+        chave: "ERP_COMERCIAL_API_KEY",
+        catalogo: `GET ${PREFIXO_API_ERP}/acoes`,
+        executar: `POST ${PREFIXO_API_ERP}/acoes/:id`,
+      },
+      rotas: catalogo(),
+    });
   });
 
   for (const rota of ROTAS_LEITURA_COMERCIAL) {
@@ -186,7 +200,23 @@ export function registerErpComercialApiRoutes(app: Express): void {
     });
   }
 
-  app.use(PREFIXO_API_ERP, (_req, res) => {
-    res.status(404).json({ ok: false, erro: "Rota não encontrada. GET /api/erp/v1 lista as rotas." });
+  app.use(PREFIXO_API_ERP, (req: Request, res: Response, next: NextFunction) => {
+    if (ehRotaAcoesComercial(req)) {
+      next();
+      return;
+    }
+    res.status(404).json({
+      ok: false,
+      erro: "Rota não encontrada. GET /api/erp/v1 lista as consultas. GET /api/erp/v1/acoes lista edição e lançamento.",
+    });
   });
+}
+
+export function ehRotaAcoesComercial(req: Pick<Request, "path" | "originalUrl" | "baseUrl" | "url">): boolean {
+  const candidatos = [req.originalUrl, `${req.baseUrl || ""}${req.path || ""}`, req.url, req.path]
+    .filter((v): v is string => typeof v === "string")
+    .map((v) => v.split("?")[0] ?? "");
+  return candidatos.some(
+    (p) => p === "/acoes" || p.startsWith("/acoes/") || p === `${PREFIXO_API_ERP}/acoes` || p.startsWith(`${PREFIXO_API_ERP}/acoes/`),
+  );
 }
