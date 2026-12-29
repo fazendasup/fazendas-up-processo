@@ -140,7 +140,7 @@ export async function loadFazendaResumo(projetoId: number) {
 export async function loadQualidadeDados(projetoId: number): Promise<PendenciaQualidade[]> {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  const [receitas, vars, caixas, torresRows, planos, estoque, medicoes] = await Promise.all([
+  const [receitas, vars, caixas, torresRows, estoque, medicoes] = await Promise.all([
     db.select({ id: receitasCrescimento.id, nome: receitasCrescimento.nome }).from(receitasCrescimento).where(eq(receitasCrescimento.projetoId, projetoId)),
     db.select({ id: variedades.id, nome: variedades.nome }).from(variedades).where(eq(variedades.projetoId, projetoId)),
     db
@@ -154,17 +154,6 @@ export async function loadQualidadeDados(projetoId: number): Promise<PendenciaQu
       .from(caixasAgua)
       .where(eq(caixasAgua.projetoId, projetoId)),
     db.select({ caixaAguaId: torres.caixaAguaId }).from(torres).where(eq(torres.projetoId, projetoId)),
-    db
-      .select({
-        id: planosPlantio.id,
-        variedadeNome: planosPlantio.variedadeNome,
-        receitaNome: planosPlantio.receitaNome,
-        status: planosPlantio.status,
-        torreDestinoId: planosPlantio.torreDestinoId,
-        andarDestinoId: planosPlantio.andarDestinoId,
-      })
-      .from(planosPlantio)
-      .where(eq(planosPlantio.projetoId, projetoId)),
     db
       .select({
         id: estoqueItens.id,
@@ -186,7 +175,6 @@ export async function loadQualidadeDados(projetoId: number): Promise<PendenciaQu
       ...c,
       emUso: caixaEmUsoParaPendencia(c, idsLigadosATorre, caixas),
     })),
-    planos,
     medicoes: medicoes.map((m) => ({
       id: m.id,
       caixaNome: nomeCaixa.get(m.caixaAguaId) || `Caixa ${m.caixaAguaId}`,

@@ -44,10 +44,8 @@ describe("lista de plantio", () => {
     expect(planoFuturoDistante(futuro, "2026-12-26")).toBe(true);
   });
 
-  it("marca plano sem destino como pendência", () => {
-    expect(pendenciasPlanejamento({ ...base, torreDestinoId: null, andarDestinoId: null })).toContain(
-      "sem torre de destino",
-    );
+  it("não cobra torre e andar de destino no planejamento", () => {
+    expect(pendenciasPlanejamento({ ...base, torreDestinoId: null, andarDestinoId: null })).toEqual([]);
   });
 
   it("encontra variedade pela busca", () => {

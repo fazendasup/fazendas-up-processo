@@ -102,8 +102,6 @@ export function observacaoComResponsavel(observacoes: string | null | undefined,
 export function pendenciasPlanejamento(plano: PlanoLista): string[] {
   if (!planoOperacional(plano)) return [];
   const faltas: string[] = [];
-  if (plano.torreDestinoId == null) faltas.push("sem torre de destino");
-  if (plano.andarDestinoId == null) faltas.push("sem andar de destino");
   if (!responsavelDoPlano(plano)) faltas.push("sem responsável");
   if (datasDoPlano(plano).length < 5) faltas.push("sem data executável");
   return faltas;

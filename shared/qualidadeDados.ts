@@ -34,7 +34,6 @@ export type PendenciaQualidade = {
     | "receita_duplicada"
     | "variedade_duplicada"
     | "caixa_sem_volume"
-    | "plano_sem_destino"
     | "medicao_invalida"
     | "estoque_incompleto";
   titulo: string;
@@ -62,14 +61,6 @@ export function checarQualidadeDados(input: {
   receitas: Array<{ id: number; nome: string }>;
   variedades: Array<{ id: number; nome: string }>;
   caixas: CaixaQualidade[];
-  planos: Array<{
-    id: number;
-    variedadeNome?: string | null;
-    receitaNome?: string | null;
-    status?: string | null;
-    torreDestinoId?: number | null;
-    andarDestinoId?: number | null;
-  }>;
   medicoes: Array<{
     id: number;
     caixaNome: string;
@@ -114,23 +105,6 @@ export function checarQualidadeDados(input: {
       titulo: `${caixa.nome} sem volume`,
       detalhe: "A dose fica bloqueada até o volume da caixa ser informado.",
       href: caixa.slug ? `/correcao-ec` : "/correcao-ec",
-    });
-  }
-  for (const plano of input.planos) {
-    const status = plano.status ?? "";
-    if (status === "cancelado" || status === "colhido") continue;
-    if (plano.torreDestinoId != null && plano.andarDestinoId != null) continue;
-    const nome = plano.variedadeNome || plano.receitaNome || `Plano ${plano.id}`;
-    const faltas = [
-      plano.torreDestinoId == null ? "torre" : null,
-      plano.andarDestinoId == null ? "andar" : null,
-    ].filter(Boolean);
-    out.push({
-      id: `plano-${plano.id}`,
-      tipo: "plano_sem_destino",
-      titulo: `${nome} sem destino`,
-      detalhe: `Falta ${faltas.join(" e ")}. Abra o plano para definir torre e andar.`,
-      href: `/planejamento?plano=${plano.id}`,
     });
   }
   for (const med of input.medicoes) {
