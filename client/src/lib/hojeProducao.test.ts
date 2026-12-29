@@ -108,6 +108,35 @@ describe("hoje da produção", () => {
     });
     const ec = grupos.find((g) => g.causa === "EC abaixo da faixa");
     expect(ec?.itens).toHaveLength(2);
+    expect(ec?.itens[0]?.detalhe).toBe("EC 0,4 · hoje");
+  });
+
+  it("usa EC e pH fora da faixa da medição de ontem", () => {
+    const data = fazendaBase();
+    data.caixasAgua[0]!.medicoes = [
+      { id: "med-1", ec: 0.4, ph: 5.2, temperaturaAgua: 22, dataHora: "2026-12-25T12:00:00-04:00" },
+    ];
+    const grupos = montarGruposHoje({
+      data,
+      planos: [],
+      agora: new Date("2026-12-26T16:00:00-04:00"),
+    });
+    expect(grupos.find((g) => g.causa === "EC abaixo da faixa")?.itens[0]?.detalhe).toBe("EC 0,4 · ontem");
+    expect(grupos.find((g) => g.causa === "pH abaixo da faixa")?.itens[0]?.detalhe).toBe("pH 5,2 · ontem");
+  });
+
+  it("ignora EC e pH fora da faixa de medição anterior a ontem", () => {
+    const data = fazendaBase();
+    data.caixasAgua[0]!.medicoes = [
+      { id: "med-1", ec: 0.4, ph: 5.2, temperaturaAgua: 22, dataHora: "2026-12-24T12:00:00-04:00" },
+    ];
+    const grupos = montarGruposHoje({
+      data,
+      planos: [],
+      agora: new Date("2026-12-26T16:00:00-04:00"),
+    });
+    expect(grupos.find((g) => g.secao === "faixa")).toBeUndefined();
+    expect(grupos.find((g) => g.causa === "Medir EC e pH")?.itens).toHaveLength(1);
   });
 
   it("cobra a medição diária de EC e pH quando a caixa ainda não foi medida hoje", () => {

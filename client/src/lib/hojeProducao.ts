@@ -86,6 +86,16 @@ export function dataBrManaus(valor: Date | string | null | undefined): string {
   return d.toLocaleDateString("pt-BR", { timeZone: FUSO_HOJE });
 }
 
+function ymdOntemManaus(hoje: string): string {
+  const meioDia = Date.parse(`${hoje}T12:00:00-04:00`);
+  if (!Number.isFinite(meioDia)) return "";
+  return ymdManaus(new Date(meioDia - 86_400_000));
+}
+
+function medicaoDoDiaOuAnterior(dia: string, hoje: string): boolean {
+  return Boolean(dia) && (dia === hoje || dia === ymdOntemManaus(hoje));
+}
+
 function torresAtivas(data: FazendaData): Torre[] {
   return data.torres.filter(torreEstaAtivaNoDashboard);
 }
@@ -178,9 +188,10 @@ export function montarGruposHoje(input: {
         href: hrefMedir,
       });
     }
-    if (ultima) {
+    if (ultima && medicaoDoDiaOuAnterior(dia, hoje)) {
       const ec = Number(ultima.ec);
       const ph = Number(ultima.ph);
+      const quando = dia === hoje ? "hoje" : "ontem";
       const hrefFaixa = `/correcao-ec?fase=${caixa.fase}&caixa=${encodeURIComponent(caixa.id)}`;
       if (Number.isFinite(ec)) {
         const faixa = ecForaRange(ec, caixa.fase, data.fasesConfig);
@@ -188,14 +199,14 @@ export function montarGruposHoje(input: {
           ecBaixo.push({
             id: `ecb-${caixa.id}`,
             titulo: caixa.nome,
-            detalhe: `EC ${String(ec).replace(".", ",")}`,
+            detalhe: `EC ${String(ec).replace(".", ",")} · ${quando}`,
             href: hrefFaixa,
           });
         } else if (faixa === "alto") {
           ecAlto.push({
             id: `eca-${caixa.id}`,
             titulo: caixa.nome,
-            detalhe: `EC ${String(ec).replace(".", ",")}`,
+            detalhe: `EC ${String(ec).replace(".", ",")} · ${quando}`,
             href: hrefFaixa,
           });
         }
@@ -206,14 +217,14 @@ export function montarGruposHoje(input: {
           phBaixo.push({
             id: `phb-${caixa.id}`,
             titulo: caixa.nome,
-            detalhe: `pH ${String(ph).replace(".", ",")}`,
+            detalhe: `pH ${String(ph).replace(".", ",")} · ${quando}`,
             href: hrefFaixa,
           });
         } else if (faixa === "alto") {
           phAlto.push({
             id: `pha-${caixa.id}`,
             titulo: caixa.nome,
-            detalhe: `pH ${String(ph).replace(".", ",")}`,
+            detalhe: `pH ${String(ph).replace(".", ",")} · ${quando}`,
             href: hrefFaixa,
           });
         }
