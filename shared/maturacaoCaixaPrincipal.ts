@@ -1,8 +1,8 @@
 /**
  * Maturação — modelo de vasos comunicantes.
  *
- * UMA caixa principal (4500 L) alimenta todas as torres de maturação.
- * Cada torre tem uma caixa satélite (500 L) que fica `conectado` ao circuito
+ * UMA caixa principal (3000 L) alimenta todas as torres de maturação.
+ * Cada par de torres tem uma caixa satélite (500 L) que fica `conectado` ao circuito
  * da principal. Quando um novo ciclo entra, a satélite é `isolado` para
  * aplicação individual (Infinito/Cercobin) e depois religada manualmente.
  *
@@ -13,7 +13,7 @@
 
 export const SLUG_CAIXA_MATURACAO_PRINCIPAL = "ca-maturacao-principal";
 export const NOME_CAIXA_MATURACAO_PRINCIPAL = "Caixa Maturação Principal";
-export const VOLUME_CAIXA_MATURACAO_PRINCIPAL_L = 4500;
+export const VOLUME_CAIXA_MATURACAO_PRINCIPAL_L = 3000;
 export const VOLUME_CAIXA_MATURACAO_ISOLADA_L = 500;
 
 export type CircuitoCaixa = "normal" | "conectado" | "isolado";
@@ -114,8 +114,8 @@ export function agruparCaixasMaturacaoParaProgramacao<T extends CaixaCircuitoRef
   return saida;
 }
 
-/** Escala doses do protocolo ×9 (500 → 4500). */
-export function escalarDoseProtocolo(dose500: string, fator = 9): string {
+/** Escala doses do protocolo ×6 (500 → 3000). */
+export function escalarDoseProtocolo(dose500: string, fator = 6): string {
   const match = dose500.match(/^([\d,.]+)\s*(.*)$/);
   if (!match) return dose500;
   const valor = parseFloat(match[1].replace(",", "."));

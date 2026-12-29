@@ -1592,7 +1592,7 @@ export default function TorreDetail() {
                       <AlertTitle>
                         {caixa.circuito === 'conectado'
                           ? `Circuito conectado — principal ${caixa.caixaPrincipalId ? data.caixasAgua.find(c => c.id === caixa.caixaPrincipalId)?.nome ?? 'Maturação Principal' : 'Maturação Principal'} (${
-                              data.caixasAgua.find(c => c.id === caixa.caixaPrincipalId)?.volumeLitros ?? 4500
+                              data.caixasAgua.find(c => c.id === caixa.caixaPrincipalId)?.volumeLitros ?? 3000
                             } L)`
                           : `Isolada — aplicações individuais nesta caixa (${caixa.volumeLitros ?? 500} L)`}
                       </AlertTitle>

@@ -62,12 +62,12 @@ describe("isSateliteMaturacao", () => {
 });
 
 describe("escalarDoseProtocolo", () => {
-  it("escala ×9 de 500 → 4500 L", () => {
-    expect(escalarDoseProtocolo("1,5 ml")).toBe("13,5 ml");
-    expect(escalarDoseProtocolo("10 ml")).toBe("90 ml");
-    expect(escalarDoseProtocolo("35 ml")).toBe("315 ml");
-    expect(escalarDoseProtocolo("10 g")).toBe("90 g");
-    expect(escalarDoseProtocolo("50 ml")).toBe("450 ml");
+  it("escala ×6 de 500 → 3000 L", () => {
+    expect(escalarDoseProtocolo("1,5 ml")).toBe("9 ml");
+    expect(escalarDoseProtocolo("10 ml")).toBe("60 ml");
+    expect(escalarDoseProtocolo("35 ml")).toBe("210 ml");
+    expect(escalarDoseProtocolo("10 g")).toBe("60 g");
+    expect(escalarDoseProtocolo("50 ml")).toBe("300 ml");
   });
 
   it("retorna string inalterada se não for numérica", () => {
@@ -102,8 +102,8 @@ describe("circuito unificado na programação", () => {
 });
 
 describe("constantes de volume", () => {
-  it("principal = 4500 L, isolada = 500 L", () => {
-    expect(VOLUME_CAIXA_MATURACAO_PRINCIPAL_L).toBe(4500);
+  it("principal = 3000 L, isolada = 500 L", () => {
+    expect(VOLUME_CAIXA_MATURACAO_PRINCIPAL_L).toBe(3000);
     expect(VOLUME_CAIXA_MATURACAO_ISOLADA_L).toBe(500);
   });
 });

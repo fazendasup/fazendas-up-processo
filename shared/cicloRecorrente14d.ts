@@ -153,7 +153,7 @@ export type DoseCalculada = {
 
 /**
  * Dose pelo volume, proporcional à variante de tanque do protocolo mais próxima
- * (310 / 500 / 4500 L). Volume igual ao de uma variante devolve a dose dela.
+ * (310 / 500 / 3000 / 4500 L). Volume igual ao de uma variante devolve a dose dela.
  */
 export function doseProdutoPorVolume(produto: ProdutoQuimico, volumeLitros: number): DoseCalculada | null {
   if (!Number.isFinite(volumeLitros) || volumeLitros <= 0) return null;

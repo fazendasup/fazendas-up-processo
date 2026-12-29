@@ -70,10 +70,10 @@ describe("calendário de 14 dias", () => {
 
 describe("doses pela referência do sistema", () => {
   it("volume igual a uma variante usa a dose dela", () => {
-    expect(doseProdutoPorVolume("infinito", 4500)!.texto).toBe("315 ml");
+    expect(doseProdutoPorVolume("infinito", 3000)!.texto).toBe("210 ml");
     expect(doseProdutoPorVolume("cercobin", 500)!.texto).toBe("10 g");
     expect(doseProdutoPorVolume("thyper", 310)!.texto).toBe("6,2 ml");
-    expect(doseProdutoPorVolume("h2o2", 4500)!.texto).toBe("13,5 ml");
+    expect(doseProdutoPorVolume("h2o2", 3000)!.texto).toBe("9 ml");
   });
   it("outro volume escala da variante mais próxima", () => {
     expect(doseProdutoPorVolume("infinito", 10500)!.texto).toBe("735 ml");

@@ -23,12 +23,12 @@ describe("protocolo fases 10 dias (veg/mat)", () => {
     expect(dosesDaVariante("500").h2o2).toBe("1,5 ml");
     expect(dosesDaVariante("500").thyper).toBe("10 ml");
     expect(dosesDaVariante("500").cercobin).toBe("10 g");
-    expect(dosesDaVariante("4500")).toMatchObject({
-      h2o2: "13,5 ml",
-      thyper: "90 ml",
-      infinito: "315 ml",
-      cercobin: "90 g",
-      bio: "450 ml",
+    expect(dosesDaVariante("3000")).toMatchObject({
+      h2o2: "9 ml",
+      thyper: "60 ml",
+      infinito: "210 ml",
+      cercobin: "60 g",
+      bio: "300 ml",
     });
   });
 
@@ -94,14 +94,14 @@ describe("protocolo fases 10 dias (veg/mat)", () => {
     expect(cartaoSolucao("thyper").linhas.map((linha) => linha.valor)).toEqual([
       "6,2 ml",
       "10 ml",
-      "90 ml",
+      "60 ml",
     ]);
     expect(cartaoSolucao("thyper").dosagemAgenda).toMatch(/6,2 ml/);
     expect(cartaoSolucao("thyper").dosagemAgenda).toMatch(/10 ml/);
     expect(cartaoSolucao("thyper").dosagemAgenda).toMatch(/20 ppm/i);
     expect(cartaoSolucao("thyper").dosagemAgenda).not.toMatch(/Conforme SOP/i);
     expect(cartaoSolucao("infinito").fases).toEqual(["vegetativa", "maturacao"]);
-    expect(cartaoSolucao("cercobin").linhas.map((linha) => linha.valor)).toEqual(["6 g", "10 g", "90 g"]);
+    expect(cartaoSolucao("cercobin").linhas.map((linha) => linha.valor)).toEqual(["6 g", "10 g", "60 g"]);
     expect(cartaoSolucao("koh").dosagemAgenda.length).toBeLessThanOrEqual(128);
     expect(produtoSolucaoDoNome("Biozenith")).toBeNull();
     expect(produtoSolucaoDoNome("Thyper S-50")).toBe("thyper");

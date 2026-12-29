@@ -4272,7 +4272,7 @@ export async function ensureCaixasAguaMaturacaoColumns(): Promise<void> {
   }
 }
 
-/** Encontra ou cria a caixa principal de maturação (vasos comunicantes, 4500 L). */
+/** Encontra ou cria a caixa principal de maturação (vasos comunicantes, 3000 L). */
 export async function findOrCreateCaixaMaturacaoPrincipal(projetoId: number): Promise<number> {
   const dbConn = await getDb();
   if (!dbConn) throw new Error("Database not available");
@@ -5459,7 +5459,7 @@ export async function ensureFvDefaultInfrastructure(projetoId: number): Promise<
   return {
     created: true,
     message:
-      "Estrutura padrão recriada: 1 torre mudas (caixa compartilhada), 3 vegetativas, 10 maturação (principal 4500 L + satélites conectadas). Cadastre nomes/slugs em Configuração se precisar alinhar ao anterior.",
+      "Estrutura padrão recriada: 1 torre mudas (caixa compartilhada), 3 vegetativas, 10 maturação (principal 3000 L + satélites conectadas). Cadastre nomes/slugs em Configuração se precisar alinhar ao anterior.",
   };
 }
 
