@@ -14,7 +14,7 @@ import {
   torres,
   variedades,
 } from "../drizzle/schema";
-import { checarQualidadeDados, type PendenciaQualidade } from "../shared/qualidadeDados";
+import { caixaEmUsoParaPendencia, checarQualidadeDados, type PendenciaQualidade } from "../shared/qualidadeDados";
 import { idadeMedicaoTexto } from "../shared/medicaoValidacao";
 import { getDb, getProjetoRow } from "./db";
 
@@ -56,10 +56,16 @@ export async function loadFazendaResumo(projetoId: number) {
   if (!db) throw new Error("Database not available");
 
   const [torresRows, andaresRows, caixasRows, furosCount, germRows, manutRows, estoqueRows, medicoes] = await Promise.all([
-    db.select({ id: torres.id, ativa: torres.ativa, fase: torres.fase }).from(torres).where(eq(torres.projetoId, projetoId)),
+    db.select({ id: torres.id, ativa: torres.ativa, fase: torres.fase, caixaAguaId: torres.caixaAguaId }).from(torres).where(eq(torres.projetoId, projetoId)),
     db.select({ id: andares.id, torreId: andares.torreId }).from(andares).where(eq(andares.projetoId, projetoId)),
     db
-      .select({ id: caixasAgua.id, nome: caixasAgua.nome, slug: caixasAgua.slug, volumeLitros: caixasAgua.volumeLitros })
+      .select({
+        id: caixasAgua.id,
+        nome: caixasAgua.nome,
+        slug: caixasAgua.slug,
+        volumeLitros: caixasAgua.volumeLitros,
+        caixaPrincipalId: caixasAgua.caixaPrincipalId,
+      })
       .from(caixasAgua)
       .where(eq(caixasAgua.projetoId, projetoId)),
     db
@@ -106,6 +112,7 @@ export async function loadFazendaResumo(projetoId: number) {
   const germQtd = germRows.reduce((s, g) => s + (g.quantidade || 0), 0);
   const germOk = germRows.reduce((s, g) => s + (g.germinadas || 0), 0);
   const porCaixa = new Map(medicoes.map((m) => [m.caixaAguaId, m]));
+  const idsLigadosATorre = new Set(torresRows.map((t) => t.caixaAguaId).filter((id): id is number => id != null));
   const caixasSemMedicaoRecente = caixasRows.filter((c) => {
     const med = porCaixa.get(c.id);
     if (!med) return true;
@@ -121,7 +128,9 @@ export async function loadFazendaResumo(projetoId: number) {
     plantasProntasColheita: prontasColheita,
     taxaGerminacao: germQtd > 0 ? Math.round((germOk / germQtd) * 100) : 0,
     caixas: caixasRows.length,
-    caixasSemVolume: caixasRows.filter((c) => c.volumeLitros == null || c.volumeLitros <= 0).length,
+    caixasSemVolume: caixasRows.filter(
+      (c) => caixaEmUsoParaPendencia(c, idsLigadosATorre, caixasRows) && (c.volumeLitros == null || c.volumeLitros <= 0),
+    ).length,
     caixasSemMedicaoRecente,
     manutencoesAbertas: manutRows.filter((m) => m.status !== "concluida").length,
     estoqueCritico: estoqueRows.filter((e) => e.nivelMinimo != null && e.nivelMinimo > 0 && e.quantidadeTotal <= e.nivelMinimo).length,
@@ -131,13 +140,20 @@ export async function loadFazendaResumo(projetoId: number) {
 export async function loadQualidadeDados(projetoId: number): Promise<PendenciaQualidade[]> {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  const [receitas, vars, caixas, planos, estoque, medicoes] = await Promise.all([
+  const [receitas, vars, caixas, torresRows, planos, estoque, medicoes] = await Promise.all([
     db.select({ id: receitasCrescimento.id, nome: receitasCrescimento.nome }).from(receitasCrescimento).where(eq(receitasCrescimento.projetoId, projetoId)),
     db.select({ id: variedades.id, nome: variedades.nome }).from(variedades).where(eq(variedades.projetoId, projetoId)),
     db
-      .select({ id: caixasAgua.id, nome: caixasAgua.nome, slug: caixasAgua.slug, volumeLitros: caixasAgua.volumeLitros })
+      .select({
+        id: caixasAgua.id,
+        nome: caixasAgua.nome,
+        slug: caixasAgua.slug,
+        volumeLitros: caixasAgua.volumeLitros,
+        caixaPrincipalId: caixasAgua.caixaPrincipalId,
+      })
       .from(caixasAgua)
       .where(eq(caixasAgua.projetoId, projetoId)),
+    db.select({ caixaAguaId: torres.caixaAguaId }).from(torres).where(eq(torres.projetoId, projetoId)),
     db
       .select({
         id: planosPlantio.id,
@@ -162,10 +178,14 @@ export async function loadQualidadeDados(projetoId: number): Promise<PendenciaQu
     ultimasMedicoes(projetoId),
   ]);
   const nomeCaixa = new Map(caixas.map((c) => [c.id, c.nome]));
+  const idsLigadosATorre = new Set(torresRows.map((t) => t.caixaAguaId).filter((id): id is number => id != null));
   return checarQualidadeDados({
     receitas,
     variedades: vars,
-    caixas,
+    caixas: caixas.map((c) => ({
+      ...c,
+      emUso: caixaEmUsoParaPendencia(c, idsLigadosATorre, caixas),
+    })),
     planos,
     medicoes: medicoes.map((m) => ({
       id: m.id,

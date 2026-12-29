@@ -1,5 +1,32 @@
 import { analiseCadastroEstoque, textoFaltasCadastroEstoque } from "./estoque";
+import { SLUG_CAIXA_MATURACAO_PRINCIPAL } from "./maturacaoCaixaPrincipal";
 import { erroMedicao } from "./medicaoValidacao";
+
+export type CaixaQualidade = {
+  id: number;
+  nome: string;
+  volumeLitros: number | null;
+  slug?: string;
+  caixaPrincipalId?: number | null;
+  /** `false` = caixa antiga sem torre e sem papel de principal. Omitido = em uso (compat). */
+  emUso?: boolean;
+};
+
+/**
+ * Volume só é cobrado de caixa em uso: ligada a alguma torre, ou principal de maturação
+ * (sem torre própria, alimenta as satélites). Caixas antigas duplicadas ficam no banco.
+ */
+export function caixaEmUsoParaPendencia(
+  caixa: { id: number; slug?: string | null; caixaPrincipalId?: number | null },
+  idsLigadosATorre: ReadonlySet<number>,
+  caixas: Array<{ id: number; caixaPrincipalId?: number | null }> = [],
+): boolean {
+  if (idsLigadosATorre.has(caixa.id)) return true;
+  if ((caixa.slug ?? "") === SLUG_CAIXA_MATURACAO_PRINCIPAL) return true;
+  return caixas.some(
+    (outra) => outra.caixaPrincipalId === caixa.id && idsLigadosATorre.has(outra.id),
+  );
+}
 
 export type PendenciaQualidade = {
   id: string;
@@ -34,7 +61,7 @@ function duplicados(nomes: Array<{ id: number; nome: string }>): Array<{ nome: s
 export function checarQualidadeDados(input: {
   receitas: Array<{ id: number; nome: string }>;
   variedades: Array<{ id: number; nome: string }>;
-  caixas: Array<{ id: number; nome: string; volumeLitros: number | null; slug?: string }>;
+  caixas: CaixaQualidade[];
   planos: Array<{
     id: number;
     variedadeNome?: string | null;
@@ -79,6 +106,7 @@ export function checarQualidadeDados(input: {
     });
   }
   for (const caixa of input.caixas) {
+    if (caixa.emUso === false) continue;
     if (caixa.volumeLitros != null && caixa.volumeLitros > 0) continue;
     out.push({
       id: `caixa-${caixa.id}`,
