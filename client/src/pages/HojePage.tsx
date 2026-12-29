@@ -122,7 +122,7 @@ export default function HojePage() {
 }
 
 function GrupoCard({ grupo }: { grupo: GrupoHoje }) {
-  const [aberto, setAberto] = useState(grupo.itens.length <= 2);
+  const [aberto, setAberto] = useState(grupo.secao === "medicao" || grupo.itens.length <= 2);
   const unico = grupo.itens.length === 1 ? grupo.itens[0] : null;
   if (unico) {
     return (

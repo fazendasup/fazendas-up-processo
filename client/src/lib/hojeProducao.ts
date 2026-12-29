@@ -86,13 +86,6 @@ export function dataBrManaus(valor: Date | string | null | undefined): string {
   return d.toLocaleDateString("pt-BR", { timeZone: FUSO_HOJE });
 }
 
-export function diasEntreYmd(inicio: string, fim: string): number {
-  const a = Date.parse(`${inicio}T12:00:00-04:00`);
-  const b = Date.parse(`${fim}T12:00:00-04:00`);
-  if (!Number.isFinite(a) || !Number.isFinite(b)) return 0;
-  return Math.round((b - a) / 86_400_000);
-}
-
 function torresAtivas(data: FazendaData): Torre[] {
   return data.torres.filter(torreEstaAtivaNoDashboard);
 }
@@ -167,8 +160,7 @@ export function montarGruposHoje(input: {
   const data = input.data;
   const grupos: GrupoHoje[] = [];
 
-  const semMedicao: ItemHoje[] = [];
-  const medicaoVencida: ItemHoje[] = [];
+  const medicaoDoDia: ItemHoje[] = [];
   const ecBaixo: ItemHoje[] = [];
   const ecAlto: ItemHoje[] = [];
   const phBaixo: ItemHoje[] = [];
@@ -177,24 +169,16 @@ export function montarGruposHoje(input: {
   for (const caixa of caixasOperacionais(data)) {
     const ultima = ultimaMedicaoPorData(caixa.medicoes ?? []);
     const hrefMedir = hrefAcaoCaixa(data, caixa, "medir");
-    if (!ultima) {
-      semMedicao.push({
-        id: `sem-${caixa.id}`,
+    const dia = ultima ? ymdManaus(ultima.dataHora) : "";
+    if (!ultima || dia !== hoje) {
+      medicaoDoDia.push({
+        id: `med-${caixa.id}`,
         titulo: caixa.nome,
-        detalhe: "Nenhuma medição registrada",
+        detalhe: "Medir EC e pH",
         href: hrefMedir,
       });
-    } else {
-      const dia = ymdManaus(ultima.dataHora);
-      const atraso = dia ? diasEntreYmd(dia, hoje) : 0;
-      if (atraso >= 1) {
-        medicaoVencida.push({
-          id: `venc-${caixa.id}`,
-          titulo: caixa.nome,
-          detalhe: atraso === 1 ? "Última medição ontem" : `Última medição há ${atraso} dias`,
-          href: hrefMedir,
-        });
-      }
+    }
+    if (ultima) {
       const ec = Number(ultima.ec);
       const ph = Number(ultima.ph);
       const hrefFaixa = `/correcao-ec?fase=${caixa.fase}&caixa=${encodeURIComponent(caixa.id)}`;
@@ -238,8 +222,7 @@ export function montarGruposHoje(input: {
   }
 
   for (const g of [
-    agrupar("medicao", "Caixa sem medição registrada", semMedicao),
-    agrupar("medicao", "Medição de hoje", medicaoVencida),
+    agrupar("medicao", "Medir EC e pH", medicaoDoDia),
     agrupar("faixa", "EC abaixo da faixa", ecBaixo),
     agrupar("faixa", "EC acima da faixa", ecAlto),
     agrupar("faixa", "pH abaixo da faixa", phBaixo),

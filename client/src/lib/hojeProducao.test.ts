@@ -68,8 +68,9 @@ describe("hoje da produção", () => {
       planos: [],
       agora: new Date("2026-12-26T16:00:00-04:00"),
     });
-    const medicao = grupos.find((g) => g.causa === "Caixa sem medição registrada");
+    const medicao = grupos.find((g) => g.causa === "Medir EC e pH");
     expect(medicao?.itens).toHaveLength(1);
+    expect(medicao?.itens[0]?.detalhe).toBe("Medir EC e pH");
     expect(medicao?.itens[0]?.href).toBe("/torre/t-1?acao=medir");
     const manut = grupos.find((g) => g.secao === "manutencao");
     expect(manut?.itens[0]?.detalhe).toContain("Karla");
@@ -107,6 +108,36 @@ describe("hoje da produção", () => {
     });
     const ec = grupos.find((g) => g.causa === "EC abaixo da faixa");
     expect(ec?.itens).toHaveLength(2);
+  });
+
+  it("cobra a medição diária de EC e pH quando a caixa ainda não foi medida hoje", () => {
+    const data = fazendaBase();
+    data.caixasAgua[0]!.medicoes = [
+      { id: "med-1", ec: 1.2, ph: 6, temperaturaAgua: 22, dataHora: "2026-12-25T12:00:00-04:00" },
+    ];
+    const grupos = montarGruposHoje({
+      data,
+      planos: [],
+      agora: new Date("2026-12-26T16:00:00-04:00"),
+    });
+    const medicao = grupos.find((g) => g.causa === "Medir EC e pH");
+    expect(medicao?.itens).toHaveLength(1);
+    expect(medicao?.itens[0]?.titulo).toBe("Caixa Vegetativa 1");
+    expect(medicao?.itens[0]?.detalhe).toBe("Medir EC e pH");
+    expect(JSON.stringify(grupos)).not.toMatch(/há \d+ dias|Última medição/);
+  });
+
+  it("não cobra medição de EC e pH quando a caixa já foi medida hoje", () => {
+    const data = fazendaBase();
+    data.caixasAgua[0]!.medicoes = [
+      { id: "med-1", ec: 1.2, ph: 6, temperaturaAgua: 22, dataHora: "2026-12-26T12:00:00-04:00" },
+    ];
+    const grupos = montarGruposHoje({
+      data,
+      planos: [],
+      agora: new Date("2026-12-26T16:00:00-04:00"),
+    });
+    expect(grupos.find((g) => g.causa === "Medir EC e pH")).toBeUndefined();
   });
 
   it("usa o dia de Manaus", () => {
