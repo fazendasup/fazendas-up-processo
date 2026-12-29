@@ -43,7 +43,7 @@ describe("somente leitura", () => {
       /fora do comercial/,
     );
   });
-  it("GET continua somente leitura; edição fica em /acoes com outra chave", () => {
+  it("GET continua somente leitura; edição fica em /acoes com a mesma chave", () => {
     expect(ROTAS_LEITURA_COMERCIAL.every((r) => r.procedimento.startsWith("comercial."))).toBe(true);
   });
   it("não expõe conciliação com reparo, configurações nem integrações", () => {

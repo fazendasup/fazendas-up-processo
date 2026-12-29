@@ -8,7 +8,8 @@ import {
 } from "./comercialEscritaAcoes";
 import {
   catalogoEscritaComercial,
-  chavesComerciaisDistintas,
+  chaveEscritaComercial,
+  idUsuarioEscritaComercial,
   validarAcoesEscritaComercial,
 } from "./comercialEscritaRoutes";
 import { ehRotaAcoesComercial } from "./comercialLeituraRoutes";
@@ -29,10 +30,25 @@ describe("API de edição comercial", () => {
     }
   });
 
-  it("não reutiliza a chave de leitura", () => {
-    expect(chavesComerciaisDistintas("leitura", "escrita")).toBe(true);
-    expect(chavesComerciaisDistintas("mesma", "mesma")).toBe(false);
-    expect(catalogoEscritaComercial().chave).toBe("ERP_COMERCIAL_API_KEY");
+  it("usa a mesma ERP_API_KEY da API comercial", () => {
+    const anteriorChave = process.env.ERP_API_KEY;
+    const anteriorComercial = process.env.ERP_COMERCIAL_USER_ID;
+    const anteriorOperacao = process.env.ERP_OPERACAO_USER_ID;
+    process.env.ERP_API_KEY = "chave-comercial-existente";
+    delete process.env.ERP_COMERCIAL_USER_ID;
+    process.env.ERP_OPERACAO_USER_ID = "1";
+    try {
+      expect(chaveEscritaComercial()).toBe("chave-comercial-existente");
+      expect(catalogoEscritaComercial().chave).toBe("ERP_API_KEY");
+      expect(idUsuarioEscritaComercial()).toBe(1);
+    } finally {
+      if (anteriorChave == null) delete process.env.ERP_API_KEY;
+      else process.env.ERP_API_KEY = anteriorChave;
+      if (anteriorComercial == null) delete process.env.ERP_COMERCIAL_USER_ID;
+      else process.env.ERP_COMERCIAL_USER_ID = anteriorComercial;
+      if (anteriorOperacao == null) delete process.env.ERP_OPERACAO_USER_ID;
+      else process.env.ERP_OPERACAO_USER_ID = anteriorOperacao;
+    }
   });
 
   it("reconhece as rotas de ação sem misturar com a leitura", () => {

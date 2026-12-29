@@ -1,6 +1,6 @@
 /**
  * Catálogo da API de edição comercial: cada ação chama o mesmo procedimento tRPC
- * da página Pedidos (e abas). A chave de leitura ERP_API_KEY não abre estas rotas.
+ * da página Pedidos (e abas). A mesma ERP_API_KEY da API comercial abre estas rotas.
  */
 
 import {

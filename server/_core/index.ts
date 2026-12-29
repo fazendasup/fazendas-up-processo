@@ -274,7 +274,7 @@ async function startServer() {
       `[Server] API de leitura comercial /api/erp/v1 registrada${process.env.ERP_API_KEY?.trim() ? "" : " (sem ERP_API_KEY: responde 503)"}.`,
     );
     console.log(
-      `[Server] API de edição comercial /api/erp/v1/acoes registrada${process.env.ERP_COMERCIAL_API_KEY?.trim() ? "" : " (sem ERP_COMERCIAL_API_KEY: responde 503)"}.`,
+      `[Server] API de edição comercial /api/erp/v1/acoes registrada${process.env.ERP_API_KEY?.trim() ? "" : " (sem ERP_API_KEY: responde 503)"}.`,
     );
   } catch (e) {
     console.warn(

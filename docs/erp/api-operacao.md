@@ -8,7 +8,7 @@ Páginas: Dashboard, Ciclos, Testes, Correção EC/pH, Plantio, Perdas processam
 
 ## Segurança
 
-- Chave própria: `ERP_OPERACAO_API_KEY`. A `ERP_API_KEY` do comercial continua somente leitura e não abre esta API.
+- Chave própria: `ERP_OPERACAO_API_KEY`. A `ERP_API_KEY` do comercial não abre esta API.
 - Usuário: `ERP_OPERACAO_USER_ID` precisa ser um usuário `admin` ou `platform_admin`. As gravações ficam no nome dele.
 - Header: `Authorization: Bearer <chave>` ou `X-API-Key: <chave>`.
 - Projeto: header `x-projeto-id`. Sem ele, usa o projeto comercial principal.

@@ -2,7 +2,7 @@
 
 Base: `https://app.fazendasup.com.br/api/erp/v1` · somente `GET` · JSON.
 
-Edição e lançamento de pedidos usam outra chave: `docs/erp/api-escrita-comercial.md` (`POST /api/erp/v1/acoes/:id` com `ERP_COMERCIAL_API_KEY`).
+Edição e lançamento de pedidos usam a mesma `ERP_API_KEY`: `docs/erp/api-escrita-comercial.md` (`POST /api/erp/v1/acoes/:id`).
 
 Cada rota chama a mesma consulta usada pela tela (tRPC do comercial, banco MySQL comercial via Prisma), com as mesmas regras. Nenhuma regra foi alterada.
 

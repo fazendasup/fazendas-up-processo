@@ -2,20 +2,19 @@
 
 Base: `https://app.fazendasup.com.br/api/erp/v1/acoes`
 
-A leitura continua em `GET /api/erp/v1` com `ERP_API_KEY`. Esta API grava: edita e lança pedidos, e executa as mesmas ações da página **Comercial → Pedidos**. Cada ação chama o procedimento tRPC da tela, com as mesmas regras.
+A leitura continua em `GET /api/erp/v1`. A edição e o lançamento de pedidos usam a **mesma** `ERP_API_KEY` já configurada no Railway. Cada ação chama o procedimento tRPC da tela **Comercial → Pedidos**, com as mesmas regras.
 
 ## Segurança
 
-- Chave própria: `ERP_COMERCIAL_API_KEY`. A `ERP_API_KEY` de leitura **não** abre estas rotas. As duas chaves precisam ser diferentes.
-- Usuário: `ERP_COMERCIAL_USER_ID` precisa ser `admin` ou `platform_admin`. As gravações ficam no nome do usuário comercial vinculado.
-- Header: `Authorization: Bearer <chave>` ou `X-API-Key: <chave>`.
-- Sem a chave ou o usuário, a API responde `503`. Chave errada: `401`.
+- Chave: `ERP_API_KEY`, a mesma da API comercial. Header: `Authorization: Bearer <chave>` ou `X-API-Key: <chave>`.
+- Usuário das gravações: `ERP_COMERCIAL_USER_ID`, ou `ERP_OPERACAO_USER_ID` se o primeiro estiver vazio. Precisa ser `admin` ou `platform_admin`.
+- Sem a chave, a API responde `503`. Chave errada: `401`. Sem usuário admin válido, a edição responde `503`.
 - Só as ações do catálogo existem.
 - Cancelar, excluir, fechar semana, rejeitar pedido do site e lançar no Conta Azul exigem `"confirmar": true`.
 - Toda edição fica em `erp_comercial_api_log`. O agente pode enviar o pedido original em `X-Agente-Pedido`.
 - Limite: 60 requisições/min (`ERP_COMERCIAL_API_RATE_LIMIT_PER_MINUTE`).
 
-Configure no Railway: `ERP_COMERCIAL_API_KEY` e `ERP_COMERCIAL_USER_ID`. Sem isso, a leitura segue funcionando e a edição responde `503`.
+As consultas `GET /api/erp/v1/...` continuam somente leitura. Gravação acontece só em `POST /api/erp/v1/acoes/:id`.
 
 ## Uso
 

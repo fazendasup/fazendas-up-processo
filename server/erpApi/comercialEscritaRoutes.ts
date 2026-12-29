@@ -48,19 +48,22 @@ class ErroApi extends Error {
   }
 }
 
+/** A edição usa a mesma chave da API comercial já criada no Railway. */
 export function chaveEscritaComercial(): string | undefined {
-  return process.env.ERP_COMERCIAL_API_KEY?.trim() || undefined;
+  return process.env.ERP_API_KEY?.trim() || undefined;
 }
 
-export function chavesComerciaisDistintas(leitura: string | undefined, escrita: string | undefined): boolean {
-  if (!leitura || !escrita) return true;
-  return leitura !== escrita;
+/** Usuário das gravações: o comercial, ou o mesmo admin já usado pela API de operação. */
+export function idUsuarioEscritaComercial(): number | undefined {
+  const bruto = process.env.ERP_COMERCIAL_USER_ID?.trim() || process.env.ERP_OPERACAO_USER_ID?.trim();
+  const id = Number(bruto);
+  return Number.isInteger(id) && id > 0 ? id : undefined;
 }
 
 async function usuarioDaApi(): Promise<User> {
-  const id = Number(process.env.ERP_COMERCIAL_USER_ID?.trim());
-  if (!Number.isInteger(id) || id <= 0) {
-    throw new ErroApi(503, "ERP_COMERCIAL_USER_ID não configurado.");
+  const id = idUsuarioEscritaComercial();
+  if (id == null) {
+    throw new ErroApi(503, "Usuário da API comercial não configurado.");
   }
   const user = await db.getUserById(id);
   if (!user) throw new ErroApi(503, "Usuário da API comercial não encontrado.");
@@ -144,8 +147,8 @@ export function catalogoEscritaComercial() {
     leitura: "GET /api/erp/v1 com ERP_API_KEY",
     edicao: true,
     lancamentoPedidos: true,
-    chave: "ERP_COMERCIAL_API_KEY",
-    usuario: "ERP_COMERCIAL_USER_ID",
+    chave: "ERP_API_KEY",
+    usuario: "ERP_COMERCIAL_USER_ID ou ERP_OPERACAO_USER_ID",
     acoes: ACOES_ESCRITA_COMERCIAL.map((a) => ({
       id: a.id,
       pagina: a.pagina,
@@ -174,11 +177,7 @@ export function registerErpComercialEscritaRoutes(app: Express): void {
     res.setHeader("Cache-Control", "no-store");
     const chave = chaveEscritaComercial();
     if (!chave) {
-      res.status(503).json({ ok: false, erro: "ERP_COMERCIAL_API_KEY não configurada no servidor." });
-      return;
-    }
-    if (!chavesComerciaisDistintas(process.env.ERP_API_KEY?.trim(), chave)) {
-      res.status(503).json({ ok: false, erro: "ERP_COMERCIAL_API_KEY precisa ser diferente de ERP_API_KEY." });
+      res.status(503).json({ ok: false, erro: "ERP_API_KEY não configurada no servidor." });
       return;
     }
     if (!chaveErpValida(req, chave)) {

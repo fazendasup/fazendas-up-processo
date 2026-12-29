@@ -161,7 +161,7 @@ export function registerErpComercialApiRoutes(app: Express): void {
       versao: "v1",
       somenteLeitura: true,
       escrita: {
-        chave: "ERP_COMERCIAL_API_KEY",
+        chave: "ERP_API_KEY",
         catalogo: `GET ${PREFIXO_API_ERP}/acoes`,
         executar: `POST ${PREFIXO_API_ERP}/acoes/:id`,
       },
