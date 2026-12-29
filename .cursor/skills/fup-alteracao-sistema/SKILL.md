@@ -1,17 +1,17 @@
 ---
 name: fup-alteracao-sistema
 description: >-
-  Consome pedidos de alteração de código/UI enfileirados pelo Assistente Fazendas Up
-  (admin only) via /api/cursor-bridge e aplica no repositório ERP FUP. Use when the
-  user mentions FUP alteração sistema, pedidos do assistente, cursor-bridge, or
+  Consome pedidos de alteração de código/UI enfileirados pelo agente externo
+  via /api/cursor-bridge e aplica no repositório ERP FUP. Use when the
+  user mentions FUP alteração sistema, pedidos do agente, cursor-bridge, or
   encaminhar alteração de sistema.
 ---
 
-# FUP — Alteração de sistema (fila do Assistente)
+# FUP — Alteração de sistema (fila do agente externo)
 
 ## Contexto
 
-No app, só **admin** / **platform_admin** pode confirmar `encaminhar_alteracao_sistema` no Assistente.
+O agente externo cria o pedido em `POST /api/cursor-bridge/solicitacoes`.
 Isso grava uma linha em `solicitacoes_alteracao_sistema` (status `pendente`).
 Este skill aplica o pedido no código e marca a solicitação como concluída.
 
@@ -35,7 +35,7 @@ Este skill aplica o pedido no código e marca a solicitação como concluída.
    npx tsx scripts/cursor-bridge-solicitacoes.mts claim <id>
    ```
 4. Implemente **exatamente** o `pedido` (e use `contextoConversacao` se houver).
-5. Commit convencional + push em `main` (só se o usuário já pediu “suba” / deploy automático neste projeto; caso contrário commit local e pergunte). Neste projeto o padrão do dono é **subir** após alterações pedidas pelo assistente.
+5. Commit convencional + push em `main` (só se o usuário já pediu “suba” / deploy automático neste projeto; caso contrário commit local e pergunte). Neste projeto o padrão do dono é **subir** após alterações pedidas pelo agente.
 6. Concluir:
    ```bash
    npx tsx scripts/cursor-bridge-solicitacoes.mts concluir <id> "resumo do que foi feito" [commitSha]

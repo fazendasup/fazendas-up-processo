@@ -1642,7 +1642,7 @@ export const bpfRevisoes = mysqlTable("bpf_revisoes", {
 });
 
 /**
- * Pedidos de alteração de código/UI feitos por admin no Assistente.
+ * Pedidos de alteração de código/UI feitos pelo agente externo.
  * O Cursor (skill/comando FUP) consome via /api/cursor-bridge.
  */
 export const solicitacoesAlteracaoSistema = mysqlTable("solicitacoes_alteracao_sistema", {

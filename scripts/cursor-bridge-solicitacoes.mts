@@ -6,6 +6,7 @@
  *   CURSOR_BRIDGE_SECRET=...
  *
  * Uso:
+ *   npx tsx scripts/cursor-bridge-solicitacoes.mts criar "<pedido>" [contexto]
  *   npx tsx scripts/cursor-bridge-solicitacoes.mts list
  *   npx tsx scripts/cursor-bridge-solicitacoes.mts claim <id>
  *   npx tsx scripts/cursor-bridge-solicitacoes.mts concluir <id> "<resultado>" [commitSha]
@@ -50,10 +51,30 @@ async function api(path: string, init?: RequestInit) {
 
 if (!cmd || cmd === "help") {
   console.log(`FUP cursor-bridge @ ${base}
+  criar "<pedido>" [contexto]
   list
   claim <id>
   concluir <id> "<resultado>" [commitSha]
   falhou <id> "<erro>"`);
+  process.exit(0);
+}
+
+if (cmd === "criar") {
+  const pedido = rest[0]?.trim();
+  const contexto = rest[1]?.trim();
+  if (!pedido) {
+    console.error('Uso: criar "<pedido>" [contexto]');
+    process.exit(1);
+  }
+  const data = await api("/api/cursor-bridge/solicitacoes", {
+    method: "POST",
+    body: JSON.stringify({
+      pedido,
+      contextoConversacao: contexto || undefined,
+      solicitadoPorNome: "agente externo",
+    }),
+  });
+  console.log(JSON.stringify(data, null, 2));
   process.exit(0);
 }
 

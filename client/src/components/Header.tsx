@@ -58,7 +58,6 @@ import {
   Beaker,
   Camera,
   Brain,
-  Sparkles,
   Briefcase,
   Truck,
   Sprout,
@@ -73,11 +72,6 @@ import { useAuth } from "@/_core/hooks/useAuth";
 import { trpc } from "@/lib/trpc";
 import { navPermitidoPorModulo } from "@/lib/projetoModulosNav";
 import { canAccessCommercialPath, dashboardPathForUserRole, roleLabel as labelForRole, isFinanceiroPerfil } from "@/lib/accessPolicy";
-const FarmAssistantSheet = lazy(() =>
-  import(/* @vite-ignore */ "@/components/FarmAssistantSheet").then(m => ({
-    default: m.FarmAssistantSheet,
-  }))
-);
 const PushNotificacoesDialog = lazy(() =>
   import("@/components/PushNotificacoesDialog"),
 );
@@ -295,7 +289,6 @@ function ThemeToggleBar() {
 }
 
 export default function Header() {
-  const [farmAssistantOpen, setFarmAssistantOpen] = useState(false);
   const [pushDialogOpen, setPushDialogOpen] = useState(false);
   const [location] = useLocation();
   const { exportCSV, backupJSON } = useFazenda();
@@ -848,19 +841,6 @@ export default function Header() {
             </div>
           )}
 
-          {isLoggedIn && activeProjetoId != null && canAccessProcesso && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="hidden 2xl:flex gap-1.5 text-xs h-9"
-              onClick={() => setFarmAssistantOpen(true)}
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              Assistente
-            </Button>
-          )}
-
           {canAccessProcesso && (
             <Button
               variant="outline"
@@ -913,15 +893,6 @@ export default function Header() {
               <div className="2xl:hidden">
                 {isLoggedIn && (
                   <>
-                    {activeProjetoId != null && canAccessProcesso && (
-                      <DropdownMenuItem
-                        className="flex items-center gap-2 py-2.5"
-                        onClick={() => setFarmAssistantOpen(true)}
-                      >
-                        <Sparkles className="w-4 h-4" />
-                        Assistente IA
-                      </DropdownMenuItem>
-                    )}
                     {operacaoTopItems.map(item => {
                       const PIcon = item.icon;
                       return (
@@ -1174,14 +1145,6 @@ export default function Header() {
         </Suspense>
       )}
 
-      {isLoggedIn && activeProjetoId != null && (
-        <Suspense fallback={null}>
-          <FarmAssistantSheet
-            open={farmAssistantOpen}
-            onOpenChange={setFarmAssistantOpen}
-          />
-        </Suspense>
-      )}
     </header>
   );
 }

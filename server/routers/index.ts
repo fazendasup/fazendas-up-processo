@@ -39,7 +39,6 @@ import { bancadasRouter } from "./bancadas";
 import { medicoesBancadaRouter } from "./medicoesBancada";
 import { aplicacoesBancadaRouter } from "./aplicacoesBancada";
 import { caixasBancadaRouter } from "./caixasBancada";
-import { chatRouter } from "./chat";
 import { custosProducaoRouter } from "./custosProducao";
 import { financeiroCfoRouter } from "./financeiroCfo";
 import { terceirosRouter } from "./terceiros";
@@ -84,7 +83,6 @@ export const appRouter = router({
   admin: adminRouter,
   estoque: estoqueRouter,
   automacao: automacaoRouter,
-  chat: chatRouter,
   custosProducao: custosProducaoRouter,
   financeiroCfo: financeiroCfoRouter,
   terceiros: terceirosRouter,
