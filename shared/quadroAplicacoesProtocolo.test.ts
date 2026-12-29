@@ -89,10 +89,7 @@ describe("quadroAplicacoesProtocolo", () => {
     });
     const mat = quadro.find((l) => l.caixaId === "mat")!;
     expect(mat.ultimas.infinito).toBe("2026-10-10");
-    // Sem lote: Cercobin 12+10=22, mas cadência já venceu → hoje/agenda.
-    // Com Infinito carregado 24/10 + 3 = 27/10.
-    expect(mat.proximas.cercobin).toBe("2026-10-27");
-    expect(mat.alertas.length).toBeGreaterThan(0);
-    expect(mat.alertas[0]?.liberadoEmYmd).toBe("2026-10-27");
+    // Cercobin 12+10=22 já passou. A cadência segue em 01/11, depois da folga 27/10.
+    expect(mat.proximas.cercobin).toBe("2026-11-01");
   });
 });

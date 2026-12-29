@@ -7,8 +7,7 @@ import { useFazenda } from "@/contexts/FazendaContext";
 import { FASES_CONFIG, type Fase } from "@/lib/types";
 import { contarCiclosPendentes, cicloPendenteNoProtocolo } from "@/lib/utils-farm";
 import BancadaCard from "@/components/BancadaCard";
-import { filtroTarefasParaHoje, partitionTarefasHojeVsAtrasadas } from "@/lib/tarefasHoje";
-import { contarCiclosAplicacaoAtrasados } from "@/lib/ciclosAgenda";
+import { filtroTarefasParaHoje } from "@/lib/tarefasHoje";
 import {
   dateKeyLocal,
   eventosPorDia,
@@ -81,14 +80,9 @@ export default function HidroponiaDashboard() {
   const visiveis = rows.filter((b) => b.ativa && b.status === "ativa");
   const totalCaixas = visiveis.reduce((s, b) => s + (b.quantidadeCaixas ?? 0), 0);
 
-  const { paraHoje: tarefasParaHojeList, atrasadas: tarefasAtrasadasList } = useMemo(() => {
-    const lista = filtroTarefasParaHoje(tarefasQuery.data || []);
-    return partitionTarefasHojeVsAtrasadas(lista);
-  }, [tarefasQuery.data]);
-
-  const ciclosAplicacaoAtrasados = useMemo(
-    () => contarCiclosAplicacaoAtrasados(data.ciclos, (tarefasQuery.data || []) as any[]),
-    [data.ciclos, tarefasQuery.data],
+  const tarefasParaHojeList = useMemo(
+    () => filtroTarefasParaHoje(tarefasQuery.data || []),
+    [tarefasQuery.data],
   );
 
   const eventosPlantioHoje = useMemo(() => {
@@ -173,8 +167,6 @@ export default function HidroponiaDashboard() {
 
         {(ciclosPendentesHoje > 0 ||
           tarefasParaHojeList.length > 0 ||
-          tarefasAtrasadasList.length > 0 ||
-          ciclosAplicacaoAtrasados > 0 ||
           totalPlantioGerminacao > 0) && (
           <section className="flex flex-wrap gap-2">
             {ciclosPendentesHoje > 0 && (
@@ -203,25 +195,6 @@ export default function HidroponiaDashboard() {
                 />
               </button>
             )}
-            {tarefasAtrasadasList.length > 0 || ciclosAplicacaoAtrasados > 0 ? (
-              <button
-                type="button"
-                onClick={() => openAgenda('tarefas_atrasadas')}
-                className="inline-flex rounded-full no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-              >
-                <AlertBadgeH
-                  icon={<ClipboardList className="w-3 h-3" />}
-                  text={
-                    ciclosAplicacaoAtrasados > 0 && tarefasAtrasadasList.length > 0
-                      ? `${tarefasAtrasadasList.length} tarefa(s) + ${ciclosAplicacaoAtrasados} ciclo(s) atrasado(s)`
-                      : ciclosAplicacaoAtrasados > 0
-                        ? `${ciclosAplicacaoAtrasados} ciclo(s) de aplicação atrasado(s)`
-                        : `${tarefasAtrasadasList.length} tarefa(s) atrasada(s)`
-                  }
-                  color="red"
-                />
-              </button>
-            ) : null}
             {totalPlantioGerminacao > 0 && (
               <button
                 type="button"

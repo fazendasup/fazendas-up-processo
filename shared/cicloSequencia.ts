@@ -1,6 +1,7 @@
 /**
  * Sequência de aplicações numa caixa.
- * Só o passo mais antigo que já venceu (ou vence hoje) pode ser sugerido.
+ * Data anterior a hoje não fica em atraso: a agenda segue a cadência a partir de hoje.
+ * Só o passo que cai hoje pode ser sugerido.
  * Ao aplicar, os passos seguintes deslocam-se a partir desse dia, mantendo o intervalo.
  */
 
@@ -109,6 +110,24 @@ function intervaloEfetivo(passo: PassoCicloAgenda<string | number>): number {
   return 1;
 }
 
+/** Data que já passou não é cobrada: a próxima ocorrência cai em hoje ou depois. */
+export function seguirAgendaAPartirDeHoje(
+  previstaYmd: string,
+  passo: Pick<PassoCicloAgenda<string | number>, "frequencia" | "diasSemana" | "intervaloDias">,
+  hojeYmd: string,
+): string {
+  if (!previstaYmd || previstaYmd >= hojeYmd) return previstaYmd;
+  if (passo.frequencia === "diaria") return hojeYmd;
+  if (passo.frequencia === "semanal" && passo.diasSemana && passo.diasSemana.length > 0) {
+    return proximoDiaSemana(hojeYmd, passo.diasSemana);
+  }
+  const intervalo = intervaloEfetivo(passo as PassoCicloAgenda<string | number>);
+  if (intervalo <= 1) return hojeYmd;
+  const diff = diferencaDiasYmd(previstaYmd, hojeYmd);
+  const resto = diff % intervalo;
+  return resto === 0 ? hojeYmd : adicionarDiasYmd(hojeYmd, intervalo - resto);
+}
+
 /** Dias mínimos entre a aplicação de `origem` e a próxima de `destino`. Zero: mesmo dia permitido. */
 const FOLGA_MINIMA: Record<string, Record<string, number>> = {
   // Thyper substitui o peróxido (mesmo ritmo / mesmas folgas).
@@ -169,15 +188,15 @@ function ultimaOcorrenciaSemanal(dias: number[], inicio: string | null, hoje: st
 }
 
 /**
- * Data em que esta ocorrência devia acontecer.
- * Com atraso, usa o último dia da cadência que já venceu, não a âncora original.
+ * Data da ocorrência usada na agenda.
+ * Ocorrência anterior a hoje já foi pulada; vale a próxima a partir de hoje.
  */
 export function dataDevidaCicloYmd<TCaixa extends string | number>(
   passo: PassoCicloAgenda<TCaixa>,
   caixaId: TCaixa,
   hojeYmd: string,
 ): string | null {
-  const prevista = dataPrevistaCicloYmd(passo, caixaId, hojeYmd);
+  const prevista = dataPrevistaCicloYmd(passo, caixaId, hojeYmd, { aPartirDeHoje: false });
   if (!prevista) return null;
   const exec = passo.execucoes.find((e) => e.caixaId === caixaId);
   const agenda = ymdCalendario(exec?.dataAgenda);
@@ -206,7 +225,9 @@ export function dataPrevistaCicloYmd<TCaixa extends string | number>(
   passo: PassoCicloAgenda<TCaixa>,
   caixaId: TCaixa,
   hojeYmd: string,
+  opcoes?: { aPartirDeHoje?: boolean },
 ): string | null {
+  const aPartirDeHoje = opcoes?.aPartirDeHoje !== false;
   if (!passo.ativo || passo.alvo === "andar") return null;
   if (!passo.caixaIds.includes(caixaId)) return null;
 
@@ -215,24 +236,28 @@ export function dataPrevistaCicloYmd<TCaixa extends string | number>(
   const agenda = ymdCalendario(exec?.dataAgenda);
   const inicio = ymdCalendario(passo.dataInicio);
 
-  if (agenda && (!ultima || agenda > ultima)) return agenda;
-
-  if (passo.frequencia === "semanal" && passo.diasSemana && passo.diasSemana.length > 0) {
+  let prevista: string | null = null;
+  if (agenda && (!ultima || agenda > ultima) && (!aPartirDeHoje || agenda >= hojeYmd)) {
+    prevista = agenda;
+  } else if (passo.frequencia === "semanal" && passo.diasSemana && passo.diasSemana.length > 0) {
     // Base auditável: após a última aplicação, o próximo dia-da-semana da cadência.
     if (ultima) {
-      return proximoDiaSemana(adicionarDiasYmd(ultima, 1), passo.diasSemana);
+      prevista = proximoDiaSemana(adicionarDiasYmd(ultima, 1), passo.diasSemana);
+    } else if ((!inicio || inicio <= hojeYmd) && passo.diasSemana.includes(diaSemanaYmd(hojeYmd))) {
+      prevista = hojeYmd;
+    } else {
+      const aPartirDe = inicio && inicio > hojeYmd ? inicio : hojeYmd;
+      prevista = proximoDiaSemana(aPartirDe, passo.diasSemana);
     }
-    const feitoHoje = false;
-    if (!feitoHoje && (!inicio || inicio <= hojeYmd) && passo.diasSemana.includes(diaSemanaYmd(hojeYmd))) {
-      return hojeYmd;
-    }
-    const aPartirDe = inicio && inicio > hojeYmd ? inicio : hojeYmd;
-    return proximoDiaSemana(aPartirDe, passo.diasSemana);
+  } else if (!ultima) {
+    prevista = inicio && inicio > hojeYmd ? inicio : inicio ?? hojeYmd;
+  } else {
+    // Intervalo: próxima = última + cadência (fonte de verdade auditável).
+    prevista = adicionarDiasYmd(ultima, intervaloEfetivo(passo));
   }
 
-  // Intervalo: próxima = última + cadência (fonte de verdade auditável).
-  if (!ultima) return inicio && inicio > hojeYmd ? inicio : inicio ?? hojeYmd;
-  return adicionarDiasYmd(ultima, intervaloEfetivo(passo));
+  if (!prevista) return null;
+  return aPartirDeHoje ? seguirAgendaAPartirDeHoje(prevista, passo, hojeYmd) : prevista;
 }
 
 /**
@@ -335,7 +360,7 @@ export function reagendarSequenciaAposAplicar<TCaixa extends string | number>(
 ): ReagendamentoCiclo[] {
   const comData = passos
     .map((passo) => {
-      const previstaYmd = dataPrevistaCicloYmd(passo, caixaId, hojeYmd);
+      const previstaYmd = dataPrevistaCicloYmd(passo, caixaId, hojeYmd, { aPartirDeHoje: false });
       return previstaYmd ? { passo, previstaYmd } : null;
     })
     .filter((item): item is { passo: PassoCicloAgenda<TCaixa>; previstaYmd: string } => item != null)

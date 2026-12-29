@@ -1,4 +1,4 @@
-// Alinha dashboard e página Hoje: só tarefas operacionais com vencimento hoje ou atrasadas.
+// Alinha dashboard e página Hoje: só tarefas operacionais com vencimento hoje.
 
 export function startOfLocalDayMs(d: Date | string): number {
   const x = new Date(d);
@@ -6,7 +6,7 @@ export function startOfLocalDayMs(d: Date | string): number {
   return x.getTime();
 }
 
-/** Pendente ou em andamento, com data de vencimento no dia atual ou no passado (mesma regra que Hoje). */
+/** Pendente ou em andamento, com vencimento no dia atual. Vencimento anterior não entra. */
 export function filtroTarefasParaHoje<T extends { status: string; dataVencimento: Date | string }>(
   lista: T[],
 ): T[] {
@@ -14,7 +14,7 @@ export function filtroTarefasParaHoje<T extends { status: string; dataVencimento
   return lista.filter((t) => {
     if (t.status !== 'pendente' && t.status !== 'em_andamento') return false;
     const v = startOfLocalDayMs(new Date(t.dataVencimento));
-    return v <= hoje;
+    return v === hoje;
   });
 }
 

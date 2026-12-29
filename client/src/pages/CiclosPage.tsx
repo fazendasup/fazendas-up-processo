@@ -17,6 +17,7 @@ import {
   aplicarFolgaSegurancaYmd,
   dataPrevistaCicloYmd,
   hojeYmdSaoPaulo,
+  seguirAgendaAPartirDeHoje,
   ymdCalendario,
 } from '@shared/cicloSequencia';
 import { programacaoCiclos } from '@/data/cicloFases14d';
@@ -743,7 +744,7 @@ export default function CiclosPage() {
           <div>
             <h1 className="font-display text-2xl font-bold">Para fazer agora</h1>
             <p className="text-sm text-muted-foreground">
-              Atrasadas primeiro, depois as de hoje. O restante da fazenda fica recolhido abaixo.
+              Só o que cai hoje. A agenda segue a partir de hoje.
             </p>
           </div>
           {(() => {
@@ -757,7 +758,7 @@ export default function CiclosPage() {
             if (pendentes.length === 0) {
               return (
                 <p className="rounded-xl border bg-card px-3 py-4 text-sm text-muted-foreground">
-                  Nenhuma aplicação pendente ou atrasada neste momento.
+                  Nenhuma aplicação para hoje.
                 </p>
               );
             }
@@ -1406,7 +1407,7 @@ function proximaYmdCiclo(
   if (!candidata) {
     const agenda = ymdCalendario(ciclo.dataAgenda);
     const ultima = ymdCalendario(ciclo.ultimaExecucao);
-    if (agenda && (!ultima || agenda > ultima)) {
+    if (agenda && (!ultima || agenda > ultima) && agenda >= hojeYmd) {
       candidata = agenda;
     } else if (
       ciclo.frequencia === "semanal" &&
@@ -1464,6 +1465,7 @@ function proximaYmdCiclo(
   }
 
   if (!candidata) return null;
+  candidata = seguirAgendaAPartirDeHoje(candidata, ciclo, hojeYmd);
   return aplicarFolgaSegurancaYmd(
     candidata,
     { nome: ciclo.nome, produto: ciclo.produto },

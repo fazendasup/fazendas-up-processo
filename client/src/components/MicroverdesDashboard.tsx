@@ -38,8 +38,7 @@ import {
 } from "@/lib/utils-farm";
 import TorreCard from "@/components/TorreCard";
 import ProntasColheitaKpiDialog from "@/components/ProntasColheitaKpiDialog";
-import { filtroTarefasParaHoje, partitionTarefasHojeVsAtrasadas } from "@/lib/tarefasHoje";
-import { contarCiclosAplicacaoAtrasados } from "@/lib/ciclosAgenda";
+import { filtroTarefasParaHoje } from "@/lib/tarefasHoje";
 import { filtrarPlanosPrioridadeSomenteGerminacaoPlantio } from "@/lib/planosPlantioOperacao";
 import { useAgendaModal } from "@/contexts/AgendaModalContext";
 import {
@@ -134,14 +133,9 @@ export default function MicroverdesDashboard() {
   );
 
   const tarefasQuery = trpc.tarefas.list.useQuery();
-  const { paraHoje: tarefasParaHojeList, atrasadas: tarefasAtrasadasList } = useMemo(() => {
-    const lista = filtroTarefasParaHoje(tarefasQuery.data || []);
-    return partitionTarefasHojeVsAtrasadas(lista);
-  }, [tarefasQuery.data]);
-
-  const ciclosAplicacaoAtrasados = useMemo(
-    () => contarCiclosAplicacaoAtrasados(data.ciclos, (tarefasQuery.data || []) as any[]),
-    [data.ciclos, tarefasQuery.data],
+  const tarefasParaHojeList = useMemo(
+    () => filtroTarefasParaHoje(tarefasQuery.data || []),
+    [tarefasQuery.data],
   );
 
   const planosPlantioQuery = trpc.planosPlantio.list.useQuery();
@@ -285,17 +279,14 @@ export default function MicroverdesDashboard() {
               icon={<Wrench className="w-4 h-4 text-orange-600" />}
               label="Manutenções"
               value={kpis.manutencoesAbertas}
-              color={kpis.manutencoesVencidas > 0 ? "red" : "orange"}
+              color="orange"
             />
           </div>
         </section>
 
         {(resumo.previsaoVencida > 0 ||
           kpis.andaresLavagemPendente > 0 ||
-          kpis.manutencoesVencidas > 0 ||
           tarefasParaHojeList.length > 0 ||
-          tarefasAtrasadasList.length > 0 ||
-          ciclosAplicacaoAtrasados > 0 ||
           totalPlantioGerminacao > 0) && (
           <section className="flex flex-wrap gap-2">
             {resumo.previsaoVencida > 0 && (
@@ -324,19 +315,6 @@ export default function MicroverdesDashboard() {
                 />
               </button>
             )}
-            {kpis.manutencoesVencidas > 0 && (
-              <button
-                type="button"
-                onClick={() => openAgenda('manutencao')}
-                className="inline-flex rounded-full no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-              >
-                <AlertBadgeMv
-                  icon={<Wrench className="w-3 h-3" />}
-                  text={`${kpis.manutencoesVencidas} manutenção(ões) com prazo vencido`}
-                  color="red"
-                />
-              </button>
-            )}
             {tarefasParaHojeList.length > 0 && (
               <button
                 type="button"
@@ -347,25 +325,6 @@ export default function MicroverdesDashboard() {
                   icon={<ClipboardList className="w-3 h-3" />}
                   text={`${tarefasParaHojeList.length} tarefa(s) para hoje`}
                   color="amber"
-                />
-              </button>
-            )}
-            {(tarefasAtrasadasList.length > 0 || ciclosAplicacaoAtrasados > 0) && (
-              <button
-                type="button"
-                onClick={() => openAgenda('tarefas_atrasadas')}
-                className="inline-flex rounded-full no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-              >
-                <AlertBadgeMv
-                  icon={<ClipboardList className="w-3 h-3" />}
-                  text={
-                    ciclosAplicacaoAtrasados > 0 && tarefasAtrasadasList.length > 0
-                      ? `${tarefasAtrasadasList.length} tarefa(s) + ${ciclosAplicacaoAtrasados} ciclo(s) atrasado(s)`
-                      : ciclosAplicacaoAtrasados > 0
-                        ? `${ciclosAplicacaoAtrasados} ciclo(s) de aplicação atrasado(s)`
-                        : `${tarefasAtrasadasList.length} tarefa(s) atrasada(s)`
-                  }
-                  color="red"
                 />
               </button>
             )}

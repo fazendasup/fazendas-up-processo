@@ -55,6 +55,17 @@ describe("cicloPendenteHoje", () => {
     expect(cicloPendenteHoje(ciclo, hojeManha)).toBe(true);
   });
 
+  it("não cobra o dia seguinte ao vencimento da cadência", () => {
+    const ciclo = base({
+      frequencia: "personalizada",
+      intervaloDias: 2,
+      dataInicio: "2026-09-06",
+      ultimaExecucao: "2026-09-10T12:00:00.000Z",
+    });
+    const dia13 = new Date(2026, 8, 13, 14, 0, 0);
+    expect(cicloPendenteHoje(ciclo, dia13)).toBe(false);
+  });
+
   it("não fica pendente 1 dia após a última execução (intervalo 2 dias)", () => {
     const ciclo = base({
       frequencia: "personalizada",

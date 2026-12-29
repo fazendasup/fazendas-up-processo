@@ -73,7 +73,8 @@ describe("hoje da produção", () => {
     expect(medicao?.itens[0]?.href).toBe("/torre/t-1?acao=medir");
     const manut = grupos.find((g) => g.secao === "manutencao");
     expect(manut?.itens[0]?.detalhe).toContain("Karla");
-    expect(manut?.itens[0]?.detalhe).toContain("Urgente");
+    expect(manut?.causa).toBe("Manutenção aberta");
+    expect(manut?.itens[0]?.detalhe).toContain("Aberta");
     const estoque = grupos.find((g) => g.secao === "estoque");
     expect(estoque?.itens[0]?.href).toBe("/estoque?item=9");
   });

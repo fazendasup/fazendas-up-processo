@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { rotuloAgendaCiclo } from "./ciclosRotuloAgenda";
 
 describe("rótulo da agenda de ciclos", () => {
-  it("chama data vencida de atrasada e não de próxima", () => {
+  it("data anterior a hoje entra como hoje", () => {
     const r = rotuloAgendaCiclo("2026-12-20", "2026-12-26");
-    expect(r.atrasada).toBe(true);
-    expect(r.texto).toBe("Atrasada há 6 dias");
-    expect(r.texto.toLowerCase()).not.toContain("próxima");
+    expect(r.atrasada).toBe(false);
+    expect(r.hoje).toBe(true);
+    expect(r.texto).toBe("Hoje");
   });
 
   it("mantém próxima só para data futura", () => {

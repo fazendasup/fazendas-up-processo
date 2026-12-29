@@ -461,10 +461,11 @@ export function cicloPendenteHoje(ciclo: CicloAplicacao, dataReferencia?: Date):
   const ultimaYmd = ymdLocalDe(ciclo.ultimaExecucao);
   if (ultimaYmd && ultimaYmd === hojeYmd) return false;
 
-  // Agenda deslocada pelo atraso vale até a aplicação. Antes dela, não aparece.
+  // Agenda futura vale até o dia marcado. Agenda que já passou não fica em atraso.
   const agendaYmd = ymdLocalDe(ciclo.dataAgenda);
   if (agendaYmd && (!ultimaYmd || agendaYmd > ultimaYmd)) {
-    return agendaYmd <= hojeYmd;
+    if (agendaYmd > hojeYmd) return false;
+    if (agendaYmd === hojeYmd) return true;
   }
 
   if (ciclo.frequencia === 'diaria') return true;
@@ -474,15 +475,15 @@ export function cicloPendenteHoje(ciclo: CicloAplicacao, dataReferencia?: Date):
   }
 
   if (ciclo.frequencia === 'quinzenal' || ciclo.frequencia === 'mensal' || ciclo.frequencia === 'personalizada') {
+    const intervalo = ciclo.intervaloDias || (ciclo.frequencia === 'quinzenal' ? 14 : ciclo.frequencia === 'mensal' ? 30 : 1);
     if (!ultimaYmd) {
-      // Sem execução: pendente só a partir da data de início
       if (!inicioYmd) return true;
-      return inicioYmd <= hojeYmd;
+      if (inicioYmd > hojeYmd) return false;
+      return diferencaDiasCalendarioYmd(inicioYmd, hojeYmd) % intervalo === 0;
     }
-    // Diferença em dias de calendário para não depender da hora/fuso em que foi executado
+    // Só o dia da cadência. Dia que passou não continua pendente.
     const diffDias = diferencaDiasCalendarioYmd(ultimaYmd, hojeYmd);
-    const intervalo = ciclo.intervaloDias || (ciclo.frequencia === 'quinzenal' ? 14 : 30);
-    return diffDias >= intervalo;
+    return diffDias > 0 && diffDias % intervalo === 0;
   }
 
   return false;

@@ -42,8 +42,7 @@ import {
   resumoFasesDoDiaPt,
   type PlanoRow,
 } from '@/lib/planejamentoCalendario';
-import { filtroTarefasParaHoje, partitionTarefasHojeVsAtrasadas } from '@/lib/tarefasHoje';
-import { contarCiclosAplicacaoAtrasados } from '@/lib/ciclosAgenda';
+import { filtroTarefasParaHoje } from '@/lib/tarefasHoje';
 import { filtrarPlanosPrioridadeSomenteGerminacaoPlantio } from '@/lib/planosPlantioOperacao';
 import { NOME_PROJETO_FAZENDA_LEGADO } from '@shared/const';
 import { CELULAS_PADRAO_BANDEJA_MUDAS, torreEhMudasBandeja } from '@shared/mudasBandejas';
@@ -80,14 +79,9 @@ export default function Home() {
   const prontosColheitaPorVariedade = useMemo(() => prontosColheitaPorVariedadeFazenda(dataAtiva), [data]);
 
   const tarefasQuery = trpc.tarefas.list.useQuery();
-  const { paraHoje: tarefasParaHojeList, atrasadas: tarefasAtrasadasList } = useMemo(() => {
-    const lista = filtroTarefasParaHoje(tarefasQuery.data || []);
-    return partitionTarefasHojeVsAtrasadas(lista);
-  }, [tarefasQuery.data]);
-
-  const ciclosAplicacaoAtrasados = useMemo(
-    () => contarCiclosAplicacaoAtrasados(data.ciclos, (tarefasQuery.data || []) as any[]),
-    [data.ciclos, tarefasQuery.data],
+  const tarefasParaHojeList = useMemo(
+    () => filtroTarefasParaHoje(tarefasQuery.data || []),
+    [tarefasQuery.data],
   );
 
   const planosPlantioQuery = trpc.planosPlantio.list.useQuery();
@@ -283,7 +277,7 @@ export default function Home() {
             />
             <KPICard icon={<Leaf className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />} label="Taxa Germinação" value={kpisTela.taxaGerminacao > 0 ? `${kpisTela.taxaGerminacao}%` : '-'} color="emerald" />
             <KPICard icon={<AlertTriangle className="w-4 h-4 text-red-600" />} label="Desperdício" value={kpis.totalDesperdicio > 0 ? `${kpis.taxaDesperdicio}%` : '-'} color="red" />
-            <KPICard icon={<Wrench className="w-4 h-4 text-orange-600" />} label="Manutenções" value={kpisTela.manutencoesAbertas} color={kpis.manutencoesVencidas > 0 ? 'red' : 'orange'} />
+            <KPICard icon={<Wrench className="w-4 h-4 text-orange-600" />} label="Manutenções" value={kpisTela.manutencoesAbertas} color="orange" />
           </div>
         </section>
 
@@ -365,10 +359,7 @@ export default function Home() {
         {/* Alertas rápidos */}
         {(resumo.previsaoVencida > 0 ||
           kpis.andaresLavagemPendente > 0 ||
-          kpis.manutencoesVencidas > 0 ||
           tarefasParaHojeList.length > 0 ||
-          tarefasAtrasadasList.length > 0 ||
-          ciclosAplicacaoAtrasados > 0 ||
           totalPlantioGerminacao > 0) && (
           <section className="flex flex-wrap gap-2">
             {resumo.previsaoVencida > 0 && (
@@ -389,15 +380,6 @@ export default function Home() {
                 <AlertBadge icon={<Droplet className="w-3 h-3" />} text={`${kpis.andaresLavagemPendente} andar(es) aguardando lavagem`} color="red" />
               </button>
             )}
-            {kpis.manutencoesVencidas > 0 && (
-              <button
-                type="button"
-                onClick={() => openAgenda('manutencao')}
-                className="inline-flex rounded-full no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-              >
-                <AlertBadge icon={<Wrench className="w-3 h-3" />} text={`${kpis.manutencoesVencidas} manutenção(ões) com prazo vencido`} color="red" />
-              </button>
-            )}
             {tarefasParaHojeList.length > 0 && (
               <button
                 type="button"
@@ -408,25 +390,6 @@ export default function Home() {
                   icon={<ClipboardList className="w-3 h-3" />}
                   text={`${tarefasParaHojeList.length} tarefa(s) para hoje`}
                   color="amber"
-                />
-              </button>
-            )}
-            {(tarefasAtrasadasList.length > 0 || ciclosAplicacaoAtrasados > 0) && (
-              <button
-                type="button"
-                onClick={() => openAgenda('tarefas_atrasadas')}
-                className="inline-flex rounded-full no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-              >
-                <AlertBadge
-                  icon={<ClipboardList className="w-3 h-3" />}
-                  text={
-                    ciclosAplicacaoAtrasados > 0 && tarefasAtrasadasList.length > 0
-                      ? `${tarefasAtrasadasList.length} tarefa(s) + ${ciclosAplicacaoAtrasados} ciclo(s) atrasado(s)`
-                      : ciclosAplicacaoAtrasados > 0
-                        ? `${ciclosAplicacaoAtrasados} ciclo(s) de aplicação atrasado(s)`
-                        : `${tarefasAtrasadasList.length} tarefa(s) atrasada(s)`
-                  }
-                  color="red"
                 />
               </button>
             )}

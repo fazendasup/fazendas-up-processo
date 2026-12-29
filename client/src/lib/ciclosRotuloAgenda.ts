@@ -1,4 +1,4 @@
-/** Rótulo de agenda: data vencida nunca se chama Próxima. */
+/** Rótulo de agenda: a lista começa em hoje. */
 
 export function diasEntreYmd(inicio: string, fim: string): number {
   const a = Date.parse(`${inicio}T12:00:00-04:00`);
@@ -22,12 +22,7 @@ export function rotuloAgendaCiclo(
   const dia = ymd.slice(0, 10);
   const dias = diasEntreYmd(dia, hojeYmd);
   if (dias > 0) {
-    return {
-      texto: dias === 1 ? "Atrasada há 1 dia" : `Atrasada há ${dias} dias`,
-      atrasada: true,
-      hoje: false,
-      dias,
-    };
+    return { texto: "Hoje", atrasada: false, hoje: true, dias: 0 };
   }
   if (dias === 0) {
     return { texto: "Hoje", atrasada: false, hoje: true, dias: 0 };

@@ -157,23 +157,6 @@ function caixasOperacionais(data: FazendaData): CaixaAgua[] {
   return out;
 }
 
-function cicloAtrasado(ciclo: CicloAplicacao, hoje: string): boolean {
-  const agenda = ciclo.dataAgenda?.slice(0, 10);
-  if (agenda) return agenda < hoje;
-  const ultima = ciclo.ultimaExecucao ? ymdManaus(ciclo.ultimaExecucao) : "";
-  if (!ultima) {
-    const inicio = ciclo.dataInicio?.slice(0, 10);
-    return Boolean(inicio && inicio < hoje);
-  }
-  const intervalo =
-    ciclo.frequencia === "diaria" ? 1
-    : ciclo.frequencia === "semanal" ? 7
-    : ciclo.frequencia === "quinzenal" ? 14
-    : ciclo.frequencia === "mensal" ? 30
-    : Math.max(1, ciclo.intervaloDias ?? 1);
-  return diasEntreYmd(ultima, hoje) > intervalo;
-}
-
 export function montarGruposHoje(input: {
   data: FazendaData;
   planos: PlanoHoje[];
@@ -256,7 +239,7 @@ export function montarGruposHoje(input: {
 
   for (const g of [
     agrupar("medicao", "Caixa sem medição registrada", semMedicao),
-    agrupar("medicao", "Medição pendente ou vencida", medicaoVencida),
+    agrupar("medicao", "Medição de hoje", medicaoVencida),
     agrupar("faixa", "EC abaixo da faixa", ecBaixo),
     agrupar("faixa", "EC acima da faixa", ecAlto),
     agrupar("faixa", "pH abaixo da faixa", phBaixo),
@@ -266,37 +249,22 @@ export function montarGruposHoje(input: {
   }
 
   const pendentes = data.ciclos.filter((c) => c.ativo !== false && cicloPendenteNoProtocolo(c, data.ciclos, agora));
-  const aplicacoes: ItemHoje[] = pendentes
-    .filter((c) => !cicloAtrasado(c, hoje))
-    .map((c) => ({
-      id: `apl-${c.id}`,
-      titulo: c.nome,
-      detalhe: c.produto ? `${c.produto} · aplicação de hoje` : "Aplicação de hoje",
-      href: hrefAplicacaoCiclo(data, c),
-    }));
+  const aplicacoes: ItemHoje[] = pendentes.map((c) => ({
+    id: `apl-${c.id}`,
+    titulo: c.nome,
+    detalhe: c.produto ? `${c.produto} · aplicação de hoje` : "Aplicação de hoje",
+    href: hrefAplicacaoCiclo(data, c),
+  }));
   const grupoAplicacao = agrupar("aplicacao", "Aplicações do dia", aplicacoes);
   if (grupoAplicacao) grupos.push(grupoAplicacao);
-
-  const atrasados: ItemHoje[] = pendentes
-    .filter((c) => cicloAtrasado(c, hoje))
-    .map((c) => ({
-      id: `ciclo-${c.id}`,
-      titulo: c.nome,
-      detalhe: c.ultimaExecucao
-        ? `Atrasado · última em ${dataBrManaus(c.ultimaExecucao)}`
-        : "Atrasado · ainda sem aplicação",
-      href: hrefAplicacaoCiclo(data, c),
-    }));
-  const grupoCiclo = agrupar("ciclo", "Ciclos atrasados", atrasados);
-  if (grupoCiclo) grupos.push(grupoCiclo);
 
   const transplantios: Record<string, ItemHoje[]> = {};
   const colheitasPlano: ItemHoje[] = [];
   for (const plano of input.planos) {
     const marco = marcoAtualDoPlano(plano, agora);
-    if (!marco || (!marco.atrasado && marco.ymd !== hoje)) continue;
+    if (!marco || marco.ymd !== hoje) continue;
     const nome = plano.variedadeNome || plano.receitaNome || `Plano ${plano.id}`;
-    const quando = marco.atrasado ? `Atrasado desde ${marco.ymd.split("-").reverse().join("/")}` : "Previsto para hoje";
+    const quando = "Previsto para hoje";
     const item: ItemHoje = {
       id: `plano-${plano.id}`,
       titulo: nome,
@@ -305,7 +273,7 @@ export function montarGruposHoje(input: {
     };
     if (marco.tipo === "colheita") colheitasPlano.push(item);
     else if (marco.tipo === "mudas" || marco.tipo === "veg" || marco.tipo === "mat") {
-      const causa = causaTransplantio(marco.tipo, marco.atrasado);
+      const causa = causaTransplantio(marco.tipo, false);
       transplantios[causa] = [...(transplantios[causa] ?? []), item];
     }
   }
@@ -326,15 +294,10 @@ export function montarGruposHoje(input: {
   if (grupoColheitaPlano) grupos.push(grupoColheitaPlano);
 
   const manutencoes = data.manutencoes.filter((m) => m.status !== "concluida");
-  const manutVencida: ItemHoje[] = [];
   const manutAberta: ItemHoje[] = [];
   for (const m of manutencoes) {
-    const item = itemManutencao(m, data, hoje);
-    if (item.vencida) manutVencida.push(item.item);
-    else manutAberta.push(item.item);
+    manutAberta.push(itemManutencao(m, data, hoje).item);
   }
-  const gManVenc = agrupar("manutencao", "Manutenção com prazo vencido", manutVencida);
-  if (gManVenc) grupos.push(gManVenc);
   const gMan = agrupar("manutencao", "Manutenção aberta", manutAberta);
   if (gMan) grupos.push(gMan);
 
@@ -370,16 +333,13 @@ function causaTransplantio(tipo: MarcoPlanoTipo, atrasado: boolean): string {
   return atrasado ? `${nome} atrasado` : `${nome} de hoje`;
 }
 
-function itemManutencao(m: Manutencao, data: FazendaData, hoje: string): { vencida: boolean; item: ItemHoje } {
+function itemManutencao(m: Manutencao, data: FazendaData, _hoje: string): { item: ItemHoje } {
   const torre = data.torres.find((t) => t.id === m.torreId);
   const local = torre?.nome || (m.bancadaId != null ? `Bancada ${m.bancadaId}` : "Fazenda");
-  const prazoYmd = m.prazo ? ymdManaus(m.prazo) : "";
-  const vencida = Boolean(prazoYmd && prazoYmd < hoje);
   const responsavel = m.abertoPorNome?.trim() || "Sem responsável";
   const prazo = m.prazo ? dataBrManaus(m.prazo) : "sem prazo";
-  const urgencia = vencida ? "Urgente" : m.status === "em_andamento" ? "Em andamento" : "Aberta";
+  const urgencia = m.status === "em_andamento" ? "Em andamento" : "Aberta";
   return {
-    vencida,
     item: {
       id: `man-${m.id}`,
       titulo: `${local} · ${m.descricao}`,

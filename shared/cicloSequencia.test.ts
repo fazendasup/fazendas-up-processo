@@ -26,23 +26,23 @@ function passo(
 }
 
 describe("escolherPassoDaCaixa", () => {
-  it("mostra só o primeiro da sequência e marca o atraso", () => {
+  it("não cobra passo cuja data já passou", () => {
     const escolhido = escolherPassoDaCaixa(
       [passo(2, "2026-09-27"), passo(1, "2026-09-25")],
       "cx",
       "2026-09-29",
     );
-    expect(escolhido?.passo.id).toBe(1);
-    expect(escolhido?.diasAtraso).toBe(4);
+    expect(escolhido).toBeNull();
   });
 
-  it("não sugere o passo seguinte mesmo que a data dele já tenha passado", () => {
+  it("no dia da cadência, sugere o passo que cai hoje", () => {
     const escolhido = escolherPassoDaCaixa(
       [passo(1, "2026-09-25", { intervaloDias: 2 }), passo(2, "2026-09-27")],
       "cx",
       "2026-09-29",
     );
     expect(escolhido?.passo.id).toBe(1);
+    expect(escolhido?.diasAtraso).toBe(0);
   });
 
   it("não mostra nada quando o próximo ainda é futuro", () => {
@@ -87,11 +87,11 @@ describe("escolherPassoDaCaixa", () => {
       "cx",
       "2026-10-21",
     );
-    // Cadência do Cercobin já venceu (07+10=17), mas folga Infinito→Cercobin = 3 dias.
+    // Cadência do Cercobin caiu em 17 e não é cobrada depois. Próxima: 27.
     expect(devidos.map((item) => item.passo.id)).toEqual([]);
   });
 
-  it("libera Cercobin quando a folga após Infinito já passou", () => {
+  it("Cercobin entra no próximo dia da cadência, depois da folga", () => {
     const devidos = passosDevidosDaCaixa(
       [
         passo(1, "2026-10-01", {
@@ -110,7 +110,7 @@ describe("escolherPassoDaCaixa", () => {
         }),
       ],
       "cx",
-      "2026-10-23",
+      "2026-10-27",
     );
     expect(devidos.map((item) => item.passo.id)).toEqual([2]);
   });
