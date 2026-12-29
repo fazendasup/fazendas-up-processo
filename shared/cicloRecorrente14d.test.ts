@@ -41,7 +41,7 @@ describe("calendário de 14 dias", () => {
   it("segue exatamente a tabela", () => {
     expect(CALENDARIO_14D.map((d) => d.produto)).toEqual([
       "infinito", null, null, "cercobin", null, "thyper", null,
-      "infinito", null, null, "thyper", null, "thyper", null,
+      "infinito", null, "thyper", "thyper", "thyper", "thyper", null,
     ]);
     const uvOff = CALENDARIO_14D.filter((d) => d.uv === "desligar").map((d) => d.dia);
     expect(uvOff).toEqual([0, 3, 7]);
@@ -186,8 +186,8 @@ describe("motor de bloqueios", () => {
     expect(vesperaCercobin.ok).toBe(false);
   });
 
-  it("Thyper nos dias 5, 10 e 12 passa; Infinito com Thyper na véspera bloqueia", () => {
-    for (const dia of [5, 10, 12]) {
+  it("Thyper nos dias livres 5, 9, 10, 11 e 12 passa; Infinito com Thyper na véspera bloqueia", () => {
+    for (const dia of [5, 9, 10, 11, 12]) {
       const ymd = dataDoDia(dia);
       const eventos = [aplicacao("infinito", dataDoDia(0)), aplicacao("cercobin", dataDoDia(3)), aplicacao("infinito", dataDoDia(7)), correcaoPh(ymd)];
       expect(validarAplicacao({ produto: "thyper", agora: manaus(ymd), ancoraYmd: ANCORA, eventos }).ok).toBe(true);
@@ -198,8 +198,8 @@ describe("motor de bloqueios", () => {
   });
 
   it("fora do calendário vira aviso, não bloqueio", () => {
-    const d11 = dataDoDia(11);
-    const r = validarAplicacao({ produto: "thyper", agora: manaus(d11), ancoraYmd: ANCORA, eventos: [correcaoPh(d11)] });
+    const d9 = dataDoDia(9);
+    const r = validarAplicacao({ produto: "infinito", agora: manaus(d9), ancoraYmd: ANCORA, eventos: [correcaoPh(d9)] });
     expect(r.ok).toBe(true);
     expect(r.avisos[0]).toMatch(/Fora do calendário/);
   });
@@ -239,6 +239,10 @@ describe("tarefas do dia", () => {
     expect(t0.map((t) => t.produto)).toEqual(["hidroxido_potassio", "infinito"]);
     const t1 = tarefasDoDia({ ancoraYmd: ANCORA, agora: manaus("2026-12-24"), eventos: [] });
     expect(t1.map((t) => t.produto)).toEqual(["hidroxido_potassio"]);
+    const t9 = tarefasDoDia({ ancoraYmd: ANCORA, agora: manaus("2027-01-01"), eventos: [] });
+    expect(t9.map((t) => t.produto)).toEqual(["hidroxido_potassio", "thyper"]);
+    const t6 = tarefasDoDia({ ancoraYmd: ANCORA, agora: manaus("2026-12-29"), eventos: [] });
+    expect(t6.map((t) => t.produto)).toEqual(["hidroxido_potassio"]);
     const t5 = tarefasDoDia({
       ancoraYmd: ANCORA,
       agora: manaus("2026-12-28"),

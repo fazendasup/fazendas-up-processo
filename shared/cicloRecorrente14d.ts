@@ -39,6 +39,7 @@ export type DiaCalendario = {
   textoUv: string;
 };
 
+/** Thyper entra em todo dia livre: fora de Infinito/Cercobin, do dia seguinte e da véspera desses produtos. */
 export const CALENDARIO_14D: readonly DiaCalendario[] = [
   { dia: 0, produto: "infinito", uv: "desligar", textoUv: "Desligar no momento da aplicação. Manter off 24 h." },
   { dia: 1, produto: null, uv: "religar_apos_24h", textoUv: "Religar somente se já passaram 24 h da aplicação do dia 0." },
@@ -49,9 +50,9 @@ export const CALENDARIO_14D: readonly DiaCalendario[] = [
   { dia: 6, produto: null, uv: "ligado", textoUv: "UV ligado" },
   { dia: 7, produto: "infinito", uv: "desligar", textoUv: "Desligar no momento da aplicação. Manter off 24 h." },
   { dia: 8, produto: null, uv: "religar_apos_24h", textoUv: "Religar somente se já passaram 24 h da aplicação do dia 7." },
-  { dia: 9, produto: null, uv: "ligado", textoUv: "UV ligado" },
+  { dia: 9, produto: "thyper", uv: "ligado", textoUv: "UV ligado" },
   { dia: 10, produto: "thyper", uv: "ligado", textoUv: "UV ligado" },
-  { dia: 11, produto: null, uv: "ligado", textoUv: "UV ligado" },
+  { dia: 11, produto: "thyper", uv: "ligado", textoUv: "UV ligado" },
   { dia: 12, produto: "thyper", uv: "ligado", textoUv: "UV ligado" },
   { dia: 13, produto: null, uv: "ligado", textoUv: "UV ligado" },
 ];
