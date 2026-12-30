@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { AxiosInstance } from "axios";
 import {
+  aplicarDescontoNaParcela,
+  composicaoParcelaComDesconto,
   escolherContaCobrancaBoleto,
   extrairIdEventoFinanceiro,
   extrairIdParcelaVenda,
-  montarAtributosDescontoBoleto,
   parseProximoNumeroDisponivelCa,
 } from "./venda-outbound.service";
 
@@ -120,21 +122,65 @@ describe("parseProximoNumeroDisponivelCa", () => {
   });
 });
 
-describe("montarAtributosDescontoBoleto", () => {
-  it("omite atributos sem percentual", () => {
-    expect(montarAtributosDescontoBoleto(null)).toBeUndefined();
-    expect(montarAtributosDescontoBoleto(0)).toBeUndefined();
+describe("composicaoParcelaComDesconto", () => {
+  it("sem percentual ou sem valor não altera a parcela", () => {
+    expect(composicaoParcelaComDesconto(100, null)).toBeNull();
+    expect(composicaoParcelaComDesconto(100, 0)).toBeNull();
+    expect(composicaoParcelaComDesconto(0, 5)).toBeNull();
   });
 
-  it("monta desconto antecipado até o vencimento (dias=0)", () => {
-    expect(montarAtributosDescontoBoleto(5)).toEqual({
-      desconto_antecipado: { percentual: 5, dias_antes_vencer: 0 },
+  it("reduz o valor do boleto em 5% e preserva o bruto da NF", () => {
+    expect(composicaoParcelaComDesconto(282.85, 5)).toMatchObject({
+      valor_bruto: 282.85,
+      desconto: 14.14,
+      valor_liquido: 268.71,
+    });
+    expect(composicaoParcelaComDesconto(167.6, "5")).toMatchObject({
+      desconto: 8.38,
+      valor_liquido: 159.22,
+    });
+  });
+});
+
+describe("aplicarDescontoNaParcela", () => {
+  function httpFalso(opts: { gravar: boolean; desconto?: number }) {
+    const parcela = {
+      versao: 2,
+      valor_composicao: {
+        valor_bruto: 282.85,
+        desconto: opts.desconto ?? 0,
+        valor_liquido: 282.85 - (opts.desconto ?? 0),
+      },
+    };
+    const patch = vi.fn(async (_path: string, body: any) => {
+      if (opts.gravar) {
+        parcela.versao += 1;
+        parcela.valor_composicao = body.composicao_valor;
+      }
+      return { data: {} };
+    });
+    const get = vi.fn(async () => ({ data: structuredClone(parcela) }));
+    return { http: { get, patch } as unknown as AxiosInstance, patch };
+  }
+
+  it("grava o desconto com a versão atual e devolve o valor do boleto", async () => {
+    const { http, patch } = httpFalso({ gravar: true });
+    await expect(aplicarDescontoNaParcela(http, "p1", 5)).resolves.toBe(268.71);
+    expect(patch).toHaveBeenCalledTimes(1);
+    expect(patch.mock.calls[0]![1]).toMatchObject({
+      versao: 2,
+      composicao_valor: { valor_bruto: 282.85, desconto: 14.14, valor_liquido: 268.71 },
     });
   });
 
-  it("aceita dias_antes_vencer customizado e limita a 100%", () => {
-    expect(montarAtributosDescontoBoleto(150, { diasAntesVencer: 1 })).toEqual({
-      desconto_antecipado: { percentual: 100, dias_antes_vencer: 1 },
-    });
+  it("não desconta duas vezes quando a parcela já está reduzida", async () => {
+    const { http, patch } = httpFalso({ gravar: true, desconto: 14.14 });
+    await expect(aplicarDescontoNaParcela(http, "p1", 5)).resolves.toBe(268.71);
+    expect(patch).not.toHaveBeenCalled();
   });
+
+  it("falha em vez de liberar boleto com valor cheio", async () => {
+    const { http } = httpFalso({ gravar: false });
+    await expect(aplicarDescontoNaParcela(http, "p1", 5)).rejects.toThrow(/Boleto não emitido/);
+  }, 30_000);
 });

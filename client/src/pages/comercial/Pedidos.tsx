@@ -4628,7 +4628,7 @@ function RegrasClienteArea({
               <div>
                 <Label
                   className="text-xs"
-                  help="Só no boleto Conta Azul (antecipação até o vencimento). Não altera a NF."
+                  help="O boleto já sai com o valor reduzido. A NF continua com o valor cheio."
                 >
                   Desconto em boleto (%)
                 </Label>

@@ -11,8 +11,10 @@ import {
 } from "../../lib/periodo-acumulo";
 import { inicioSemana } from "../../lib/semana";
 import { enviarBoletoClientePorEmail } from "../../lib/boleto-email";
+import { calcularDescontoBoleto, descontoBoletoPercentualNum } from "../../lib/valor-gerencial";
 import {
   contaAzulGet,
+  contaAzulPatch,
   contaAzulPost,
   createContaAzulHttp,
 } from "./conta-azul.client";
@@ -74,31 +76,31 @@ function num(v: unknown): number {
 }
 
 /**
- * Desconto só no boleto Conta Azul (não altera itens/NF da venda).
- * `dias_antes_vencer: 0` = válido até o vencimento.
+ * Desconto da regra aplicado na parcela a receber, antes de gerar a cobrança.
+ * O boleto nasce com o valor já reduzido; itens e total da venda (NF) ficam intactos.
+ * `desconto_antecipado` não serve: é condicional e mantém o valor cheio no boleto.
  */
-export function montarAtributosDescontoBoleto(
+export function composicaoParcelaComDesconto(
+  valorBruto: unknown,
   descontoPercentual: unknown,
-  opts?: { diasAntesVencer?: number },
-):
-  | {
-      desconto_antecipado: {
-        percentual: number;
-        dias_antes_vencer: number;
-      };
-    }
-  | undefined {
-  const perc = num(descontoPercentual);
-  if (!Number.isFinite(perc) || perc <= 0) return undefined;
-  const percentual = Math.min(100, round2(perc));
-  const dias = opts?.diasAntesVencer;
-  const diasAntesVencer =
-    dias != null && Number.isFinite(dias) && dias >= 0 ? Math.floor(dias) : 0;
+): {
+  valor_bruto: number;
+  desconto: number;
+  valor_liquido: number;
+  juros: number;
+  multa: number;
+  taxa: number;
+} | null {
+  const bruto = round2(num(valorBruto));
+  const desconto = calcularDescontoBoleto(bruto, descontoBoletoPercentualNum(descontoPercentual));
+  if (desconto <= 0 || desconto >= bruto) return null;
   return {
-    desconto_antecipado: {
-      percentual,
-      dias_antes_vencer: diasAntesVencer,
-    },
+    valor_bruto: bruto,
+    desconto,
+    valor_liquido: round2(bruto - desconto),
+    juros: 0,
+    multa: 0,
+    taxa: 0,
   };
 }
 
@@ -109,7 +111,7 @@ function observacoesPagamentoVenda(input: {
   const prazo = `Prazo ${input.prazoBoletoDias} dia(s)`;
   const pct = num(input.descontoBoletoPercentual);
   if (pct <= 0) return prazo;
-  return `${prazo}. Desconto ${pct}% somente no boleto (até o vencimento; não altera a NF).`;
+  return `${prazo}. Desconto ${pct}% somente no boleto (não altera a NF).`;
 }
 
 export async function ensureContaAzulEnvioConfig(prisma: PrismaClient) {
@@ -629,12 +631,11 @@ async function criarVendaCa(
   );
   const total = round2(totalItens + input.frete);
   const descontoPct = num(input.descontoBoletoPercentual);
-  // Conta Azul só habilita desconto antecipado se o vencimento for depois da emissão.
-  const prazoEfetivo =
-    descontoPct > 0 && input.prazoBoletoDias <= 0 ? 1 : input.prazoBoletoDias;
-  const venc = isoDataCivil(addDiasCivil(new Date(input.data + "T12:00:00"), prazoEfetivo));
+  const venc = isoDataCivil(
+    addDiasCivil(new Date(input.data + "T12:00:00"), input.prazoBoletoDias),
+  );
 
-  const opcao = prazoEfetivo <= 0 ? "À vista" : String(prazoEfetivo);
+  const opcao = input.prazoBoletoDias <= 0 ? "À vista" : String(input.prazoBoletoDias);
 
   let numero = await proximoNumeroVenda(prisma, http);
   const maxTentativas = 4;
@@ -648,7 +649,7 @@ async function criarVendaCa(
       data_venda: input.data,
       observacoes: input.observacoes ?? undefined,
       observacoes_pagamento: observacoesPagamentoVenda({
-        prazoBoletoDias: prazoEfetivo,
+        prazoBoletoDias: input.prazoBoletoDias,
         descontoBoletoPercentual: descontoPct > 0 ? descontoPct : null,
       }),
       itens: input.itens.map((i) => ({
@@ -657,7 +658,7 @@ async function criarVendaCa(
         quantidade: i.quantidade,
         valor: i.precoUnit,
       })),
-      // Sem composicao_de_valor.desconto: isso cairia na NF. Desconto vai só no boleto.
+      // Sem composicao_de_valor.desconto: isso cairia na NF. O desconto vai na parcela do boleto.
       composicao_de_valor: {
         frete: input.frete,
       },
@@ -855,6 +856,96 @@ async function idParcelaReceberDaVenda(http: AxiosInstance, vendaId: string): Pr
   );
 }
 
+type ParcelaReceberCa = {
+  versao?: number;
+  valor_composicao?: { valor_bruto?: number; desconto?: number; valor_liquido?: number } | null;
+  solicitacoes_cobrancas?: Array<{
+    id?: string;
+    valor_composicao?: { valor_liquido?: number } | null;
+  }> | null;
+};
+
+function mesmoValor(a: unknown, b: number): boolean {
+  return Math.abs(num(a) - b) < 0.005;
+}
+
+function moedaBr(v: number): string {
+  return `R$ ${v.toFixed(2).replace(".", ",")}`;
+}
+
+function lerParcelaReceber(http: AxiosInstance, idParcela: string): Promise<ParcelaReceberCa> {
+  return contaAzulGet<ParcelaReceberCa>(
+    http,
+    `/v1/financeiro/eventos-financeiros/parcelas/${encodeURIComponent(idParcela)}`,
+  );
+}
+
+/**
+ * Grava o desconto na parcela e devolve o valor que o boleto deve ter.
+ * Se não conseguir, lança erro: melhor ficar sem boleto do que emitir com valor cheio.
+ */
+export async function aplicarDescontoNaParcela(
+  http: AxiosInstance,
+  idParcela: string,
+  descontoPercentual: number,
+): Promise<number> {
+  const maxTentativas = 3;
+  let lastErr: unknown;
+  for (let tentativa = 1; tentativa <= maxTentativas; tentativa++) {
+    try {
+      const parcela = await lerParcelaReceber(http, idParcela);
+      const composicao = composicaoParcelaComDesconto(
+        parcela.valor_composicao?.valor_bruto,
+        descontoPercentual,
+      );
+      if (!composicao) throw new Error("parcela sem valor bruto válido");
+      const aplicado = (p: ParcelaReceberCa) =>
+        mesmoValor(p.valor_composicao?.desconto, composicao.desconto) &&
+        mesmoValor(p.valor_composicao?.valor_liquido, composicao.valor_liquido);
+      if (aplicado(parcela)) return composicao.valor_liquido;
+
+      // `versao` é controle otimista: em conflito, a próxima tentativa relê a parcela.
+      await contaAzulPatch(
+        http,
+        `/v1/financeiro/eventos-financeiros/parcelas/${encodeURIComponent(idParcela)}`,
+        { versao: parcela.versao, composicao_valor: composicao },
+      );
+      if (aplicado(await lerParcelaReceber(http, idParcela))) return composicao.valor_liquido;
+      throw new Error("a parcela continuou com o valor cheio");
+    } catch (err) {
+      lastErr = err;
+      logger.warn({ err, idParcela, tentativa }, "Conta Azul: desconto da parcela não aplicado");
+      if (tentativa < maxTentativas) await esperar(700 * tentativa);
+    }
+  }
+  const motivo = lastErr instanceof Error ? lastErr.message : String(lastErr);
+  throw new Error(
+    `Boleto não emitido: o desconto de ${descontoPercentual}% não foi aplicado na parcela (${motivo}).`,
+  );
+}
+
+/** Confere o valor registrado no boleto. Falha de leitura só avisa; valor errado vira erro. */
+async function conferirValorBoleto(
+  http: AxiosInstance,
+  idParcela: string,
+  cobrancaId: string,
+  esperado: number,
+): Promise<void> {
+  let valor: number | undefined;
+  try {
+    const parcela = await lerParcelaReceber(http, idParcela);
+    valor = parcela.solicitacoes_cobrancas?.find((c) => c.id === cobrancaId)?.valor_composicao
+      ?.valor_liquido;
+  } catch (err) {
+    logger.warn({ err, cobrancaId }, "Conta Azul: não foi possível conferir o valor do boleto");
+    return;
+  }
+  if (valor == null || mesmoValor(valor, esperado)) return;
+  throw new Error(
+    `O boleto saiu com ${moedaBr(num(valor))}, mas deveria ser ${moedaBr(esperado)}. Cancele a cobrança na Conta Azul e emita de novo.`,
+  );
+}
+
 async function emitirBoletoDaVenda(
   http: AxiosInstance,
   input: {
@@ -867,75 +958,22 @@ async function emitirBoletoDaVenda(
 ): Promise<BoletoEmitidoCa> {
   const idParcela = await idParcelaReceberDaVenda(http, input.vendaId);
 
-  const baseBody: Record<string, unknown> = {
+  const descontoPct = descontoBoletoPercentualNum(input.descontoPercentual);
+  const valorComDesconto =
+    descontoPct > 0 ? await aplicarDescontoNaParcela(http, idParcela, descontoPct) : null;
+
+  const cobranca = await contaAzulPost<{
+    id?: string;
+    url?: string;
+    URL?: string;
+    status?: string;
+  }>(http, "/v1/financeiro/eventos-financeiros/contas-a-receber/gerar-cobranca", {
     conta_bancaria: input.contaBancaria,
     descricao_fatura: input.descricaoFatura.slice(0, 200),
     id_parcela: idParcela,
     data_vencimento: input.dataVencimento,
     tipo: "BOLETO",
-  };
-
-  const atributosPreferencial = montarAtributosDescontoBoleto(input.descontoPercentual, {
-    diasAntesVencer: 0,
   });
-  const tentativasAtributos: Array<ReturnType<typeof montarAtributosDescontoBoleto>> =
-    atributosPreferencial
-      ? [
-          atributosPreferencial,
-          // Fallback legado: algumas contas rejeitam dias_antes_vencer=0.
-          montarAtributosDescontoBoleto(input.descontoPercentual, { diasAntesVencer: 1 }),
-        ]
-      : [undefined];
-
-  let cobranca: {
-    id?: string;
-    url?: string;
-    URL?: string;
-    status?: string;
-  } | null = null;
-  let lastErr: unknown;
-
-  for (let i = 0; i < tentativasAtributos.length; i++) {
-    const atributos = tentativasAtributos[i];
-    const body = atributos ? { ...baseBody, atributos } : { ...baseBody };
-    try {
-      cobranca = await contaAzulPost<{
-        id?: string;
-        url?: string;
-        URL?: string;
-        status?: string;
-      }>(http, "/v1/financeiro/eventos-financeiros/contas-a-receber/gerar-cobranca", body);
-      if (atributos) {
-        logger.info(
-          {
-            vendaId: input.vendaId,
-            percentual: atributos.desconto_antecipado.percentual,
-            diasAntesVencer: atributos.desconto_antecipado.dias_antes_vencer,
-          },
-          "Conta Azul: boleto emitido com desconto antecipado (só cobrança, sem desconto na NF)",
-        );
-      }
-      break;
-    } catch (err) {
-      lastErr = err;
-      const msg = err instanceof Error ? err.message : String(err);
-      const podeRetryDias =
-        Boolean(atributos) &&
-        i < tentativasAtributos.length - 1 &&
-        /dias_antes|desconto|atributos|antecipad/i.test(msg);
-      if (!podeRetryDias) throw err;
-      logger.warn(
-        { err, vendaId: input.vendaId },
-        "Conta Azul: rejeitou desconto com dias_antes_vencer=0; tentando 1",
-      );
-    }
-  }
-
-  if (!cobranca) {
-    throw lastErr instanceof Error
-      ? lastErr
-      : new Error("Conta Azul: falha ao gerar cobrança/boleto.");
-  }
 
   const id = String(cobranca?.id ?? "").trim();
   if (!id) {
@@ -949,6 +987,9 @@ async function emitirBoletoDaVenda(
     throw new Error(
       `Conta Azul não registrou o boleto (${registrada.status}).`,
     );
+  }
+  if (valorComDesconto != null) {
+    await conferirValorBoleto(http, idParcela, id, valorComDesconto);
   }
   return {
     id,
@@ -1164,15 +1205,6 @@ export async function enviarOperacionalContaAzul(
       }
       const prazo = Math.max(0, regra?.prazoBoletoDias ?? 0);
       const descontoBoletoPercentual = num(regra?.descontoBoletoPercentual);
-      if (descontoBoletoPercentual > 0 && prazo <= 0) {
-        logger.info(
-          {
-            pedidoId,
-            descontoBoletoPercentual,
-          },
-          "Conta Azul: prazo boleto 0 com desconto — vencimento ajustado +1 dia para habilitar desconto antecipado",
-        );
-      }
       const created = await criarVendaCa(prisma, http, {
         idCliente: pedido.contaAzulCustomerId,
         data: dataIso,
