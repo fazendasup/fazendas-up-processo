@@ -236,6 +236,16 @@ export default function TorreDetail() {
   const caixaMedicoesExibir = caixa?.circuito === 'conectado' && caixaPrincipal
     ? caixaPrincipal
     : caixa;
+  // Conectada: o histórico soma a caixa da torre e a principal, onde entram as aplicações do circuito.
+  const caixasHistorico = caixa
+    ? caixa.circuito === 'conectado' && caixaPrincipal ? [caixa, caixaPrincipal] : [caixa]
+    : [];
+  const historicoCaixa = caixasHistorico
+    .flatMap((c) => [
+      ...c.medicoes.map((m) => ({ ...m, _type: 'medicao' as const, caixaNome: c.nome })),
+      ...c.aplicacoes.map((a) => ({ ...a, _type: 'aplicacao' as const, caixaNome: c.nome })),
+    ])
+    .sort((a, b) => new Date(b.dataHora).getTime() - new Date(a.dataHora).getTime());
   const andares = andaresDaTorreDeclarados(data.andares, torre).sort((a, b) => b.numero - a.numero);
   const andaresPendentesLavagem = andares.filter((a) => andarPrecisaLavagem(a));
   const qtdPendentesLavagem = andaresPendentesLavagem.length;
@@ -1653,12 +1663,10 @@ export default function TorreDetail() {
 
                     <TabsContent value="historico">
                       <div className="max-h-64 overflow-y-auto space-y-2">
-                        {caixa.medicoes.length === 0 && caixa.aplicacoes.length === 0 && (
+                        {historicoCaixa.length === 0 && (
                           <p className="text-xs text-muted-foreground text-center py-4">Nenhum registro ainda.</p>
                         )}
-                        {[...caixa.medicoes.map((m) => ({ ...m, _type: 'medicao' as const })),
-                          ...caixa.aplicacoes.map((a) => ({ ...a, _type: 'aplicacao' as const }))]
-                          .sort((a, b) => new Date(b.dataHora).getTime() - new Date(a.dataHora).getTime())
+                        {historicoCaixa
                           .slice(0, 20)
                           .map((item) => (
                             <div key={item.id} className="flex items-center justify-between p-2 rounded-lg bg-muted/50 text-xs">
@@ -1675,13 +1683,17 @@ export default function TorreDetail() {
                                       </>
                                     ) : null}
                                   </p>
-                                  <p className="text-[10px] text-muted-foreground">Medição · {formatarDataHora(item.dataHora)}</p>
+                                  <p className="text-[10px] text-muted-foreground">
+                                    Medição · {formatarDataHora(item.dataHora)}
+                                    {caixasHistorico.length > 1 ? ` · ${item.caixaNome}` : ''}
+                                  </p>
                                 </div>
                               ) : (
                                 <div>
                                   <p className="font-medium">{(item as AplicacaoCaixa).produto} ({(item as AplicacaoCaixa).quantidade})</p>
                                   <p className="text-[10px] text-muted-foreground">
-                                    {TIPOS_APLICACAO_CAIXA.find((t) => t.value === (item as AplicacaoCaixa).tipo)?.label} · {formatarDataHora(item.dataHora)}
+                                    {TIPOS_APLICACAO_CAIXA.find((t) => t.value === (item as AplicacaoCaixa).tipo)?.label ?? (item as AplicacaoCaixa).tipo} · {formatarDataHora(item.dataHora)}
+                                    {caixasHistorico.length > 1 ? ` · ${item.caixaNome}` : ''}
                                   </p>
                                 </div>
                               )}

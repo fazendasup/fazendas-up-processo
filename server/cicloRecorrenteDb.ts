@@ -1,10 +1,12 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import {
+  aplicacoesCaixa,
   caixasAgua,
   cicloRecorrenteEventos,
   cicloRecorrenteProtocolos,
   type CicloRecorrenteEvento,
   type CicloRecorrenteProtocolo,
+  type InsertAplicacaoCaixa,
 } from "../drizzle/schema";
 import {
   ANCORA_INICIAL_CICLO_RECORRENTE,
@@ -181,6 +183,44 @@ export async function registrarEvento(evento: NovoEventoCiclo): Promise<number> 
   if (!db) throw new Error("Database not available");
   const result = await db.insert(cicloRecorrenteEventos).values(evento);
   return Number(result[0].insertId);
+}
+
+/** Linha do histórico da caixa (`aplicacoes_caixa`) equivalente a uma aplicação do ciclo. */
+export function aplicacaoCaixaDoEvento(evento: NovoEventoCiclo, caixaAguaId: number): InsertAplicacaoCaixa {
+  return {
+    projetoId: evento.projetoId,
+    caixaAguaId,
+    tipo: "Solução",
+    produto: evento.produtoNome ?? nomeProduto(evento.produto) ?? "Produto do ciclo",
+    quantidade: evento.dose?.trim() || "conforme ciclo",
+    dataHora: evento.dataHora,
+    executadoPorId: evento.operadorId ?? null,
+    executadoPorNome: evento.operadorNome ?? null,
+  };
+}
+
+/**
+ * Grava a aplicação no ciclo, o estado do UV e o histórico da caixa principal.
+ * Tudo ou nada: sem isso, a aplicação ficaria no ciclo e fora do histórico da caixa.
+ */
+export async function registrarAplicacaoDoCiclo(input: {
+  evento: NovoEventoCiclo;
+  caixaAguaId: number;
+  uv: Partial<Pick<CicloRecorrenteProtocolo, "uvEstado" | "uvOffInicio" | "uvPodeLigarEm" | "uvReligadoEm">> | null;
+}): Promise<number> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  return db.transaction(async (tx) => {
+    const result = await tx.insert(cicloRecorrenteEventos).values(input.evento);
+    await tx.insert(aplicacoesCaixa).values(aplicacaoCaixaDoEvento(input.evento, input.caixaAguaId));
+    if (input.uv) {
+      await tx
+        .update(cicloRecorrenteProtocolos)
+        .set(input.uv)
+        .where(eq(cicloRecorrenteProtocolos.id, input.evento.protocoloId));
+    }
+    return Number(result[0].insertId);
+  });
 }
 
 export async function atualizarEvento(id: number, dados: Partial<NovoEventoCiclo>): Promise<void> {

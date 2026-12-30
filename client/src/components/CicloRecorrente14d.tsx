@@ -167,6 +167,8 @@ export default function CicloRecorrente14d() {
       else toast.success(`Aplicação registrada${r.dose ? ` · ${r.dose}` : ""}.`);
       for (const aviso of r.avisos) toast.warning(aviso);
       void invalidar();
+      // A aplicação também entra no histórico da caixa, que vem do loadAll.
+      void utils.fazenda.loadAll.invalidate();
     },
     onError: erro,
   });

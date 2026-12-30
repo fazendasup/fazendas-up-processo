@@ -284,26 +284,27 @@ export const cicloRecorrenteRouter = router({
       const { volumeLitros } = await volumeEfetivo(p);
       const dose = doseProdutoPorVolume(input.produto, volumeLitros);
       const uv = produtoDesligaUv(input.produto) ? uvAposAplicacao(agora) : null;
-      const id = await repo.registrarEvento({
-        protocoloId: p.id,
-        projetoId,
-        tipo: "aplicacao",
-        produto: input.produto,
-        produtoNome: NOME_PRODUTO[input.produto],
-        dose: dose?.texto ?? null,
-        volumeLitros,
-        dataHora: agora,
-        diaCiclo: diaDoCiclo(p.ancoraData, hoje),
-        cicloInicio: inicioDoCicloYmd(p.ancoraData, hoje),
-        uvOffInicio: uv?.uvOffInicio ?? null,
-        uvPodeLigarEm: uv?.uvPodeLigarEm ?? null,
-        observacoes: [input.observacoes, ...validacao.avisos].filter(Boolean).join(" · ") || null,
-        ...operador(ctx),
-      });
-      if (uv) {
+      const id = await repo.registrarAplicacaoDoCiclo({
+        caixaAguaId: p.caixaAguaId,
         // Nova aplicação antes de religar reinicia as 24 h a partir desta.
-        await repo.atualizarProtocolo(p.id, uv);
-      }
+        uv,
+        evento: {
+          protocoloId: p.id,
+          projetoId,
+          tipo: "aplicacao",
+          produto: input.produto,
+          produtoNome: NOME_PRODUTO[input.produto],
+          dose: dose?.texto ?? null,
+          volumeLitros,
+          dataHora: agora,
+          diaCiclo: diaDoCiclo(p.ancoraData, hoje),
+          cicloInicio: inicioDoCicloYmd(p.ancoraData, hoje),
+          uvOffInicio: uv?.uvOffInicio ?? null,
+          uvPodeLigarEm: uv?.uvPodeLigarEm ?? null,
+          observacoes: [input.observacoes, ...validacao.avisos].filter(Boolean).join(" · ") || null,
+          ...operador(ctx),
+        },
+      });
       return {
         id,
         dose: dose?.texto ?? null,
