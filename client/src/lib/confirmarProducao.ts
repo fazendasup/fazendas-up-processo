@@ -1,3 +1,12 @@
+import { dataMuitoDistante, hojeYmdManaus } from "./plantioLista";
+
+/** Data longe do calendário atual (ex.: ano trocado) só segue se a pessoa confirmar. */
+export function confirmarDataDistante(ymd: string): boolean {
+  if (!dataMuitoDistante(ymd, hojeYmdManaus())) return true;
+  const br = ymd.split("-").reverse().join("/");
+  return window.confirm(`A data ${br} está longe do calendário atual. Confirma que o ano está certo?`);
+}
+
 /** Confirmação curta antes de gravar, com projeto e local visíveis. */
 export function confirmarContextoGravacao(input: {
   projeto: string;

@@ -60,11 +60,9 @@ import type { CicloAplicacao } from '@/lib/types';
 import { filtroTarefasParaHoje, partitionTarefasHojeVsAtrasadas, startOfLocalDayMs } from '@/lib/tarefasHoje';
 import {
   filtrarPlanosPrioridadeSomenteGerminacaoPlantio,
-  isPlanoAtrasado,
   resumoOperacaoPlano,
   exibirContagemGerminacaoNoTransplantioVegOuMat,
   formatDatePlano,
-  startOfLocalDayTime,
   ymdLocalKey,
 } from '@/lib/planosPlantioOperacao';
 import { Badge } from '@/components/ui/badge';
@@ -543,30 +541,6 @@ export function HojeAgendaPanel({
   const planosFazerAgoraGerminacao = useMemo(
     () => filtrarPlanosPrioridadeSomenteGerminacaoPlantio((planosQuery.data || []) as any[], new Date()),
     [planosQuery.data],
-  );
-
-  const planosGerminacaoAtrasados = useMemo(() => {
-    const hojeStart = startOfLocalDayTime(new Date());
-    return planosFazerAgoraGerminacao.filter((p: PlanoAcaoHoje) => {
-      if (isPlanoAtrasado(p as { status: string; dataColheitaPrevista: Date | string }, hojeStart)) return true;
-      if (
-        p.status === 'planejado' &&
-        p.dataInicioGerminacao &&
-        startOfLocalDayTime(p.dataInicioGerminacao as Date | string) < hojeStart
-      )
-        return true;
-      return false;
-    });
-  }, [planosFazerAgoraGerminacao]);
-
-  const idsPlanosGerminacaoAtrasados = useMemo(
-    () => new Set(planosGerminacaoAtrasados.map((p: { id: number }) => p.id)),
-    [planosGerminacaoAtrasados],
-  );
-
-  const planosGerminacaoMarcoHoje = useMemo(
-    () => planosFazerAgoraGerminacao.filter((p: { id: number }) => !idsPlanosGerminacaoAtrasados.has(p.id)),
-    [planosFazerAgoraGerminacao, idsPlanosGerminacaoAtrasados],
   );
 
   const idsPlanosGerminacao = useMemo(
@@ -1135,44 +1109,11 @@ export function HojeAgendaPanel({
                       {planosFazerAgoraGerminacao.length > 0 && (
                         <>
                           <div>
-                            <p className="text-xs font-semibold text-amber-900 dark:text-amber-200 border-b border-amber-500/30 pb-1 mb-2">
-                              Em atraso ({planosGerminacaoAtrasados.length})
-                            </p>
-                            {planosGerminacaoAtrasados.length === 0 ? (
-                              <p className="text-xs text-muted-foreground py-1 pl-0.5">
-                                Nenhum plano de germinação/plantio inicial em atraso.
-                              </p>
-                            ) : (
-                              <ul className="space-y-2">
-                                {planosGerminacaoAtrasados.map((plano: PlanoAcaoHoje) => (
-                                  <HojePlanoAcaoRow
-                                    key={plano.id}
-                                    plano={plano}
-                                    hojeYmd={hojeYmdOperacao}
-                                    podeOperarPlano={podeOperarPlano}
-                                    agendaSomentePlantio
-                                    salvarTaxaEMarcarPronta={salvarTaxaEMarcarProntaHoje}
-                                    comboBusy={
-                                      registrarContagemPlano.isPending || marcarGerminacaoProntaPlano.isPending
-                                    }
-                                    onAvancar={(id, novoStatus) => avancarPlanoMutation.mutate({ id, novoStatus })}
-                                    avancarBusy={avancarPlanoMutation.isPending}
-                                  />
-                                ))}
-                              </ul>
-                            )}
-                          </div>
-                          <div>
                             <p className="text-xs font-semibold text-emerald-900/90 dark:text-emerald-200/95 border-b border-emerald-500/25 pb-1 mb-2">
-                              Para hoje ({planosGerminacaoMarcoHoje.length})
+                              Para hoje ({planosFazerAgoraGerminacao.length})
                             </p>
-                            {planosGerminacaoMarcoHoje.length === 0 ? (
-                              <p className="text-xs text-muted-foreground py-1 pl-0.5">
-                                Nenhum marco de germinação/plantio para hoje nesta lista.
-                              </p>
-                            ) : (
                               <ul className="space-y-2">
-                                {planosGerminacaoMarcoHoje.map((plano: PlanoAcaoHoje) => (
+                                {planosFazerAgoraGerminacao.map((plano: PlanoAcaoHoje) => (
                                   <HojePlanoAcaoRow
                                     key={plano.id}
                                     plano={plano}
@@ -1188,7 +1129,6 @@ export function HojeAgendaPanel({
                                   />
                                 ))}
                               </ul>
-                            )}
                           </div>
                         </>
                       )}

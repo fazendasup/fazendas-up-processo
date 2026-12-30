@@ -184,19 +184,15 @@ export function resumoOperacaoPlano(plano: Record<string, unknown>, hojeYmd: str
  * Planos cuja acção operacional é só germinação/início (marco `dataInicioGerminacao`),
  * sem transplantios nem colheita no mesmo dia.
  *
- * Em atraso (`planejado` com germinação passada): no máximo 1 por variedade (o mais antigo),
- * para o dashboard não listar dezenas de ciclos fantasma do planejador contínuo.
- * No dia da germinação: no máximo 1 por variedade+dia (menor id).
+ * Só o dia de referência: germinação vencida fica no Planejamento (filtro "atrasados") e não é cobrada aqui.
+ * No máximo 1 por variedade no dia (menor id).
  */
 export function filtrarPlanosSomenteGerminacaoPlantio(planos: any[], refDate: Date = new Date()): any[] {
   const hojeYmd = ymdLocalKey(refDate);
-  const hojeStart = startOfLocalDayTime(refDate);
   const candidatos = planos.filter((p: any) => {
     if (!isPlanoOperacional(p)) return false;
     if (p.status === "em_producao") return false;
-    if (ymdLocalKey(p.dataInicioGerminacao) === hojeYmd) return true;
-    if (p.status === "planejado" && startOfLocalDayTime(p.dataInicioGerminacao) < hojeStart) return true;
-    return false;
+    return ymdLocalKey(p.dataInicioGerminacao) === hojeYmd;
   });
   return dedupePlanosGerminacaoPorVariedadeDia(candidatos, hojeYmd);
 }

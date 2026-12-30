@@ -67,6 +67,15 @@ describe("dedupePlanosGerminacaoPorVariedadeDia", () => {
     expect(out.map((p) => p.id).sort()).toEqual([1, 3]);
   });
 
+  it("a fila do dia não cobra germinação vencida", () => {
+    const lista = [
+      { id: 20, variedadeId: 75, status: "planejado", dataInicioGerminacao: "2026-10-10" },
+      { id: 21, variedadeId: 75, status: "planejado", dataInicioGerminacao: "2026-10-11" },
+      { id: 22, variedadeId: 82, status: "planejado", dataInicioGerminacao: "2026-10-12" },
+    ];
+    expect(filtrarPlanosSomenteGerminacaoPlantio(lista, hoje).map((p) => p.id)).toEqual([21]);
+  });
+
   it("no dia da germinação colapsa clones da mesma variedade", () => {
     const lista = [
       { id: 10, variedadeId: 75, status: "planejado", dataInicioGerminacao: "2026-10-11" },

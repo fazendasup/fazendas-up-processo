@@ -4,7 +4,7 @@
 
 import { useFazenda } from '@/contexts/FazendaContext';
 import { useProjeto } from '@/contexts/ProjetoContext';
-import { confirmarContextoGravacao } from '@/lib/confirmarProducao';
+import { confirmarContextoGravacao, confirmarDataDistante } from '@/lib/confirmarProducao';
 import { useRole } from '@/hooks/useRole';
 import { trpc } from '@/lib/trpc';
 import { Button } from '@/components/ui/button';
@@ -339,6 +339,7 @@ export default function PlanejamentoColheitaContinua() {
       toast.error('A soma dos percentuais deve ser 100%.');
       return;
     }
+    if (!confirmarDataDistante(dataReferencia)) return;
     if (
       !confirmarContextoGravacao({
         projeto: activeProjeto?.nome ?? 'Projeto ativo',

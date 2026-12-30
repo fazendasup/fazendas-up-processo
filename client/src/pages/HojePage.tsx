@@ -19,6 +19,7 @@ const ORDEM: SecaoHoje[] = [
   "faixa",
   "aplicacao",
   "ciclo",
+  "plantio",
   "transplantio",
   "colheita",
   "manutencao",
@@ -122,7 +123,7 @@ export default function HojePage() {
 }
 
 function GrupoCard({ grupo }: { grupo: GrupoHoje }) {
-  const [aberto, setAberto] = useState(grupo.secao === "medicao" || grupo.itens.length <= 2);
+  const [aberto, setAberto] = useState(grupo.secao === "medicao" || grupo.secao === "plantio" || grupo.itens.length <= 2);
   const unico = grupo.itens.length === 1 ? grupo.itens[0] : null;
   if (unico) {
     return (
@@ -143,7 +144,7 @@ function GrupoCard({ grupo }: { grupo: GrupoHoje }) {
       >
         <span>
           <span className="block text-sm font-semibold">{grupo.causa}</span>
-          <span className="text-xs text-muted-foreground">{grupo.itens.length} afetados</span>
+          <span className="text-xs text-muted-foreground">{grupo.itens.length} {grupo.secao === "plantio" ? "variedades" : "afetados"}</span>
         </span>
         <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${aberto ? "rotate-180" : ""}`} />
       </button>

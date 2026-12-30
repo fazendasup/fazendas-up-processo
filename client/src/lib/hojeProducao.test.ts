@@ -169,6 +169,40 @@ describe("hoje da produção", () => {
     expect(grupos.find((g) => g.causa === "Medir EC e pH")).toBeUndefined();
   });
 
+  it("mostra o plantio do dia e deixa de fora germinação vencida, futura ou já iniciada", () => {
+    const plano = (id: number, germ: string, status = "planejado") => ({
+      id,
+      variedadeNome: `Alface ${id}`,
+      quantidadePlantas: 1345,
+      status,
+      dataInicioGerminacao: new Date(`${germ}T16:00:00.000Z`),
+      dataTransplantioMudas: new Date("2027-01-05T16:00:00.000Z"),
+      dataTransplantioVeg: new Date("2027-01-20T16:00:00.000Z"),
+      dataTransplantioMat: new Date("2027-01-30T16:00:00.000Z"),
+      dataColheitaPrevista: new Date("2027-02-10T16:00:00.000Z"),
+    });
+    const grupos = montarGruposHoje({
+      data: fazendaBase(),
+      planos: [
+        plano(1, "2026-12-26"),
+        plano(2, "2026-12-25"),
+        plano(3, "2026-12-27"),
+        plano(4, "2026-12-26", "em_germinacao"),
+      ],
+      agora: new Date("2026-12-26T16:00:00-04:00"),
+    });
+    const plantio = grupos.filter((g) => g.secao === "plantio");
+    expect(plantio).toHaveLength(1);
+    expect(plantio[0]?.itens).toEqual([
+      {
+        id: "plano-1",
+        titulo: "Alface 1",
+        detalhe: "Germinar 1.345 plantas",
+        href: "/planejamento?plano=1",
+      },
+    ]);
+  });
+
   it("usa o dia de Manaus", () => {
     expect(ymdManaus(new Date("2026-12-26T03:30:00.000Z"))).toBe("2026-12-25");
   });

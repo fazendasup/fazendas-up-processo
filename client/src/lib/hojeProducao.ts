@@ -24,6 +24,7 @@ export type SecaoHoje =
   | "faixa"
   | "aplicacao"
   | "ciclo"
+  | "plantio"
   | "transplantio"
   | "colheita"
   | "manutencao"
@@ -47,6 +48,7 @@ export type PlanoHoje = {
   id: number;
   variedadeNome?: string | null;
   receitaNome?: string | null;
+  quantidadePlantas?: number | null;
   status: string;
   dataInicioGerminacao?: Date | string | null;
   dataTransplantioMudas?: Date | string | null;
@@ -62,6 +64,7 @@ const ORDEM_SECAO: SecaoHoje[] = [
   "faixa",
   "aplicacao",
   "ciclo",
+  "plantio",
   "transplantio",
   "colheita",
   "manutencao",
@@ -254,6 +257,7 @@ export function montarGruposHoje(input: {
 
   const transplantios: Record<string, ItemHoje[]> = {};
   const colheitasPlano: ItemHoje[] = [];
+  const plantios: ItemHoje[] = [];
   for (const plano of input.planos) {
     const marco = marcoAtualDoPlano(plano, agora);
     if (!marco || marco.ymd !== hoje) continue;
@@ -265,12 +269,20 @@ export function montarGruposHoje(input: {
       detalhe: quando,
       href: `/planejamento?plano=${plano.id}`,
     };
-    if (marco.tipo === "colheita") colheitasPlano.push(item);
+    if (marco.tipo === "germinacao") {
+      const qtd = Number(plano.quantidadePlantas);
+      plantios.push({
+        ...item,
+        detalhe: qtd > 0 ? `Germinar ${qtd.toLocaleString("pt-BR")} plantas` : "Germinar hoje",
+      });
+    } else if (marco.tipo === "colheita") colheitasPlano.push(item);
     else if (marco.tipo === "mudas" || marco.tipo === "veg" || marco.tipo === "mat") {
       const causa = causaTransplantio(marco.tipo, false);
       transplantios[causa] = [...(transplantios[causa] ?? []), item];
     }
   }
+  const grupoPlantio = agrupar("plantio", "Plantio de hoje", plantios);
+  if (grupoPlantio) grupos.push(grupoPlantio);
   for (const [causa, itens] of Object.entries(transplantios)) {
     const g = agrupar("transplantio", causa, itens);
     if (g) grupos.push(g);
@@ -349,6 +361,7 @@ export function rotuloSecaoHoje(secao: SecaoHoje): string {
     case "faixa": return "EC e pH fora da faixa";
     case "aplicacao": return "Aplicações do dia";
     case "ciclo": return "Ciclos atrasados";
+    case "plantio": return "Plantio do dia";
     case "transplantio": return "Transplantios";
     case "colheita": return "Colheitas";
     case "manutencao": return "Manutenção";

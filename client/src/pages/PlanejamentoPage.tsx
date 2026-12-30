@@ -7,7 +7,7 @@ import Header from '@/components/Header';
 import { useFazenda } from '@/contexts/FazendaContext';
 import { trpc } from '@/lib/trpc';
 import { useRole } from '@/hooks/useRole';
-import { confirmarContextoGravacao, confirmarExclusaoForte } from '@/lib/confirmarProducao';
+import { confirmarContextoGravacao, confirmarDataDistante, confirmarExclusaoForte } from '@/lib/confirmarProducao';
 import { useProjeto } from '@/contexts/ProjetoContext';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -63,7 +63,6 @@ import {
 } from '@/lib/planosPlantioOperacao';
 import {
   PAGINA_PLANTIO,
-  dataMuitoDistante,
   hojeYmdManaus,
   pendenciasPlanejamento,
   planoCombinaBusca,
@@ -155,12 +154,6 @@ function agendaFilterFromStorage(): AgendaFilter {
     /* ignore */
   }
   return 'semana';
-}
-
-function confirmarDataDistante(ymd: string): boolean {
-  if (!dataMuitoDistante(ymd, hojeYmdManaus())) return true;
-  const br = ymd.split('-').reverse().join('/');
-  return window.confirm(`A data ${br} está longe do calendário atual. Confirma que o ano está certo?`);
 }
 
 export default function PlanejamentoPage() {
