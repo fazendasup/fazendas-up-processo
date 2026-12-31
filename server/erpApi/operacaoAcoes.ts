@@ -151,6 +151,15 @@ export const ACOES_OPERACAO: AcaoOperacao[] = [
   acao("estoque.criarCategoria", "Estoque", "Cria classe.", "estoque.createCategoria", "mutation", ["nome", "slug?"]),
   acao("estoque.renomearCategoria", "Estoque", "Renomeia classe.", "estoque.renameCategoria", "mutation", ["id", "nome"]),
   acao("estoque.excluirCategoria", "Estoque", "Exclui classe.", "estoque.deleteCategoria", "mutation", ["id"], true),
+
+  // Terceiros (página admin /terceiros-admin)
+  acao("terceiros.prestadores", "Terceiros", "Prestadores ativos, com diária, pausa e observação.", "terceiros.listPrestadores", "query"),
+  acao("terceiros.registros", "Terceiros", "Dias, horas, pagamento e totais do período.", "terceiros.listRegistros", "query", ["inicio", "fim", "prestadorId?"]),
+  acao("terceiros.atualizarPrestador", "Terceiros", "Atualiza diária, pausa ou observação do prestador.", "terceiros.atualizarPrestador", "mutation", ["id", "diariaBase?", "observacao?", "pausaMinutos?"]),
+  acao("terceiros.ajustarRegistro", "Terceiros", "Ajusta horário, almoço ou descanso de um dia.", "terceiros.ajustarRegistro", "mutation", ["id", "horaEntrada?", "horaSaida?", "almocouNaEmpresaOverride?", "descontaDescansoOverride?", "minutosDescansoOverride?"]),
+  acao("terceiros.marcarPago", "Terceiros", "Marca o dia como pago ou devolve para em aberto.", "terceiros.marcarPago", "mutation", ["id", "pago"]),
+  acao("terceiros.excluirPrestador", "Terceiros", "Remove o prestador da lista ativa.", "terceiros.excluirPrestador", "mutation", ["id"], true),
+  acao("terceiros.excluirRegistro", "Terceiros", "Exclui um dia registrado.", "terceiros.excluirRegistro", "mutation", ["id"], true),
 ];
 
 const POR_ID = new Map(ACOES_OPERACAO.map((a) => [a.id, a]));
@@ -161,9 +170,12 @@ export function acaoOperacao(id: string): AcaoOperacao | undefined {
 
 const DATA_ISO = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/;
 const CAMPO_DATA = /data|prazo|execucao|vencimento|hora/i;
+/** Datas civis que o procedimento espera como texto AAAA-MM-DD. */
+const CAMPO_DATA_TEXTO = /^(dataServico|inicio|fim)$/;
 
 /** Converte textos de data da API para Date, porque vários procedimentos usam z.date(). */
 export function reviverDatas(valor: unknown, chave = ""): unknown {
+  if (typeof valor === "string" && CAMPO_DATA_TEXTO.test(chave)) return valor;
   if (typeof valor === "string" && CAMPO_DATA.test(chave) && DATA_ISO.test(valor)) {
     const data = valor.length === 10 ? new Date(`${valor}T12:00:00-04:00`) : new Date(valor);
     return Number.isNaN(data.getTime()) ? valor : data;

@@ -4,7 +4,7 @@ Base: `https://app.fazendasup.com.br/api/erp/operacao/v1`
 
 Feita para um agente ler o estado e registrar os mesmos inputs das telas. Cada ação chama o procedimento tRPC da página, com as mesmas regras.
 
-Páginas: Dashboard, Ciclos, Testes, Correção EC/pH, Plantio, Perdas processamento, Automação, Manutenção, POP e FIT, Estoque.
+Páginas: Dashboard, Ciclos, Testes, Correção EC/pH, Plantio, Perdas processamento, Automação, Manutenção, POP e FIT, Estoque, Terceiros.
 
 ## Segurança
 
@@ -45,6 +45,17 @@ Cálculos da calculadora, sem gravar:
 
 - `POST /correcao/ec` — `volumeCaixaL`, `ecAtual`, `ecAlvo`, `receita` opcional
 - `POST /correcao/ph` — `volumeCaixaL`, `phAtual`, `phAlvo`
+
+Terceiros (`/terceiros-admin`):
+
+- `terceiros.prestadores` — lista os prestadores ativos
+- `terceiros.registros` — `{ "inicio": "2026-12-28", "fim": "2026-12-31", "prestadorId": null }`
+- `terceiros.atualizarPrestador` — diária, pausa (`30` ou `60`) e observação
+- `terceiros.ajustarRegistro` — horário, almoço e descanso de um dia
+- `terceiros.marcarPago` — `{ "id": 12, "pago": true }`
+- `terceiros.excluirPrestador` e `terceiros.excluirRegistro` exigem `"confirmar": true`
+
+A identificação pública por CPF e o registro feito pelo próprio prestador ficam só na página `/terceiros`.
 
 POP e FIT:
 

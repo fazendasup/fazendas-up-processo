@@ -149,7 +149,7 @@ function catalogo() {
     leitura: true,
     edicao: true,
     projetoPadrao: "projeto comercial principal, ou header x-projeto-id",
-    paginas: ["Dashboard", "Ciclos", "Testes", "Correção EC/pH", "Plantio", "Perdas processamento", "Automação", "Manutenção", "POP e FIT", "Estoque"],
+    paginas: ["Dashboard", "Ciclos", "Testes", "Correção EC/pH", "Plantio", "Perdas processamento", "Automação", "Manutenção", "POP e FIT", "Estoque", "Terceiros"],
     calculos: [
       { metodo: "POST", caminho: `${PREFIXO_API_OPERACAO}/correcao/ec`, entrada: ["volumeCaixaL", "ecAtual", "ecAlvo", "receita?"] },
       { metodo: "POST", caminho: `${PREFIXO_API_OPERACAO}/correcao/ph`, entrada: ["volumeCaixaL", "phAtual", "phAlvo", "fatorKoh?", "fatorAcido?"] },

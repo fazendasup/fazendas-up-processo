@@ -16,11 +16,14 @@ describe("API de operação", () => {
 
   it("cobre as páginas pedidas e não inclui exclusão de torres", () => {
     const paginas = new Set(ACOES_OPERACAO.map((a) => a.pagina));
-    for (const pagina of ["Dashboard", "Ciclos", "Testes", "Correção EC/pH", "Plantio", "Perdas processamento", "Automação", "Manutenção", "Estoque"]) {
+    for (const pagina of ["Dashboard", "Ciclos", "Testes", "Correção EC/pH", "Plantio", "Perdas processamento", "Automação", "Manutenção", "Estoque", "Terceiros"]) {
       expect(paginas.has(pagina)).toBe(true);
     }
     expect(ACOES_OPERACAO.some((a) => a.procedimento.startsWith("torres.") && a.tipo === "mutation")).toBe(false);
     expect(acaoOperacao("ciclos.aplicarNaCaixa")?.tipo).toBe("mutation");
+    expect(acaoOperacao("terceiros.registros")?.procedimento).toBe("terceiros.listRegistros");
+    expect(acaoOperacao("terceiros.identificar")).toBeUndefined();
+    expect(acaoOperacao("terceiros.salvarRegistro")).toBeUndefined();
   });
 
   it("converte datas ISO sem alterar textos comuns", () => {
@@ -36,6 +39,21 @@ describe("API de operação", () => {
     expect(saida.updates[0]?.dataColheita).toBeInstanceOf(Date);
   });
 
+  it("mantém datas civis de terceiros como texto", () => {
+    const saida = reviverDatas({
+      inicio: "2026-12-28",
+      fim: "2026-12-31",
+      dataServico: "2026-12-30",
+      horaEntrada: "07:00",
+      horaSaida: "16:00",
+    }) as { inicio: string; fim: string; dataServico: string; horaEntrada: string; horaSaida: string };
+    expect(saida.inicio).toBe("2026-12-28");
+    expect(saida.fim).toBe("2026-12-31");
+    expect(saida.dataServico).toBe("2026-12-30");
+    expect(saida.horaEntrada).toBe("07:00");
+    expect(saida.horaSaida).toBe("16:00");
+  });
+
   it("exige confirmação para exclusões", () => {
     const excluir = acaoOperacao("tarefas.excluir")!;
     expect(() => exigirConfirmacao(excluir, {})).toThrow(ConfirmacaoObrigatoria);
@@ -49,5 +67,10 @@ describe("API de operação", () => {
     const plano = acaoOperacao("plantio.excluir")!;
     expect(() => exigirConfirmacao(plano, { confirmar: true })).toThrow(/EXCLUIR PLANO/);
     expect(() => exigirConfirmacao(plano, { confirmacao: "EXCLUIR PLANO" })).not.toThrow();
+    const excluirDia = acaoOperacao("terceiros.excluirRegistro")!;
+    expect(() => exigirConfirmacao(excluirDia, {})).toThrow(ConfirmacaoObrigatoria);
+    expect(() => exigirConfirmacao(excluirDia, { confirmar: true })).not.toThrow();
+    const marcar = acaoOperacao("terceiros.marcarPago")!;
+    expect(() => exigirConfirmacao(marcar, {})).not.toThrow();
   });
 });
