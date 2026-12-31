@@ -540,26 +540,26 @@ export default function TerceirosAdminPage() {
               <p className="text-sm text-muted-foreground">Nenhum prestador no filtro.</p>
             ) : (
               <div className="overflow-x-auto rounded-lg border">
-                <table className="w-full min-w-[1180px] text-sm">
+                <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b bg-muted/40 text-left text-[11px] font-semibold uppercase text-muted-foreground">
-                      <th className="px-3 py-2">Prestador</th>
-                      <th className="px-3 py-2">Período</th>
-                      <th className="px-3 py-2">Modelo</th>
-                      <th className="px-3 py-2 text-right">Acordo</th>
-                      <th className="px-3 py-2 text-right">Horas mês</th>
-                      <th className="px-3 py-2 text-right">Hora</th>
-                      <th className="px-3 py-2 text-right">Esperadas</th>
-                      <th className="px-3 py-2 text-right">Trabalhadas</th>
-                      <th className="px-3 py-2 text-right">Diferença</th>
-                      <th className="px-3 py-2 text-right">A pagar</th>
-                      <th className="px-3 py-2">Pago</th>
+                      <th className="px-2 py-2">Prestador</th>
+                      <th className="px-2 py-2">Período</th>
+                      <th className="px-2 py-2">Modelo</th>
+                      <th className="px-2 py-2 text-right">Acordo</th>
+                      <th className="px-2 py-2 text-right">Horas mês</th>
+                      <th className="px-2 py-2 text-right">Hora</th>
+                      <th className="px-2 py-2 text-right">Esperadas</th>
+                      <th className="px-2 py-2 text-right">Trabalhadas</th>
+                      <th className="px-2 py-2 text-right">Diferença</th>
+                      <th className="px-2 py-2 text-right">A pagar</th>
+                      <th className="px-2 py-2">Pago</th>
                     </tr>
                   </thead>
                   <tbody>
                     {fechamento.data!.itens.map(item => (
                       <tr key={item.prestadorId} className="border-b align-top last:border-0">
-                        <td className="px-3 py-2">
+                        <td className="px-2 py-2">
                           <div className="font-medium">{item.nomeCompleto}</div>
                           {item.diasSemRegistro.length > 0 ? (
                             <p className="mt-1 text-[11px] text-amber-800">
@@ -585,19 +585,19 @@ export default function TerceirosAdminPage() {
                               ))
                             : null}
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap text-xs">
+                        <td className="px-2 py-2 whitespace-nowrap text-xs">
                           {rotuloPeriodo(periodo.inicio, periodo.fim)}
                         </td>
-                        <td className="px-3 py-2 text-xs">
+                        <td className="px-2 py-2 text-xs">
                           {item.modeloPagamento === "acordo_mensal" ? "Acordo mensal" : "Regra atual"}
                         </td>
-                        <td className="px-3 py-2 text-right tabular-nums">
+                        <td className="px-2 py-2 text-right tabular-nums">
                           {valorAcordoTexto(item)}
                         </td>
-                        <td className="px-3 py-2 text-right tabular-nums">
+                        <td className="px-2 py-2 text-right tabular-nums">
                           {item.horasEsperadasMes ?? "—"}
                         </td>
-                        <td className="px-3 py-2 text-right tabular-nums">
+                        <td className="px-2 py-2 text-right tabular-nums">
                           {item.valorHora != null
                             ? item.valorHora.toLocaleString("pt-BR", {
                                 style: "currency",
@@ -606,20 +606,20 @@ export default function TerceirosAdminPage() {
                               })
                             : "—"}
                         </td>
-                        <td className="px-3 py-2 text-right tabular-nums">
+                        <td className="px-2 py-2 text-right tabular-nums">
                           {item.horasEsperadasPeriodo.toLocaleString("pt-BR")}
                         </td>
-                        <td className="px-3 py-2 text-right tabular-nums">
+                        <td className="px-2 py-2 text-right tabular-nums">
                           {item.horasTrabalhadas.toLocaleString("pt-BR")}
                         </td>
-                        <td className="px-3 py-2 text-right tabular-nums">
+                        <td className="px-2 py-2 text-right tabular-nums">
                           {item.diferencaHoras > 0 ? "+" : ""}
                           {item.diferencaHoras.toLocaleString("pt-BR")}
                         </td>
-                        <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                        <td className="px-2 py-2 text-right font-semibold tabular-nums">
                           {fmtMoney(item.valorAPagar)}
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="px-2 py-2">
                           {fechamentoOficial ? (
                             <Button
                               size="sm"
