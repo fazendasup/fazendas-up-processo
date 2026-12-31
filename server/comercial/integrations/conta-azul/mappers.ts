@@ -112,6 +112,17 @@ export type ContaAzulPessoasListResponse = {
       cep?: string;
     }
       | null;
+    enderecos?: Array<{
+      logradouro?: string;
+      numero?: string;
+      complemento?: string;
+      bairro?: string;
+      cidade?: string;
+      municipio?: string;
+      estado?: string;
+      uf?: string;
+      cep?: string;
+    }> | null;
   }>;
   totalItems?: number;
   total_items?: number;

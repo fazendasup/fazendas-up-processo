@@ -108,6 +108,8 @@ function buildPessoasPath(cursor: string | null, pagina = 1, tamanhoPagina = 100
     ordem_ordenacao: "ASC",
     /** Doc Conta Azul: evita misturar fornecedor/transportadora na carteira comercial. */
     tipo_perfil: "Cliente",
+    /** Sem este parâmetro a listagem omite o endereço e a página de entrega fica vazia. */
+    com_endereco: "true",
   });
   // Incremental: enviar o par de datas; só "data_alteracao_de" costuma gerar HTTP 400.
   if (cursor && /^\d{4}-\d{2}-\d{2}T/.test(cursor)) {
@@ -973,7 +975,7 @@ async function executarContaAzulSync(
     if (syncClientes) {
       const cursor = options?.forceFullClientes ? null : syncState.cursor;
       const pessoasRes = await fetchTodasPessoas(http, cursor);
-      rawItems = pessoasRes.items ?? [];
+      rawItems = await enriquecerPessoasComEnderecoDetalhado(http, pessoasRes.items ?? []);
       pessoasTotal = pessoasRes.totalItems ?? rawItems.length;
       const clientesSync = await upsertClientesContaAzul(prisma, rawItems);
       clientesComEndereco = clientesSync.clientesComEndereco;

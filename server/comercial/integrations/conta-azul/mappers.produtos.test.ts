@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   extrairPesoLiquidoKgContaAzul,
+  mapPessoaApiItem,
   mapProdutoContaAzulItem,
   pessoaContaAzulEstaAtiva,
 } from "./mappers";
@@ -75,5 +76,39 @@ describe("pessoaContaAzulEstaAtiva", () => {
     expect(pessoaContaAzulEstaAtiva({})).toBe(true);
     expect(pessoaContaAzulEstaAtiva({ ativo: true })).toBe(true);
     expect(pessoaContaAzulEstaAtiva({ ativo: false })).toBe(false);
+  });
+});
+
+describe("mapPessoaApiItem endereço", () => {
+  it("monta o endereço da listagem com com_endereco", () => {
+    const mapped = mapPessoaApiItem({
+      id: "cli-1",
+      nome: "Cliente teste",
+      endereco: {
+        logradouro: "Rua das Flores",
+        numero: "100",
+        bairro: "Centro",
+        cidade: "Manaus",
+        estado: "AM",
+        cep: "69000000",
+      },
+    });
+    expect(mapped.endereco).toBe("Rua das Flores, 100, Centro, Manaus, AM, 69000000");
+  });
+
+  it("lê enderecos do detalhe da pessoa", () => {
+    const mapped = mapPessoaApiItem({
+      id: "cli-2",
+      nome: "Cliente detalhe",
+      enderecos: [
+        {
+          logradouro: "Av. Brasil",
+          numero: "50",
+          cidade: "Manaus",
+          uf: "AM",
+        },
+      ],
+    });
+    expect(mapped.endereco).toBe("Av. Brasil, 50, Manaus, AM");
   });
 });
