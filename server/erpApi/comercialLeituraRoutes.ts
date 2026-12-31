@@ -17,6 +17,7 @@ import {
   serializarSeguro,
   type RotaLeitura,
 } from "./comercialLeituraRotas";
+import { ROTAS_LEITURA_CONTA_AZUL, registrarRotasLeituraContaAzul } from "./contaAzulLeitura";
 
 export const PREFIXO_API_ERP = "/api/erp/v1";
 
@@ -112,13 +113,22 @@ function caminhoExpress(rota: RotaLeitura): string {
 }
 
 function catalogo() {
-  return ROTAS_LEITURA_COMERCIAL.map((r) => ({
-    metodo: "GET",
-    caminho: caminhoExpress(r),
-    pagina: r.pagina,
-    descricao: r.descricao,
-    parametros: r.parametros,
-  }));
+  return [
+    ...ROTAS_LEITURA_COMERCIAL.map((r) => ({
+      metodo: "GET",
+      caminho: caminhoExpress(r),
+      pagina: r.pagina,
+      descricao: r.descricao,
+      parametros: r.parametros,
+    })),
+    ...ROTAS_LEITURA_CONTA_AZUL.map((r) => ({
+      metodo: r.metodo,
+      caminho: `${PREFIXO_API_ERP}${r.caminho}`,
+      pagina: r.pagina,
+      descricao: r.descricao,
+      parametros: r.parametros,
+    })),
+  ];
 }
 
 export function registerErpComercialApiRoutes(app: Express): void {
@@ -199,6 +209,8 @@ export function registerErpComercialApiRoutes(app: Express): void {
       }
     });
   }
+
+  registrarRotasLeituraContaAzul(app, PREFIXO_API_ERP, prismaLeitura);
 
   app.use(PREFIXO_API_ERP, (req: Request, res: Response, next: NextFunction) => {
     if (ehRotaAcoesComercial(req)) {

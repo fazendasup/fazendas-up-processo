@@ -16,6 +16,7 @@ Cada rota chama a mesma consulta usada pela tela (tRPC do comercial, banco MySQL
   3. `POST`, `PUT`, `PATCH` e `DELETE` retornam `405`.
 - A resposta remove qualquer campo cujo nome contenha senha, password, hash, token, secret, api_key ou credencial.
 - Lê apenas o banco comercial. A inadimplência consulta o Conta Azul usando o cache do sistema (sem forçar atualização).
+- As rotas `/conta-azul/*` consultam a API v2 do Conta Azul com o OAuth já gravado na integração. A renovação do token, quando o acesso expirou, é a mesma da integração atual. Nenhuma dessas rotas cria, edita, cancela, baixa, emite NF, gera boleto ou envia cobrança.
 - Limite: 120 requisições/min por IP (`ERP_API_RATE_LIMIT_PER_MINUTE`).
 
 ## Formato
@@ -92,6 +93,34 @@ Erro: `{ "ok": false, "rota": "...", "erro": "mensagem" }` com status 400 (parâ
 | `/avarias/clientes-supermercado` | — | [{id, nome, externalId, grupoId, statusRelacionamento}] |
 | `/avarias/relatorio` | inicio, fim, grupoId, unidadeClienteId | kpis{volumeEntregue, avariaQtdTotal, valorPerdidoTotal, taxaAvaria, pontualidade}, topProdutosAvaria[], serieSemanal[], breakdownUnidades[], sugestoesPedido[], lancamentosRecentes[], insights[] |
 
+### Conta Azul (somente leitura)
+
+Consultas na fonte Conta Azul, com a mesma `ERP_API_KEY`. Listas trazem `pagina`, `limite` e `total`. Campo ausente na API v2 volta `null`.
+
+| Rota | Parâmetros | Campos principais |
+|---|---|---|
+| `/conta-azul/clientes` | busca, pagina, limite (padrão 20, máx. 50) | itens[{id, nome, documento, email, telefone}], pagina, limite, total. Documento no mesmo formato das demais rotas comerciais (o projeto não mascara). |
+| `/conta-azul/clientes/:contaAzulCustomerId/titulos` | status, vencimentoDe, vencimentoAte, pagina, limite (padrão 10, máx. 20) | periodo{vencimentoDe, vencimentoAte}, itens[{id, descricao, vendaId, origemVenda, numeroVenda, numeroNf, tipoNf, valorOriginal, valorPago, saldo, vencimento, dataPagamento, status, formaPagamento, clienteId, clienteNome, linkCobranca, linkBoleto, boletoPdf, linhaDigitavel, baixas[{data, valor}]}] |
+| `/conta-azul/titulos/vencidos` | dataReferencia, pagina, limite | dataReferencia, itens[{…título, diasAtraso}], pagina, limite, total |
+| `/conta-azul/vendas/:id` | — | id, numero, tipo, cliente, data, total, itens[{id, nome, tipo, quantidade, valorUnitario, total}], parcelas[], titulos[], status, formaPagamento, notaFiscal{numero, tipo, status} |
+| `/conta-azul/pedidos/:pedidoId/conferencia` | — | pedidoErp, cliente, totalErp, statusEnvioContaAzul, vinculoRegistrado, contaAzul{id, numero, tipo, total, status, notaFiscal}, itensDivergentes[], titulos[], divergencias[] |
+
+Sem `vencimentoDe`/`vencimentoAte`, os títulos do cliente usam 364 dias para trás e 364 dias para frente. A busca de contas a receber exige janela de vencimento de no máximo 365 dias.
+
+#### Limitações da API v2
+
+- **Boleto PDF:** o PDF é download binário autenticado (`/imprimir`). Não existe URL pública. `boletoPdf` volta sempre `null`. Esta API não inventa link e não transmite o PDF.
+- **Link de cobrança e boleto:** `linkCobranca` e `linkBoleto` só vêm quando `GET` da cobrança devolve `url`. Sem cobrança emitida, os dois ficam `null`. `linkBoleto` só é preenchido quando a solicitação é boleto.
+- **Linha digitável:** só aparece na consulta da cobrança por id, e só quando o código já está disponível. Enquanto o boleto registra, o campo fica `null`.
+- **Baixa:** status, `valorPago`, `saldo`, `dataPagamento` e `baixas[{data, valor}]` vêm da parcela. Não há rota própria de baixa nesta API.
+- **Forma de pagamento:** vem do detalhe da parcela (`metodo_pagamento`). A listagem pode não trazer; aí o campo fica `null` se o detalhe falhar.
+- **NF:** número pode vir em `fatura` da parcela. A venda também consulta `/v1/notas-fiscais` numa janela de 15 dias a partir da data do documento. Fora dessa janela, ou se a nota ainda não existir, `notaFiscal` fica `null`.
+- **Orçamento:** não gera título. `titulos` e `parcelas` voltam vazios e `notaFiscal` volta `null`.
+- **Conferência:** usa somente `contaAzulEnvioExternalId` ou o `externalId` do pedido Conta Azul já vinculado. Sugestão de conciliação não conta como vínculo. Sem vínculo, a resposta diz isso e não procura venda por valor. Itens casam pelo nome normalizado; se um nome contém o outro (ex.: gramatura só no ERP), entram como o mesmo item.
+- **Total ERP:** soma quantidade × preço unitário dos itens. Item sem preço deixa `totalErp` nulo.
+
+Erro do Conta Azul: status 404, 429, 502 ou 503, com mensagem sanitizada. Token, corpo bruto e segredo não entram na resposta nem no log.
+
 ## Fora da API (precisam de aprovação)
 
 - `pedidos.conciliacaoPainel` e `pedidos.statusSemana`: ao abrir, a tela roda o reparo automático da conciliação (grava no banco). Para expor, é preciso uma versão sem reparo.
@@ -108,6 +137,12 @@ curl -H "X-API-Key: $ERP_API_KEY" "https://app.fazendasup.com.br/api/erp/v1/pedi
 
 # painel do mês
 curl -H "X-API-Key: $ERP_API_KEY" "https://app.fazendasup.com.br/api/erp/v1/painel/resumo?inicio=2026-12-01&fim=2026-12-23"
+
+# clientes no Conta Azul
+curl -H "X-API-Key: $ERP_API_KEY" "https://app.fazendasup.com.br/api/erp/v1/conta-azul/clientes?busca=horta&limite=10"
+
+# títulos vencidos
+curl -H "X-API-Key: $ERP_API_KEY" "https://app.fazendasup.com.br/api/erp/v1/conta-azul/titulos/vencidos?limite=10"
 ```
 
 PowerShell:
