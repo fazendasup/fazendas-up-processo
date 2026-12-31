@@ -153,11 +153,18 @@ export const ACOES_OPERACAO: AcaoOperacao[] = [
   acao("estoque.excluirCategoria", "Estoque", "Exclui classe.", "estoque.deleteCategoria", "mutation", ["id"], true),
 
   // Terceiros (página admin /terceiros-admin)
-  acao("terceiros.prestadores", "Terceiros", "Prestadores ativos, com diária, pausa e observação.", "terceiros.listPrestadores", "query"),
-  acao("terceiros.registros", "Terceiros", "Dias, horas, pagamento e totais do período.", "terceiros.listRegistros", "query", ["inicio", "fim", "prestadorId?"]),
+  acao("terceiros.prestadores", "Terceiros", "Prestadores ativos, com modelo de pagamento, diária, pausa e observação.", "terceiros.listPrestadores", "query"),
+  acao("terceiros.registros", "Terceiros", "Dias, horas e totais do intervalo.", "terceiros.listRegistros", "query", ["inicio", "fim", "prestadorId?"]),
+  acao("terceiros.fechamento", "Terceiros", "Fechamento do período: horas esperadas, valor da hora, horas trabalhadas, diferença e valor a pagar. Aceita dia 15, fim do mês ou período livre.", "terceiros.fechamento", "query", ["inicio", "fim", "prestadorId?"]),
   acao("terceiros.atualizarPrestador", "Terceiros", "Atualiza diária, pausa ou observação do prestador.", "terceiros.atualizarPrestador", "mutation", ["id", "diariaBase?", "observacao?", "pausaMinutos?"]),
+  acao("terceiros.salvarAcordo", "Terceiros", "Grava valor mensal com vigência, sem alterar fechamento anterior.", "terceiros.salvarAcordo", "mutation", ["prestadorId", "valorMensal", "vigenciaInicio", "modeloPagamento?"]),
+  acao("terceiros.salvarModelo", "Terceiros", "Define acordo mensal ou a regra atual do prestador.", "terceiros.salvarModeloPagamento", "mutation", ["prestadorId", "modeloPagamento"]),
+  acao("terceiros.diasSemExpediente", "Terceiros", "Feriados e dias sem expediente do intervalo.", "terceiros.listarDiasSemExpediente", "query", ["inicio", "fim"]),
+  acao("terceiros.salvarDiaSemExpediente", "Terceiros", "Inclui feriado ou dia sem expediente.", "terceiros.salvarDiaSemExpediente", "mutation", ["data", "motivo"]),
+  acao("terceiros.removerDiaSemExpediente", "Terceiros", "Remove dia sem expediente.", "terceiros.removerDiaSemExpediente", "mutation", ["data"], true),
   acao("terceiros.ajustarRegistro", "Terceiros", "Ajusta horário, almoço ou descanso de um dia.", "terceiros.ajustarRegistro", "mutation", ["id", "horaEntrada?", "horaSaida?", "almocouNaEmpresaOverride?", "descontaDescansoOverride?", "minutosDescansoOverride?"]),
   acao("terceiros.marcarPago", "Terceiros", "Marca o dia como pago ou devolve para em aberto.", "terceiros.marcarPago", "mutation", ["id", "pago"]),
+  acao("terceiros.marcarPeriodoPago", "Terceiros", "Marca o fechamento do dia 15 ou do fim do mês, sem alterar os registros diários.", "terceiros.marcarPeriodoPago", "mutation", ["prestadorId", "inicio", "fim", "pago"]),
   acao("terceiros.excluirPrestador", "Terceiros", "Remove o prestador da lista ativa.", "terceiros.excluirPrestador", "mutation", ["id"], true),
   acao("terceiros.excluirRegistro", "Terceiros", "Exclui um dia registrado.", "terceiros.excluirRegistro", "mutation", ["id"], true),
 ];
@@ -171,7 +178,7 @@ export function acaoOperacao(id: string): AcaoOperacao | undefined {
 const DATA_ISO = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/;
 const CAMPO_DATA = /data|prazo|execucao|vencimento|hora/i;
 /** Datas civis que o procedimento espera como texto AAAA-MM-DD. */
-const CAMPO_DATA_TEXTO = /^(dataServico|inicio|fim)$/;
+const CAMPO_DATA_TEXTO = /^(dataServico|inicio|fim|vigenciaInicio)$/;
 
 /** Converte textos de data da API para Date, porque vários procedimentos usam z.date(). */
 export function reviverDatas(valor: unknown, chave = ""): unknown {

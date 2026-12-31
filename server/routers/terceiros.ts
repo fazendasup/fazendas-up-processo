@@ -9,6 +9,13 @@ import {
   validarCpf,
 } from "@shared/terceirosPagamento";
 import {
+  fecharPrestadorPeriodo,
+  normalizarModeloPagamento,
+  periodoPagamentoTerceiros,
+  quinzenaDaData,
+  ultimoDiaDoMes,
+} from "@shared/terceirosAcordo";
+import {
   ajustarRegistroAdmin,
   declararRefeicaoForaPrestador,
   deleteRegistroAdmin,
@@ -16,15 +23,24 @@ import {
   getPrestadorById,
   getPrestadorByToken,
   identificarPrestador,
+  listAcordosTodos,
   listAjustesPorPrestador,
   listAjustesPorRegistroIds,
+  listDiasSemExpediente,
+  listPeriodosPagos,
   listPrestadoresAdmin,
   listRegistrosAdmin,
   listRegistrosPrestador,
+  marcarPeriodoPago,
+  removerDiaSemExpediente,
+  salvarAcordoPrestador,
+  salvarDiaSemExpediente,
+  salvarModeloPagamento,
   setRegistroPago,
   softDeletePrestador,
   updatePrestadorAdmin,
   upsertRegistroPrestador,
+  valorMensalVigente,
 } from "../terceirosDb";
 
 const dataIso = z
@@ -239,6 +255,7 @@ export const terceirosRouter = router({
           diariaBase: diaria,
           pausaMinutos: p.pausaMinutos === 30 ? 30 : 60,
           observacao: p.observacao,
+          modeloPagamento: normalizarModeloPagamento(p.modeloPagamento),
         },
         registros,
         ajustes: ajustesAll.map(mapAjuste),
@@ -378,16 +395,38 @@ export const terceirosRouter = router({
   /** Admin: lista prestadores ativos. */
   listPrestadores: adminProcedure.query(async () => {
     const rows = await listPrestadoresAdmin();
-    return rows.map(p => ({
-      id: p.id,
-      cpfMascarado: formatarCpf(p.cpf),
-      cpf: p.cpf,
-      nomeCompleto: p.nomeCompleto,
-      diariaBase: parseDiariaBase(p.diariaBase),
-      pausaMinutos: p.pausaMinutos === 30 ? 30 : 60,
-      observacao: p.observacao,
-      createdAt: p.createdAt,
-    }));
+    const acordos = await listAcordosTodos();
+    const hoje = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Sao_Paulo",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    return rows.map(p => {
+      const acordosP = acordos
+        .filter(a => a.prestadorId === p.id)
+        .map(a => ({ vigenciaInicio: a.vigenciaInicio, valorMensal: Number(a.valorMensal) }));
+      const vigente = acordosP.length
+        ? valorMensalVigente(acordosP, hoje)
+        : null;
+      const vigencia = acordosP
+        .filter(a => a.vigenciaInicio <= hoje)
+        .sort((a, b) => a.vigenciaInicio.localeCompare(b.vigenciaInicio))
+        .at(-1);
+      return {
+        id: p.id,
+        cpfMascarado: formatarCpf(p.cpf),
+        cpf: p.cpf,
+        nomeCompleto: p.nomeCompleto,
+        diariaBase: parseDiariaBase(p.diariaBase),
+        pausaMinutos: p.pausaMinutos === 30 ? 30 : 60,
+        observacao: p.observacao,
+        modeloPagamento: normalizarModeloPagamento(p.modeloPagamento),
+        valorMensal: vigente,
+        vigenciaInicio: vigencia?.vigenciaInicio ?? null,
+        createdAt: p.createdAt,
+      };
+    });
   }),
 
   atualizarPrestador: adminProcedure
@@ -617,5 +656,186 @@ export const terceirosRouter = router({
     .mutation(async ({ input }) => {
       await deleteRegistroAdmin(input.id);
       return { ok: true as const };
+    }),
+
+  fechamento: adminProcedure
+    .input(
+      z.object({
+        inicio: dataIso,
+        fim: dataIso,
+        prestadorId: z.number().int().positive().nullable().optional(),
+      }),
+    )
+    .query(async ({ input }) => {
+      if (input.fim < input.inicio) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Período inválido." });
+      }
+      const hoje = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/Sao_Paulo",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }).format(new Date());
+      const prestadores = (await listPrestadoresAdmin()).filter(
+        p => input.prestadorId == null || p.id === input.prestadorId,
+      );
+      const registros = await listRegistrosAdmin({
+        inicioIso: input.inicio,
+        fimIso: input.fim,
+        prestadorId: input.prestadorId,
+      });
+      const acordos = await listAcordosTodos();
+      const feriados = await listDiasSemExpediente();
+      const semExpediente = new Set(feriados.map(d => d.data));
+      const pagos = await listPeriodosPagos(input.inicio, input.fim);
+      const pagoPorPrestador = new Map(pagos.map(p => [p.prestadorId, p.pagoAt]));
+
+      const itens = prestadores.map(p => {
+        const modelo = normalizarModeloPagamento(p.modeloPagamento);
+        const acordosP = acordos
+          .filter(a => a.prestadorId === p.id)
+          .map(a => ({ vigenciaInicio: a.vigenciaInicio, valorMensal: Number(a.valorMensal) }));
+        const regs = registros
+          .filter(r => r.prestadorId === p.id)
+          .map(r => ({
+            dataServico: r.dataServico,
+            horaEntrada: r.horaEntrada,
+            horaSaida: r.horaSaida,
+            almocouNaEmpresaOverride: parseAlmocoOverride(r.almocouNaEmpresaOverride),
+            descontaDescansoOverride: parseAlmocoOverride(r.descontaDescansoOverride),
+            minutosDescansoOverride: r.minutosDescansoOverride,
+            pausaMinutosPadrao: p.pausaMinutos,
+          }));
+        const fechamento = fecharPrestadorPeriodo({
+          inicio: input.inicio,
+          fim: input.fim,
+          modelo,
+          valorMensal: valorMensalVigente(acordosP, input.inicio),
+          valorMensalPorMes: (ano, mes) =>
+            valorMensalVigente(acordosP, `${ano}-${String(mes).padStart(2, "0")}-01`),
+          diasSemExpediente: semExpediente,
+          registros: regs,
+          diariaBase: parseDiariaBase(p.diariaBase),
+          hojeIso: hoje,
+        });
+        return {
+          prestadorId: p.id,
+          nomeCompleto: p.nomeCompleto,
+          cpfMascarado: formatarCpf(p.cpf),
+          modeloPagamento: modelo,
+          pago: pagoPorPrestador.has(p.id),
+          pagoAt: pagoPorPrestador.get(p.id) ?? null,
+          ...fechamento,
+        };
+      }).filter(
+        item =>
+          input.prestadorId != null ||
+          item.modeloPagamento === "acordo_mensal" ||
+          registros.some(r => r.prestadorId === item.prestadorId),
+      );
+
+      return {
+        inicio: input.inicio,
+        fim: input.fim,
+        diasSemExpediente: feriados.filter(d => d.data >= input.inicio && d.data <= input.fim),
+        itens,
+        totais: {
+          horasTrabalhadas: Math.round(itens.reduce((s, i) => s + i.horasTrabalhadas, 0) * 100) / 100,
+          valorAPagar: Math.round(itens.reduce((s, i) => s + (i.valorAPagar ?? 0), 0) * 100) / 100,
+          valorValeTransporte: Math.round(itens.reduce((s, i) => s + i.valorValeTransporte, 0) * 100) / 100,
+          valorAlimentacao: Math.round(itens.reduce((s, i) => s + i.valorAlimentacao, 0) * 100) / 100,
+        },
+      };
+    }),
+
+  salvarAcordo: adminProcedure
+    .input(
+      z.object({
+        prestadorId: z.number().int().positive(),
+        valorMensal: z.number().positive().max(100_000),
+        vigenciaInicio: dataIso,
+        modeloPagamento: z.enum(["acordo_mensal", "regra_atual"]).optional(),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const row = await salvarAcordoPrestador(input);
+      return {
+        id: row.id,
+        prestadorId: row.prestadorId,
+        valorMensal: Number(row.valorMensal),
+        vigenciaInicio: row.vigenciaInicio,
+      };
+    }),
+
+  salvarModeloPagamento: adminProcedure
+    .input(
+      z.object({
+        prestadorId: z.number().int().positive(),
+        modeloPagamento: z.enum(["acordo_mensal", "regra_atual"]),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      await salvarModeloPagamento(input.prestadorId, input.modeloPagamento);
+      return { ok: true as const };
+    }),
+
+  listarDiasSemExpediente: adminProcedure
+    .input(z.object({ inicio: dataIso, fim: dataIso }))
+    .query(async ({ input }) => listDiasSemExpediente(input.inicio, input.fim)),
+
+  salvarDiaSemExpediente: adminProcedure
+    .input(z.object({ data: dataIso, motivo: z.string().max(255) }))
+    .mutation(async ({ input }) => {
+      await salvarDiaSemExpediente(input.data, input.motivo);
+      return { ok: true as const };
+    }),
+
+  removerDiaSemExpediente: adminProcedure
+    .input(z.object({ data: dataIso }))
+    .mutation(async ({ input }) => {
+      await removerDiaSemExpediente(input.data);
+      return { ok: true as const };
+    }),
+
+  marcarPeriodoPago: adminProcedure
+    .input(
+      z.object({
+        prestadorId: z.number().int().positive(),
+        inicio: dataIso,
+        fim: dataIso,
+        pago: z.boolean(),
+      }),
+    )
+    .mutation(async ({ input }) => {
+      const inicioDia = Number(input.inicio.slice(8, 10));
+      const fimDia = Number(input.fim.slice(8, 10));
+      const mesmoMes = input.inicio.slice(0, 7) === input.fim.slice(0, 7);
+      const ano = Number(input.inicio.slice(0, 4));
+      const mes = Number(input.inicio.slice(5, 7));
+      const oficial =
+        mesmoMes &&
+        ((inicioDia === 1 && fimDia === 15) ||
+          (inicioDia === 16 && fimDia === ultimoDiaDoMes(ano, mes)));
+      if (!oficial) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "Marque pago só no fechamento do dia 15 ou do último dia do mês.",
+        });
+      }
+      await marcarPeriodoPago({
+        prestadorId: input.prestadorId,
+        periodoInicio: input.inicio,
+        periodoFim: input.fim,
+        pago: input.pago,
+      });
+      return { ok: true as const, pago: input.pago };
+    }),
+
+  periodoPagamento: adminProcedure
+    .input(z.object({ dia: dataIso }))
+    .query(({ input }) => {
+      const ano = Number(input.dia.slice(0, 4));
+      const mes = Number(input.dia.slice(5, 7));
+      return periodoPagamentoTerceiros(ano, mes, quinzenaDaData(input.dia));
     }),
 });

@@ -50,10 +50,14 @@ Terceiros (`/terceiros-admin`):
 
 - `terceiros.prestadores` — lista os prestadores ativos
 - `terceiros.registros` — `{ "inicio": "2026-12-28", "fim": "2026-12-31", "prestadorId": null }`
+- `terceiros.fechamento` — `{ "inicio": "2026-12-16", "fim": "2026-12-31", "prestadorId": null }`. Também aceita período livre, por exemplo `14` a `31/12/2026`. Se o intervalo cruzar dois meses, cada mês usa a hora dele.
+- `terceiros.salvarAcordo` — valor mensal e vigência
+- `terceiros.salvarModelo` — `acordo_mensal` ou `regra_atual`
 - `terceiros.atualizarPrestador` — diária, pausa (`30` ou `60`) e observação
 - `terceiros.ajustarRegistro` — horário, almoço e descanso de um dia
+- `terceiros.marcarPeriodoPago` — só dia 15 ou último dia do mês; não altera os registros diários
 - `terceiros.marcarPago` — `{ "id": 12, "pago": true }`
-- `terceiros.excluirPrestador` e `terceiros.excluirRegistro` exigem `"confirmar": true`
+- `terceiros.excluirPrestador`, `terceiros.excluirRegistro` e `terceiros.removerDiaSemExpediente` exigem `"confirmar": true`
 
 A identificação pública por CPF e o registro feito pelo próprio prestador ficam só na página `/terceiros`.
 

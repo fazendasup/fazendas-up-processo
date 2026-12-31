@@ -1,16 +1,26 @@
 import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import {
+  terceirosAcordos,
   terceirosAjustes,
+  terceirosDiasSemExpediente,
+  terceirosPeriodosPagos,
   terceirosPrestadores,
   terceirosRegistros,
   type InsertTerceiroAjuste,
   type InsertTerceiroPrestador,
   type InsertTerceiroRegistro,
+  type TerceiroAcordoRow,
   type TerceiroAjusteRow,
+  type TerceiroDiaSemExpedienteRow,
   type TerceiroPrestadorRow,
   type TerceiroRegistroRow,
 } from "../drizzle/schema";
+import {
+  acordoVigenteEm,
+  normalizarModeloPagamento,
+  type ModeloPagamentoTerceiros,
+} from "@shared/terceirosAcordo";
 import { getDb } from "./db";
 import {
   horarioNaRegraAlmocoEmpresa,
@@ -162,6 +172,86 @@ export async function ensureTerceirosTables(): Promise<void> {
     );
   } catch (err) {
     console.error("[Database] seed diária Reinaldo:", err);
+  }
+  try {
+    await db.execute(
+      sql.raw(
+        "ALTER TABLE `terceiros_prestadores` ADD COLUMN `modeloPagamento` varchar(32) NOT NULL DEFAULT 'regra_atual'",
+      ),
+    );
+  } catch {
+    // coluna já existe
+  }
+  try {
+    await db.execute(sql.raw(`CREATE TABLE IF NOT EXISTS \`terceiros_acordos\` (
+  \`id\` int AUTO_INCREMENT NOT NULL,
+  \`prestadorId\` int NOT NULL,
+  \`valorMensal\` decimal(10, 2) NOT NULL,
+  \`vigenciaInicio\` varchar(10) NOT NULL,
+  \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (\`id\`),
+  UNIQUE KEY \`uq_terceiros_acordos_prest_vigencia\` (\`prestadorId\`, \`vigenciaInicio\`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`));
+    await db.execute(sql.raw(`CREATE TABLE IF NOT EXISTS \`terceiros_dias_sem_expediente\` (
+  \`data\` varchar(10) NOT NULL,
+  \`motivo\` varchar(255) NOT NULL,
+  \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (\`data\`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`));
+    await db.execute(sql.raw(`CREATE TABLE IF NOT EXISTS \`terceiros_periodos_pagos\` (
+  \`id\` int AUTO_INCREMENT NOT NULL,
+  \`prestadorId\` int NOT NULL,
+  \`periodoInicio\` varchar(10) NOT NULL,
+  \`periodoFim\` varchar(10) NOT NULL,
+  \`pagoAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (\`id\`),
+  UNIQUE KEY \`uq_terceiros_periodos_pagos\` (\`prestadorId\`, \`periodoInicio\`, \`periodoFim\`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`));
+  } catch (err) {
+    console.error("[Database] ensureTerceirosTables acordo:", err);
+  }
+  try {
+    await db.execute(
+      sql.raw(
+        "INSERT IGNORE INTO `terceiros_dias_sem_expediente` (`data`, `motivo`) VALUES ('2026-12-25', 'Natal')",
+      ),
+    );
+    const acordosIniciais: Array<{ nome: string; valor: string }> = [
+      { nome: "ana beatriz lima", valor: "2000.00" },
+      { nome: "natalie de figueiredo pereira", valor: "2000.00" },
+      { nome: "vanessa das chagas jacauna", valor: "2000.00" },
+      { nome: "thalita da costa silva", valor: "2000.00" },
+      { nome: "mirtene dos santos rocha lins", valor: "2500.00" },
+    ];
+    const prestadores = await db
+      .select({
+        id: terceirosPrestadores.id,
+        nomeCompleto: terceirosPrestadores.nomeCompleto,
+      })
+      .from(terceirosPrestadores);
+    for (const item of acordosIniciais) {
+      const prestador = prestadores.find(
+        p => p.nomeCompleto.trim().toLowerCase() === item.nome,
+      );
+      if (!prestador) continue;
+      const existentes = await db
+        .select({ id: terceirosAcordos.id })
+        .from(terceirosAcordos)
+        .where(eq(terceirosAcordos.prestadorId, prestador.id))
+        .limit(1);
+      if (existentes[0]) continue;
+      await db.insert(terceirosAcordos).values({
+        prestadorId: prestador.id,
+        valorMensal: item.valor,
+        vigenciaInicio: "2026-12-01",
+      });
+      await db
+        .update(terceirosPrestadores)
+        .set({ modeloPagamento: "acordo_mensal" })
+        .where(eq(terceirosPrestadores.id, prestador.id));
+    }
+  } catch (err) {
+    console.error("[Database] seed acordo mensal terceiros:", err);
   }
 }
 
@@ -787,4 +877,190 @@ export async function setRegistroPago(
     .limit(1);
   if (!row[0]) throw new Error("Registro não encontrado.");
   return row[0];
+}
+
+export async function listAcordosPrestador(prestadorId: number): Promise<TerceiroAcordoRow[]> {
+  await ensureTerceirosTables();
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select()
+    .from(terceirosAcordos)
+    .where(eq(terceirosAcordos.prestadorId, prestadorId))
+    .orderBy(asc(terceirosAcordos.vigenciaInicio));
+}
+
+export async function listAcordosTodos(): Promise<TerceiroAcordoRow[]> {
+  await ensureTerceirosTables();
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(terceirosAcordos).orderBy(asc(terceirosAcordos.vigenciaInicio));
+}
+
+export async function salvarAcordoPrestador(input: {
+  prestadorId: number;
+  valorMensal: number;
+  vigenciaInicio: string;
+  modeloPagamento?: ModeloPagamentoTerceiros;
+}): Promise<TerceiroAcordoRow> {
+  await ensureTerceirosTables();
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  if (!Number.isFinite(input.valorMensal) || input.valorMensal <= 0) {
+    throw new Error("Valor mensal inválido.");
+  }
+  const valor = String(Math.round(input.valorMensal * 100) / 100);
+  const existente = await db
+    .select()
+    .from(terceirosAcordos)
+    .where(
+      and(
+        eq(terceirosAcordos.prestadorId, input.prestadorId),
+        eq(terceirosAcordos.vigenciaInicio, input.vigenciaInicio),
+      ),
+    )
+    .limit(1);
+  if (existente[0]) {
+    await db
+      .update(terceirosAcordos)
+      .set({ valorMensal: valor })
+      .where(eq(terceirosAcordos.id, existente[0].id));
+  } else {
+    await db.insert(terceirosAcordos).values({
+      prestadorId: input.prestadorId,
+      valorMensal: valor,
+      vigenciaInicio: input.vigenciaInicio,
+    });
+  }
+  if (input.modeloPagamento) {
+    await db
+      .update(terceirosPrestadores)
+      .set({ modeloPagamento: normalizarModeloPagamento(input.modeloPagamento) })
+      .where(eq(terceirosPrestadores.id, input.prestadorId));
+  }
+  const row = await db
+    .select()
+    .from(terceirosAcordos)
+    .where(
+      and(
+        eq(terceirosAcordos.prestadorId, input.prestadorId),
+        eq(terceirosAcordos.vigenciaInicio, input.vigenciaInicio),
+      ),
+    )
+    .limit(1);
+  if (!row[0]) throw new Error("Acordo não gravado.");
+  return row[0];
+}
+
+export async function salvarModeloPagamento(
+  prestadorId: number,
+  modelo: ModeloPagamentoTerceiros,
+): Promise<void> {
+  await ensureTerceirosTables();
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db
+    .update(terceirosPrestadores)
+    .set({ modeloPagamento: normalizarModeloPagamento(modelo) })
+    .where(eq(terceirosPrestadores.id, prestadorId));
+}
+
+export async function listDiasSemExpediente(
+  inicioIso?: string,
+  fimIso?: string,
+): Promise<TerceiroDiaSemExpedienteRow[]> {
+  await ensureTerceirosTables();
+  const db = await getDb();
+  if (!db) return [];
+  const conds = [];
+  if (inicioIso) conds.push(gte(terceirosDiasSemExpediente.data, inicioIso));
+  if (fimIso) conds.push(lte(terceirosDiasSemExpediente.data, fimIso));
+  return db
+    .select()
+    .from(terceirosDiasSemExpediente)
+    .where(conds.length ? and(...conds) : undefined)
+    .orderBy(asc(terceirosDiasSemExpediente.data));
+}
+
+export async function salvarDiaSemExpediente(data: string, motivo: string): Promise<void> {
+  await ensureTerceirosTables();
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const texto = motivo.trim() || "Sem expediente";
+  await db
+    .insert(terceirosDiasSemExpediente)
+    .values({ data, motivo: texto })
+    .onDuplicateKeyUpdate({ set: { motivo: texto } });
+}
+
+export async function removerDiaSemExpediente(data: string): Promise<void> {
+  await ensureTerceirosTables();
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  await db.delete(terceirosDiasSemExpediente).where(eq(terceirosDiasSemExpediente.data, data));
+}
+
+export async function listPeriodosPagos(
+  inicioIso: string,
+  fimIso: string,
+): Promise<Array<{ prestadorId: number; periodoInicio: string; periodoFim: string; pagoAt: Date }>> {
+  await ensureTerceirosTables();
+  const db = await getDb();
+  if (!db) return [];
+  return db
+    .select({
+      prestadorId: terceirosPeriodosPagos.prestadorId,
+      periodoInicio: terceirosPeriodosPagos.periodoInicio,
+      periodoFim: terceirosPeriodosPagos.periodoFim,
+      pagoAt: terceirosPeriodosPagos.pagoAt,
+    })
+    .from(terceirosPeriodosPagos)
+    .where(
+      and(
+        eq(terceirosPeriodosPagos.periodoInicio, inicioIso),
+        eq(terceirosPeriodosPagos.periodoFim, fimIso),
+      ),
+    );
+}
+
+export async function marcarPeriodoPago(input: {
+  prestadorId: number;
+  periodoInicio: string;
+  periodoFim: string;
+  pago: boolean;
+}): Promise<void> {
+  await ensureTerceirosTables();
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  if (!input.pago) {
+    await db
+      .delete(terceirosPeriodosPagos)
+      .where(
+        and(
+          eq(terceirosPeriodosPagos.prestadorId, input.prestadorId),
+          eq(terceirosPeriodosPagos.periodoInicio, input.periodoInicio),
+          eq(terceirosPeriodosPagos.periodoFim, input.periodoFim),
+        ),
+      );
+    return;
+  }
+  await db
+    .insert(terceirosPeriodosPagos)
+    .values({
+      prestadorId: input.prestadorId,
+      periodoInicio: input.periodoInicio,
+      periodoFim: input.periodoFim,
+    })
+    .onDuplicateKeyUpdate({ set: { pagoAt: new Date() } });
+}
+
+export function valorMensalVigente(
+  acordos: Array<{ vigenciaInicio: string; valorMensal: string | number }>,
+  dataIso: string,
+): number | null {
+  const parsed = acordos.map(a => ({
+    vigenciaInicio: a.vigenciaInicio,
+    valorMensal: Number(a.valorMensal),
+  }));
+  return acordoVigenteEm(parsed, dataIso)?.valorMensal ?? null;
 }

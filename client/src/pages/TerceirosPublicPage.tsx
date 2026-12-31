@@ -250,9 +250,11 @@ export default function TerceirosPublicPage() {
           </h1>
           <p className="text-sm text-muted-foreground">
             {prestador?.cpfMascarado}
-            {prestador?.diariaBase != null
-              ? ` · Diária ${fmtMoney(prestador.diariaBase)} / 8h`
-              : null}
+            {prestador?.modeloPagamento === "acordo_mensal"
+              ? " · Acordo mensal"
+              : prestador?.diariaBase != null
+                ? ` · Diária ${fmtMoney(prestador.diariaBase)} / 8h`
+                : null}
           </p>
           {prestador?.observacao ? (
             <p className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
@@ -269,10 +271,14 @@ export default function TerceirosPublicPage() {
       <Card className="border-emerald-200 bg-emerald-50/60 dark:border-emerald-900 dark:bg-emerald-950/30">
         <CardContent className="p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            Em aberto
+            {prestador?.modeloPagamento === "acordo_mensal" ? "Horas registradas" : "Em aberto"}
           </p>
           <p className="mt-1 text-2xl font-bold tabular-nums text-emerald-800 dark:text-emerald-200">
-            {fmtMoney(emAberto)}
+            {prestador?.modeloPagamento === "acordo_mensal"
+              ? `${registros
+                  .reduce((s, r) => s + (r.pagamento?.horasTrabalhadas ?? 0), 0)
+                  .toLocaleString("pt-BR")} h`
+              : fmtMoney(emAberto)}
           </p>
         </CardContent>
       </Card>
@@ -430,17 +436,21 @@ export default function TerceirosPublicPage() {
                     </p>
                     <p className="mt-0.5 text-xs">
                       <span className="font-semibold tabular-nums">
-                        {fmtMoney(r.valorTotal)}
+                        {prestador?.modeloPagamento === "acordo_mensal"
+                          ? `VT ${fmtMoney(r.pagamento?.valorValeTransporte)} · alimentação ${fmtMoney(r.pagamento?.valorAlimentacao)}`
+                          : fmtMoney(r.valorTotal)}
                       </span>
-                      <span
-                        className={
-                          r.pago
-                            ? "ml-2 text-emerald-700"
-                            : "ml-2 text-amber-700"
-                        }
-                      >
-                        {r.pago ? "pago" : "em aberto"}
-                      </span>
+                      {prestador?.modeloPagamento === "acordo_mensal" ? null : (
+                        <span
+                          className={
+                            r.pago
+                              ? "ml-2 text-emerald-700"
+                              : "ml-2 text-amber-700"
+                          }
+                        >
+                          {r.pago ? "pago" : "em aberto"}
+                        </span>
+                      )}
                     </p>
                     {ultimo ? (
                       <p className="mt-1.5 border-l-2 border-sky-300 pl-2 text-[11px] leading-snug text-sky-900 dark:border-sky-700 dark:text-sky-100">

@@ -22,6 +22,7 @@ describe("API de operação", () => {
     expect(ACOES_OPERACAO.some((a) => a.procedimento.startsWith("torres.") && a.tipo === "mutation")).toBe(false);
     expect(acaoOperacao("ciclos.aplicarNaCaixa")?.tipo).toBe("mutation");
     expect(acaoOperacao("terceiros.registros")?.procedimento).toBe("terceiros.listRegistros");
+    expect(acaoOperacao("terceiros.fechamento")?.procedimento).toBe("terceiros.fechamento");
     expect(acaoOperacao("terceiros.identificar")).toBeUndefined();
     expect(acaoOperacao("terceiros.salvarRegistro")).toBeUndefined();
   });
@@ -44,12 +45,21 @@ describe("API de operação", () => {
       inicio: "2026-12-28",
       fim: "2026-12-31",
       dataServico: "2026-12-30",
+      vigenciaInicio: "2026-12-01",
       horaEntrada: "07:00",
       horaSaida: "16:00",
-    }) as { inicio: string; fim: string; dataServico: string; horaEntrada: string; horaSaida: string };
+    }) as {
+      inicio: string;
+      fim: string;
+      dataServico: string;
+      vigenciaInicio: string;
+      horaEntrada: string;
+      horaSaida: string;
+    };
     expect(saida.inicio).toBe("2026-12-28");
     expect(saida.fim).toBe("2026-12-31");
     expect(saida.dataServico).toBe("2026-12-30");
+    expect(saida.vigenciaInicio).toBe("2026-12-01");
     expect(saida.horaEntrada).toBe("07:00");
     expect(saida.horaSaida).toBe("16:00");
   });

@@ -1452,6 +1452,11 @@ export const terceirosPrestadores = mysqlTable(
      */
     diariaBase: decimal("diariaBase", { precision: 10, scale: 2 }),
     /**
+     * acordo_mensal = valor mensal fechado ÷ horas esperadas do mês.
+     * regra_atual = diária, hora avulsa ou outra regra já cadastrada.
+     */
+    modeloPagamento: varchar("modeloPagamento", { length: 32 }).notNull().default("regra_atual"),
+    /**
      * Pausa diária descontada das horas: 30 ou 60 (padrão 60).
      */
     pausaMinutos: int("pausaMinutos").notNull().default(60),
@@ -1531,6 +1536,58 @@ export const terceirosAjustes = mysqlTable("terceiros_ajustes", {
 
 export type TerceiroAjusteRow = typeof terceirosAjustes.$inferSelect;
 export type InsertTerceiroAjuste = typeof terceirosAjustes.$inferInsert;
+
+/** Valor mensal fechado do prestador, com vigência. */
+export const terceirosAcordos = mysqlTable(
+  "terceiros_acordos",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    prestadorId: int("prestadorId").notNull(),
+    valorMensal: decimal("valorMensal", { precision: 10, scale: 2 }).notNull(),
+    /** Primeiro dia em que este valor vale (AAAA-MM-DD). */
+    vigenciaInicio: varchar("vigenciaInicio", { length: 10 }).notNull(),
+    createdAt: timestamp("createdAt").defaultNow().notNull(),
+  },
+  t => ({
+    uqVigencia: uniqueIndex("uq_terceiros_acordos_prest_vigencia").on(
+      t.prestadorId,
+      t.vigenciaInicio,
+    ),
+  }),
+);
+
+export type TerceiroAcordoRow = typeof terceirosAcordos.$inferSelect;
+export type InsertTerceiroAcordo = typeof terceirosAcordos.$inferInsert;
+
+/** Feriado ou dia sem expediente: sai das horas esperadas. */
+export const terceirosDiasSemExpediente = mysqlTable("terceiros_dias_sem_expediente", {
+  data: varchar("data", { length: 10 }).primaryKey(),
+  motivo: varchar("motivo", { length: 255 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+export type TerceiroDiaSemExpedienteRow = typeof terceirosDiasSemExpediente.$inferSelect;
+
+/** Pagamento do período (dia 15 ou fim do mês), sem mexer nos registros diários. */
+export const terceirosPeriodosPagos = mysqlTable(
+  "terceiros_periodos_pagos",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    prestadorId: int("prestadorId").notNull(),
+    periodoInicio: varchar("periodoInicio", { length: 10 }).notNull(),
+    periodoFim: varchar("periodoFim", { length: 10 }).notNull(),
+    pagoAt: timestamp("pagoAt").defaultNow().notNull(),
+  },
+  t => ({
+    uqPeriodo: uniqueIndex("uq_terceiros_periodos_pagos").on(
+      t.prestadorId,
+      t.periodoInicio,
+      t.periodoFim,
+    ),
+  }),
+);
+
+export type TerceiroPeriodoPagoRow = typeof terceirosPeriodosPagos.$inferSelect;
 
 /** Cabeçalho de NF de compra (XML importado ou sync Conta Azul). */
 export const compraNf = mysqlTable(

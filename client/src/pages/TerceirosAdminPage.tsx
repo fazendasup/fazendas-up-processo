@@ -68,13 +68,22 @@ function fmtMoney(n: number | null | undefined): string {
   });
 }
 
+function parseValorBr(texto: string): number {
+  const limpo = texto.trim();
+  if (!limpo) return NaN;
+  if (limpo.includes(",")) {
+    return Number(limpo.replace(/\./g, "").replace(",", "."));
+  }
+  return Number(limpo);
+}
+
 function fmtDataBr(iso: string): string {
   const [y, m, d] = iso.split("-");
   if (!y || !m || !d) return iso;
   return `${d}/${m}/${y}`;
 }
 
-type ModoFiltro = "dia" | "semana" | "periodo";
+type ModoFiltro = "dia" | "semana" | "periodo" | "dia15" | "fimMes";
 type AlimModo = "auto" | "empresa" | "vale";
 /** padrao = cadastro do prestador; 0 = não descontar; 30 | 60 = forçar */
 type DescModo = "padrao" | "0" | "30" | "60";
@@ -119,7 +128,12 @@ function minutosFromModo(modo: DescModo): 0 | 30 | 60 | null {
 
 export default function TerceirosAdminPage() {
   const hoje = hojeIsoSp();
-  const [modo, setModo] = useState<ModoFiltro>("semana");
+  const [modo, setModo] = useState<ModoFiltro>("fimMes");
+  const [mesFechamento, setMesFechamento] = useState(hoje.slice(0, 7));
+  const [valorMensalEdit, setValorMensalEdit] = useState<Record<number, string>>({});
+  const [vigenciaEdit, setVigenciaEdit] = useState(hoje);
+  const [feriadoData, setFeriadoData] = useState("");
+  const [feriadoMotivo, setFeriadoMotivo] = useState("");
   const [refDia, setRefDia] = useState(hoje);
   const [inicio, setInicio] = useState(inicioSemanaIso(hoje));
   const [fim, setFim] = useState(addDaysIso(inicioSemanaIso(hoje), 6));
@@ -136,8 +150,21 @@ export default function TerceirosAdminPage() {
       const ini = inicioSemanaIso(refDia);
       return { inicio: ini, fim: addDaysIso(ini, 6) };
     }
+    if (modo === "dia15") {
+      return { inicio: `${mesFechamento}-01`, fim: `${mesFechamento}-15` };
+    }
+    if (modo === "fimMes") {
+      const [ano, mes] = mesFechamento.split("-").map(Number);
+      const ultimo = new Date(Date.UTC(ano!, mes!, 0)).getUTCDate();
+      return {
+        inicio: `${mesFechamento}-16`,
+        fim: `${mesFechamento}-${String(ultimo).padStart(2, "0")}`,
+      };
+    }
     return { inicio, fim };
-  }, [modo, refDia, inicio, fim]);
+  }, [modo, refDia, inicio, fim, mesFechamento]);
+
+  const fechamentoOficial = modo === "dia15" || modo === "fimMes";
 
   const utils = trpc.useUtils();
   const prestadores = trpc.terceiros.listPrestadores.useQuery();
@@ -146,6 +173,20 @@ export default function TerceirosAdminPage() {
     fim: periodo.fim,
     prestadorId:
       prestadorId === "todos" ? null : Number(prestadorId) || null,
+  });
+  const fechamento = trpc.terceiros.fechamento.useQuery({
+    inicio: periodo.inicio,
+    fim: periodo.fim,
+    prestadorId:
+      prestadorId === "todos" ? null : Number(prestadorId) || null,
+  });
+  const feriados = trpc.terceiros.listarDiasSemExpediente.useQuery({
+    inicio: `${periodo.inicio.slice(0, 7)}-01`,
+    fim: (() => {
+      const [ano, mes] = periodo.fim.slice(0, 7).split("-").map(Number);
+      const ultimo = new Date(Date.UTC(ano!, mes!, 0)).getUTCDate();
+      return `${periodo.fim.slice(0, 7)}-${String(ultimo).padStart(2, "0")}`;
+    })(),
   });
 
   useEffect(() => {
@@ -168,6 +209,7 @@ export default function TerceirosAdminPage() {
       await Promise.all([
         utils.terceiros.listPrestadores.invalidate(),
         utils.terceiros.listRegistros.invalidate(),
+        utils.terceiros.fechamento.invalidate(),
       ]);
     },
     onError: err => toast.error(err.message),
@@ -179,6 +221,7 @@ export default function TerceirosAdminPage() {
       await Promise.all([
         utils.terceiros.listPrestadores.invalidate(),
         utils.terceiros.listRegistros.invalidate(),
+        utils.terceiros.fechamento.invalidate(),
       ]);
     },
     onError: err => toast.error(err.message),
@@ -187,7 +230,10 @@ export default function TerceirosAdminPage() {
   const excluirRegistro = trpc.terceiros.excluirRegistro.useMutation({
     onSuccess: async () => {
       toast.success("Dia removido");
-      await utils.terceiros.listRegistros.invalidate();
+      await Promise.all([
+        utils.terceiros.listRegistros.invalidate(),
+        utils.terceiros.fechamento.invalidate(),
+      ]);
     },
     onError: err => toast.error(err.message),
   });
@@ -200,11 +246,63 @@ export default function TerceirosAdminPage() {
     onError: err => toast.error(err.message),
   });
 
+  const salvarAcordo = trpc.terceiros.salvarAcordo.useMutation({
+    onSuccess: async () => {
+      toast.success("Acordo mensal salvo");
+      await Promise.all([
+        utils.terceiros.listPrestadores.invalidate(),
+        utils.terceiros.fechamento.invalidate(),
+      ]);
+    },
+    onError: err => toast.error(err.message),
+  });
+  const salvarModelo = trpc.terceiros.salvarModeloPagamento.useMutation({
+    onSuccess: async () => {
+      toast.success("Modelo de pagamento atualizado");
+      await Promise.all([
+        utils.terceiros.listPrestadores.invalidate(),
+        utils.terceiros.fechamento.invalidate(),
+      ]);
+    },
+    onError: err => toast.error(err.message),
+  });
+  const salvarFeriado = trpc.terceiros.salvarDiaSemExpediente.useMutation({
+    onSuccess: async () => {
+      toast.success("Dia sem expediente salvo");
+      setFeriadoData("");
+      setFeriadoMotivo("");
+      await Promise.all([
+        utils.terceiros.listarDiasSemExpediente.invalidate(),
+        utils.terceiros.fechamento.invalidate(),
+      ]);
+    },
+    onError: err => toast.error(err.message),
+  });
+  const removerFeriado = trpc.terceiros.removerDiaSemExpediente.useMutation({
+    onSuccess: async () => {
+      await Promise.all([
+        utils.terceiros.listarDiasSemExpediente.invalidate(),
+        utils.terceiros.fechamento.invalidate(),
+      ]);
+    },
+    onError: err => toast.error(err.message),
+  });
+  const marcarPeriodo = trpc.terceiros.marcarPeriodoPago.useMutation({
+    onSuccess: async (_d, vars) => {
+      toast.success(vars.pago ? "Período marcado como pago" : "Período voltou para em aberto");
+      await utils.terceiros.fechamento.invalidate();
+    },
+    onError: err => toast.error(err.message),
+  });
+
   const ajustar = trpc.terceiros.ajustarRegistro.useMutation({
     onSuccess: async () => {
       toast.success("Ajuste salvo — o PJ verá no histórico");
       setEditando(null);
-      await utils.terceiros.listRegistros.invalidate();
+      await Promise.all([
+        utils.terceiros.listRegistros.invalidate(),
+        utils.terceiros.fechamento.invalidate(),
+      ]);
     },
     onError: err => toast.error(err.message),
   });
@@ -241,17 +339,28 @@ export default function TerceirosAdminPage() {
                 value={modo}
                 onValueChange={v => setModo(v as ModoFiltro)}
               >
-                <SelectTrigger className="w-[140px]">
+                <SelectTrigger className="w-[170px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="dia15">Dia 15</SelectItem>
+                  <SelectItem value="fimMes">Fim do mês</SelectItem>
+                  <SelectItem value="periodo">Período livre</SelectItem>
                   <SelectItem value="dia">Dia</SelectItem>
                   <SelectItem value="semana">Semana</SelectItem>
-                  <SelectItem value="periodo">Período</SelectItem>
                 </SelectContent>
               </Select>
             </div>
-            {modo === "periodo" ? (
+            {modo === "dia15" || modo === "fimMes" ? (
+              <div>
+                <Label>Mês</Label>
+                <Input
+                  type="month"
+                  value={mesFechamento}
+                  onChange={e => setMesFechamento(e.target.value)}
+                />
+              </div>
+            ) : modo === "periodo" ? (
               <>
                 <div>
                   <Label>Início</Label>
@@ -334,7 +443,7 @@ export default function TerceirosAdminPage() {
                 Total do período
               </p>
               <p className="mt-1 text-2xl font-semibold tabular-nums">
-                {fmtMoney(data?.totais.valorTotal)}
+                {fmtMoney(fechamento.data?.totais.valorAPagar)}
               </p>
             </CardContent>
           </Card>
@@ -344,11 +453,172 @@ export default function TerceirosAdminPage() {
                 Em aberto
               </p>
               <p className="mt-1 text-2xl font-semibold tabular-nums text-amber-700">
-                {fmtMoney(data?.totais.emAberto)}
+                {fmtMoney(
+                  fechamento.data
+                    ? fechamento.data.itens
+                        .filter(item => !item.pago)
+                        .reduce((soma, item) => soma + (item.valorAPagar ?? 0), 0)
+                    : null,
+                )}
               </p>
             </CardContent>
           </Card>
         </div>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Fechamento do período</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-xs text-muted-foreground">
+              Vale-transporte {fmtMoney(fechamento.data?.totais.valorValeTransporte)} · alimentação{" "}
+              {fmtMoney(fechamento.data?.totais.valorAlimentacao)}. Esses valores ficam fora da conta do acordo mensal.
+            </p>
+            {(fechamento.data?.itens.length ?? 0) === 0 ? (
+              <p className="text-sm text-muted-foreground">Nenhum prestador no filtro.</p>
+            ) : (
+              <div className="overflow-x-auto rounded-lg border">
+                <table className="w-full min-w-[980px] text-sm">
+                  <thead>
+                    <tr className="border-b bg-muted/40 text-left text-[11px] font-semibold uppercase text-muted-foreground">
+                      <th className="px-3 py-2">Prestador</th>
+                      <th className="px-3 py-2">Modelo</th>
+                      <th className="px-3 py-2 text-right">Horas mês</th>
+                      <th className="px-3 py-2 text-right">Hora</th>
+                      <th className="px-3 py-2 text-right">Esperadas</th>
+                      <th className="px-3 py-2 text-right">Trabalhadas</th>
+                      <th className="px-3 py-2 text-right">Diferença</th>
+                      <th className="px-3 py-2 text-right">A pagar</th>
+                      <th className="px-3 py-2">Pago</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {fechamento.data!.itens.map(item => (
+                      <tr key={item.prestadorId} className="border-b align-top last:border-0">
+                        <td className="px-3 py-2">
+                          <div className="font-medium">{item.nomeCompleto}</div>
+                          {item.diasSemRegistro.length > 0 ? (
+                            <p className="mt-1 text-[11px] text-amber-800">
+                              Sem registro: {item.diasSemRegistro.map(fmtDataBr).join(", ")}
+                            </p>
+                          ) : null}
+                          {item.alertas
+                            .filter(a => a.tipo === "suspeito")
+                            .map(a => (
+                              <p key={a.data + a.texto} className="mt-1 text-[11px] text-red-700">
+                                {a.texto}
+                              </p>
+                            ))}
+                          {item.meses.length > 1
+                            ? item.meses.map(m => (
+                                <p key={`${m.ano}-${m.mes}`} className="mt-1 text-[11px] text-muted-foreground">
+                                  {String(m.mes).padStart(2, "0")}/{m.ano}: {m.horasTrabalhadas}h ×{" "}
+                                  {m.valorHora != null
+                                    ? m.valorHora.toLocaleString("pt-BR", { minimumFractionDigits: 4 })
+                                    : "—"}{" "}
+                                  = {fmtMoney(m.valorHoras)}
+                                </p>
+                              ))
+                            : null}
+                        </td>
+                        <td className="px-3 py-2 text-xs">
+                          {item.modeloPagamento === "acordo_mensal" ? "Acordo mensal" : "Regra atual"}
+                        </td>
+                        <td className="px-3 py-2 text-right tabular-nums">
+                          {item.horasEsperadasMes ?? "—"}
+                        </td>
+                        <td className="px-3 py-2 text-right tabular-nums">
+                          {item.valorHora != null
+                            ? item.valorHora.toLocaleString("pt-BR", {
+                                style: "currency",
+                                currency: "BRL",
+                                minimumFractionDigits: 4,
+                              })
+                            : "—"}
+                        </td>
+                        <td className="px-3 py-2 text-right tabular-nums">
+                          {item.horasEsperadasPeriodo.toLocaleString("pt-BR")}
+                        </td>
+                        <td className="px-3 py-2 text-right tabular-nums">
+                          {item.horasTrabalhadas.toLocaleString("pt-BR")}
+                        </td>
+                        <td className="px-3 py-2 text-right tabular-nums">
+                          {item.diferencaHoras > 0 ? "+" : ""}
+                          {item.diferencaHoras.toLocaleString("pt-BR")}
+                        </td>
+                        <td className="px-3 py-2 text-right font-semibold tabular-nums">
+                          {fmtMoney(item.valorAPagar)}
+                        </td>
+                        <td className="px-3 py-2">
+                          {fechamentoOficial ? (
+                            <Button
+                              size="sm"
+                              variant={item.pago ? "secondary" : "outline"}
+                              disabled={marcarPeriodo.isPending}
+                              onClick={() =>
+                                marcarPeriodo.mutate({
+                                  prestadorId: item.prestadorId,
+                                  inicio: periodo.inicio,
+                                  fim: periodo.fim,
+                                  pago: !item.pago,
+                                })
+                              }
+                            >
+                              {item.pago ? "Pago" : "Em aberto"}
+                            </Button>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">Só no dia 15 ou no fim do mês</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base">Dias sem expediente</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="flex flex-wrap items-end gap-2">
+              <div>
+                <Label>Data</Label>
+                <Input type="date" value={feriadoData} onChange={e => setFeriadoData(e.target.value)} />
+              </div>
+              <div>
+                <Label>Motivo</Label>
+                <Input value={feriadoMotivo} onChange={e => setFeriadoMotivo(e.target.value)} />
+              </div>
+              <Button
+                size="sm"
+                disabled={!feriadoData || salvarFeriado.isPending}
+                onClick={() => salvarFeriado.mutate({ data: feriadoData, motivo: feriadoMotivo })}
+              >
+                Incluir
+              </Button>
+            </div>
+            <ul className="text-sm">
+              {(feriados.data ?? []).map(d => (
+                <li key={d.data} className="flex items-center justify-between gap-2 border-b py-1">
+                  <span>
+                    {fmtDataBr(d.data)} · {d.motivo}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => removerFeriado.mutate({ data: d.data })}
+                  >
+                    Remover
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
 
         <Card>
           <CardHeader className="pb-2">
@@ -398,10 +668,18 @@ export default function TerceirosAdminPage() {
                           {formatarHorasDecimais(p.horasTrabalhadas)}
                         </td>
                         <td className="px-3 py-2 text-right font-semibold tabular-nums">
-                          {fmtMoney(p.valorTotal)}
+                          {fmtMoney(
+                            fechamento.data?.itens.find(i => i.prestadorId === p.prestadorId)
+                              ?.valorAPagar ?? p.valorTotal,
+                          )}
                         </td>
                         <td className="px-3 py-2 text-right font-semibold tabular-nums text-amber-700">
-                          {fmtMoney(p.emAberto)}
+                          {fechamento.data?.itens.find(i => i.prestadorId === p.prestadorId)?.pago
+                            ? fmtMoney(0)
+                            : fmtMoney(
+                                fechamento.data?.itens.find(i => i.prestadorId === p.prestadorId)
+                                  ?.valorAPagar ?? p.emAberto,
+                              )}
                         </td>
                       </tr>
                     ))}
@@ -540,33 +818,41 @@ export default function TerceirosAdminPage() {
                           </p>
                         </td>
                         <td className="px-3 py-2 text-right font-semibold tabular-nums">
-                          {fmtMoney(r.valorTotal)}
+                          {prestadores.data?.find(p => p.id === r.prestadorId)?.modeloPagamento ===
+                          "acordo_mensal"
+                            ? `VT ${fmtMoney(r.pagamento?.valorValeTransporte)} · alim. ${fmtMoney(r.pagamento?.valorAlimentacao)}`
+                            : fmtMoney(r.valorTotal)}
                         </td>
                         <td className="px-3 py-2">
-                          <Button
-                            size="sm"
-                            variant={r.pago ? "secondary" : "outline"}
-                            className="gap-1"
-                            disabled={marcarPago.isPending}
-                            onClick={() =>
-                              marcarPago.mutate({
-                                id: r.id,
-                                pago: !r.pago,
-                              })
-                            }
-                          >
-                            {r.pago ? (
-                              <>
-                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                                Pago
-                              </>
-                            ) : (
-                              <>
-                                <Circle className="h-3.5 w-3.5" />
-                                Em aberto
-                              </>
-                            )}
-                          </Button>
+                          {prestadores.data?.find(p => p.id === r.prestadorId)?.modeloPagamento ===
+                          "acordo_mensal" ? (
+                            <span className="text-xs text-muted-foreground">Pago no período</span>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant={r.pago ? "secondary" : "outline"}
+                              className="gap-1"
+                              disabled={marcarPago.isPending}
+                              onClick={() =>
+                                marcarPago.mutate({
+                                  id: r.id,
+                                  pago: !r.pago,
+                                })
+                              }
+                            >
+                              {r.pago ? (
+                                <>
+                                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                                  Pago
+                                </>
+                              ) : (
+                                <>
+                                  <Circle className="h-3.5 w-3.5" />
+                                  Em aberto
+                                </>
+                              )}
+                            </Button>
+                          )}
                         </td>
                         <td className="px-3 py-2 text-right whitespace-nowrap">
                           <Button
@@ -637,10 +923,100 @@ export default function TerceirosAdminPage() {
                       <p className="font-medium">{p.nomeCompleto}</p>
                       <p className="text-xs text-muted-foreground">
                         {p.cpfMascarado}
-                        {p.diariaBase != null
-                          ? ` · Diária ${fmtMoney(p.diariaBase)} / 8h`
-                          : " · Diária padrão R$ 90 / 8h"}
+                        {p.modeloPagamento === "acordo_mensal"
+                          ? ` · Acordo mensal${p.valorMensal != null ? ` ${fmtMoney(p.valorMensal)}` : ""}${
+                              p.vigenciaInicio ? ` desde ${fmtDataBr(p.vigenciaInicio)}` : ""
+                            }`
+                          : p.diariaBase != null
+                            ? ` · Diária ${fmtMoney(p.diariaBase)} / 8h`
+                            : " · Diária padrão R$ 90 / 8h"}
                       </p>
+                      <div className="mt-2 grid max-w-xl gap-2 sm:grid-cols-3">
+                        <div>
+                          <Label className="text-[11px] text-muted-foreground">Modelo</Label>
+                          <Select
+                            value={p.modeloPagamento === "acordo_mensal" ? "acordo_mensal" : "regra_atual"}
+                            disabled={salvarModelo.isPending}
+                            onValueChange={v =>
+                              salvarModelo.mutate({
+                                prestadorId: p.id,
+                                modeloPagamento: v === "acordo_mensal" ? "acordo_mensal" : "regra_atual",
+                              })
+                            }
+                          >
+                            <SelectTrigger className="mt-1 h-8 text-xs">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="acordo_mensal">Acordo mensal</SelectItem>
+                              <SelectItem value="regra_atual">Regra atual</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <Label className="text-[11px] text-muted-foreground">Valor mensal</Label>
+                          <Input
+                            className="mt-1 h-8 text-xs"
+                            inputMode="decimal"
+                            placeholder={
+                              p.valorMensal != null
+                                ? p.valorMensal.toLocaleString("pt-BR", {
+                                    minimumFractionDigits: 2,
+                                  })
+                                : "2000,00"
+                            }
+                            value={
+                              valorMensalEdit[p.id] ??
+                              (p.valorMensal != null
+                                ? p.valorMensal.toLocaleString("pt-BR", {
+                                    minimumFractionDigits: 2,
+                                  })
+                                : "")
+                            }
+                            onChange={e =>
+                              setValorMensalEdit(prev => ({ ...prev, [p.id]: e.target.value }))
+                            }
+                          />
+                        </div>
+                        <div>
+                          <Label className="text-[11px] text-muted-foreground">Vigência</Label>
+                          <div className="mt-1 flex gap-1">
+                            <Input
+                              className="h-8 text-xs"
+                              type="date"
+                              value={vigenciaEdit}
+                              onChange={e => setVigenciaEdit(e.target.value)}
+                            />
+                            <Button
+                              size="sm"
+                              className="h-8"
+                              disabled={salvarAcordo.isPending}
+                              onClick={() => {
+                                const valor = parseValorBr(
+                                  valorMensalEdit[p.id] ??
+                                    (p.valorMensal != null
+                                      ? p.valorMensal.toLocaleString("pt-BR", {
+                                          minimumFractionDigits: 2,
+                                        })
+                                      : ""),
+                                );
+                                if (!Number.isFinite(valor) || valor <= 0) {
+                                  toast.error("Informe o valor mensal.");
+                                  return;
+                                }
+                                salvarAcordo.mutate({
+                                  prestadorId: p.id,
+                                  valorMensal: valor,
+                                  vigenciaInicio: vigenciaEdit,
+                                  modeloPagamento: "acordo_mensal",
+                                });
+                              }}
+                            >
+                              Salvar
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
                       {p.observacao ? (
                         <p className="mt-1 text-xs text-amber-800 dark:text-amber-200">
                           {p.observacao}
