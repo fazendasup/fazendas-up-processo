@@ -79,7 +79,7 @@ export type FechamentoPrestadorTerceiros = {
   /** Só na regra atual: total diário já usado hoje, sem recalcular pelo acordo. */
   valorRegraAtual: number | null;
   valorAPagar: number | null;
-  /** O que ainda falta pagar: na regra atual, só os dias em aberto. */
+  /** O que ainda falta pagar: só os dias ainda em aberto. */
   valorEmAberto: number | null;
   valorValeTransporte: number;
   valorAlimentacao: number;
@@ -393,6 +393,34 @@ export function fecharPrestadorPeriodo(input: {
       ? null
       : round2(meses.reduce((s, m) => s + (m.valorHoras ?? 0), 0));
   const valorRegra = round2(valorRegraAtual);
+  let valorEmAbertoAcordo = 0;
+  let diasAcordo = 0;
+  let diasPagosAcordo = 0;
+  if (modelo === "acordo_mensal") {
+    for (const r of Array.from(porDia.values())) {
+      const horas = horasPorDia.get(r.dataServico);
+      if (horas == null) continue;
+      diasAcordo += 1;
+      if (r.pago) {
+        diasPagosAcordo += 1;
+        continue;
+      }
+      const fatia = meses.find(
+        (m) => r.dataServico >= m.inicio && r.dataServico <= m.fim,
+      );
+      valorEmAbertoAcordo += valorDiaDoAcordo(horas, fatia?.valorHora ?? null) ?? 0;
+    }
+  }
+  const valorEmAberto =
+    modelo === "acordo_mensal"
+      ? valorHorasAcordo == null
+        ? null
+        : diasAcordo > 0 && diasPagosAcordo === diasAcordo
+          ? 0
+          : diasPagosAcordo === 0
+            ? valorHorasAcordo
+            : round2(valorEmAbertoAcordo)
+      : round2(valorEmAbertoRegra);
 
   return {
     modelo,
@@ -406,7 +434,7 @@ export function fecharPrestadorPeriodo(input: {
     valorHoras: modelo === "acordo_mensal" ? valorHorasAcordo : null,
     valorRegraAtual: modelo === "regra_atual" ? valorRegra : null,
     valorAPagar: modelo === "acordo_mensal" ? valorHorasAcordo : valorRegra,
-    valorEmAberto: modelo === "acordo_mensal" ? valorHorasAcordo : round2(valorEmAbertoRegra),
+    valorEmAberto,
     valorValeTransporte: round2(valorValeTransporte),
     valorAlimentacao: round2(valorAlimentacao),
     meses,

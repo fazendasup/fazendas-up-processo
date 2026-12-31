@@ -18,9 +18,9 @@ import {
 
 const STORAGE_KEY = "terceiros.acessoToken";
 
-function hojeIsoSp(): string {
+function hojeIsoManaus(): string {
   return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Sao_Paulo",
+    timeZone: "America/Manaus",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -45,7 +45,7 @@ function fmtQuando(d: Date | string): string {
   const dt = typeof d === "string" ? new Date(d) : d;
   if (Number.isNaN(dt.getTime())) return "";
   return dt.toLocaleString("pt-BR", {
-    timeZone: "America/Sao_Paulo",
+    timeZone: "America/Manaus",
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",
@@ -96,7 +96,7 @@ export default function TerceirosPublicPage() {
   });
   const [cpf, setCpf] = useState("");
   const [nome, setNome] = useState("");
-  const [dataServico, setDataServico] = useState(hojeIsoSp);
+  const [dataServico, setDataServico] = useState(hojeIsoManaus);
   const [horaEntrada, setHoraEntrada] = useState("07:00");
   const [horaSaida, setHoraSaida] = useState("16:00");
   const [refeicaoFora, setRefeicaoFora] = useState(false);

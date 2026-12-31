@@ -37,9 +37,9 @@ import {
   rotuloPausaMinutos,
 } from "@shared/terceirosPagamento";
 
-function hojeIsoSp(): string {
+function hojeIsoManaus(): string {
   return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Sao_Paulo",
+    timeZone: "America/Manaus",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -145,7 +145,7 @@ function minutosFromModo(modo: DescModo): 0 | 30 | 60 | null {
 }
 
 export default function TerceirosAdminPage() {
-  const hoje = hojeIsoSp();
+  const hoje = hojeIsoManaus();
   const [modo, setModo] = useState<ModoFiltro>("fimMes");
   const [mesFechamento, setMesFechamento] = useState(hoje.slice(0, 7));
   const [valorMensalEdit, setValorMensalEdit] = useState<Record<number, string>>({});
@@ -893,35 +893,30 @@ export default function TerceirosAdminPage() {
                           {fmtMoney(r.valorTotal)}
                         </td>
                         <td className="px-3 py-2">
-                          {prestadores.data?.find(p => p.id === r.prestadorId)?.modeloPagamento ===
-                          "acordo_mensal" ? (
-                            <span className="text-xs text-muted-foreground">Pago no período</span>
-                          ) : (
-                            <Button
-                              size="sm"
-                              variant={r.pago ? "secondary" : "outline"}
-                              className="gap-1"
-                              disabled={marcarPago.isPending}
-                              onClick={() =>
-                                marcarPago.mutate({
-                                  id: r.id,
-                                  pago: !r.pago,
-                                })
-                              }
-                            >
-                              {r.pago ? (
-                                <>
-                                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                                  Pago
-                                </>
-                              ) : (
-                                <>
-                                  <Circle className="h-3.5 w-3.5" />
-                                  Em aberto
-                                </>
-                              )}
-                            </Button>
-                          )}
+                          <Button
+                            size="sm"
+                            variant={r.pago ? "secondary" : "outline"}
+                            className="gap-1"
+                            disabled={marcarPago.isPending}
+                            onClick={() =>
+                              marcarPago.mutate({
+                                id: r.id,
+                                pago: !r.pago,
+                              })
+                            }
+                          >
+                            {r.pago ? (
+                              <>
+                                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                                Pago
+                              </>
+                            ) : (
+                              <>
+                                <Circle className="h-3.5 w-3.5" />
+                                Em aberto
+                              </>
+                            )}
+                          </Button>
                         </td>
                         <td className="px-3 py-2 text-right whitespace-nowrap">
                           <Button

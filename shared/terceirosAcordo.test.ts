@@ -300,4 +300,78 @@ describe("período livre e modelo de pagamento", () => {
     expect(fechamento.valorAPagar).toBe(252);
     expect(fechamento.valorEmAberto).toBe(126);
   });
+
+  it("no acordo, dia pago reduz o em aberto e o total do período permanece", () => {
+    const diaAberto = {
+      dataServico: "2026-12-17",
+      horaEntrada: "07:00",
+      horaSaida: "16:00",
+      pausaMinutosPadrao: 60,
+    };
+    const fechamento = fecharPrestadorPeriodo({
+      inicio: "2026-12-16",
+      fim: "2026-12-17",
+      modelo: "acordo_mensal",
+      valorMensal: 2000,
+      diasSemExpediente: feriadoDez,
+      registros: [
+        {
+          dataServico: "2026-12-16",
+          horaEntrada: "07:00",
+          horaSaida: "16:00",
+          pausaMinutosPadrao: 60,
+          pago: true,
+        },
+        diaAberto,
+      ],
+      hojeIso: "2026-12-17",
+    });
+    const valorDia = valorDiaDoAcordo(8, valorHoraDoMes(2000, 192));
+    expect(fechamento.horasTrabalhadas).toBe(16);
+    expect(fechamento.valorAPagar).toBe(valorDasHorasDoAcordo(16, 2000, 192));
+    expect(fechamento.valorEmAberto).toBe(valorDia);
+    expect(fechamento.valorEmAberto!).toBeLessThan(fechamento.valorAPagar!);
+  });
+
+  it("no acordo, sem dia pago o em aberto acompanha o total do período", () => {
+    const fechamento = fecharPrestadorPeriodo({
+      inicio: "2026-12-16",
+      fim: "2026-12-16",
+      modelo: "acordo_mensal",
+      valorMensal: 2000,
+      diasSemExpediente: feriadoDez,
+      registros: [
+        {
+          dataServico: "2026-12-16",
+          horaEntrada: "07:00",
+          horaSaida: "16:00",
+          pausaMinutosPadrao: 60,
+        },
+      ],
+      hojeIso: "2026-12-16",
+    });
+    expect(fechamento.valorEmAberto).toBe(fechamento.valorAPagar);
+  });
+
+  it("no acordo, todos os dias pagos zeram o em aberto", () => {
+    const fechamento = fecharPrestadorPeriodo({
+      inicio: "2026-12-16",
+      fim: "2026-12-16",
+      modelo: "acordo_mensal",
+      valorMensal: 2000,
+      diasSemExpediente: feriadoDez,
+      registros: [
+        {
+          dataServico: "2026-12-16",
+          horaEntrada: "07:00",
+          horaSaida: "16:00",
+          pausaMinutosPadrao: 60,
+          pago: true,
+        },
+      ],
+      hojeIso: "2026-12-16",
+    });
+    expect(fechamento.valorAPagar).toBe(valorDasHorasDoAcordo(8, 2000, 192));
+    expect(fechamento.valorEmAberto).toBe(0);
+  });
 });

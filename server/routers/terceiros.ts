@@ -447,7 +447,7 @@ export const terceirosRouter = router({
     const rows = await listPrestadoresAdmin();
     const acordos = await listAcordosTodos();
     const hoje = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "America/Sao_Paulo",
+      timeZone: "America/Manaus",
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
@@ -733,7 +733,7 @@ export const terceirosRouter = router({
         throw new TRPCError({ code: "BAD_REQUEST", message: "Período inválido." });
       }
       const hoje = new Intl.DateTimeFormat("en-CA", {
-        timeZone: "America/Sao_Paulo",
+        timeZone: "America/Manaus",
         year: "numeric",
         month: "2-digit",
         day: "2-digit",
