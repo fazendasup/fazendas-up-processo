@@ -83,6 +83,24 @@ function fmtDataBr(iso: string): string {
   return `${d}/${m}/${y}`;
 }
 
+function rotuloPeriodo(inicio: string, fim: string): string {
+  if (inicio === fim) return fmtDataBr(inicio);
+  return `${fmtDataBr(inicio)} a ${fmtDataBr(fim)}`;
+}
+
+function valorAcordoTexto(item: {
+  modeloPagamento: string;
+  valorMensal: number | null;
+  meses: Array<{ ano: number; mes: number; valorMensal: number | null }>;
+}): string {
+  if (item.modeloPagamento !== "acordo_mensal") return "—";
+  if (item.valorMensal != null) return fmtMoney(item.valorMensal);
+  const partes = item.meses
+    .filter(m => m.valorMensal != null)
+    .map(m => `${String(m.mes).padStart(2, "0")}/${m.ano} ${fmtMoney(m.valorMensal)}`);
+  return partes.length ? partes.join(" · ") : "—";
+}
+
 type ModoFiltro = "dia" | "semana" | "periodo" | "dia15" | "fimMes";
 type AlimModo = "auto" | "empresa" | "vale";
 /** padrao = cadastro do prestador; 0 = não descontar; 30 | 60 = forçar */
@@ -466,23 +484,69 @@ export default function TerceirosAdminPage() {
         </div>
 
         <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Fechamento do período</CardTitle>
+          <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
+            <div>
+              <CardTitle className="text-base">Fechamento do período</CardTitle>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {rotuloPeriodo(periodo.inicio, periodo.fim)}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!fechamento.data?.itens.length}
+              onClick={async () => {
+                const linhas = [
+                  `Fechamento ${rotuloPeriodo(periodo.inicio, periodo.fim)}`,
+                  "",
+                  ...(fechamento.data?.itens ?? []).flatMap(item => [
+                    item.nomeCompleto,
+                    `Período: ${rotuloPeriodo(periodo.inicio, periodo.fim)}`,
+                    `Modelo: ${item.modeloPagamento === "acordo_mensal" ? "Acordo mensal" : "Regra atual"}`,
+                    `Acordo: ${valorAcordoTexto(item)}`,
+                    `Horas do mês: ${item.horasEsperadasMes ?? "—"}`,
+                    `Hora: ${
+                      item.valorHora != null
+                        ? item.valorHora.toLocaleString("pt-BR", {
+                            style: "currency",
+                            currency: "BRL",
+                            minimumFractionDigits: 4,
+                          })
+                        : "—"
+                    }`,
+                    `Esperadas: ${item.horasEsperadasPeriodo.toLocaleString("pt-BR")}`,
+                    `Trabalhadas: ${item.horasTrabalhadas.toLocaleString("pt-BR")}`,
+                    `Diferença: ${item.diferencaHoras > 0 ? "+" : ""}${item.diferencaHoras.toLocaleString("pt-BR")}`,
+                    `A pagar: ${fmtMoney(item.valorAPagar)}`,
+                    item.diasSemRegistro.length
+                      ? `Sem registro: ${item.diasSemRegistro.map(fmtDataBr).join(", ")}`
+                      : "Sem registro: nenhum",
+                    "",
+                  ]),
+                ];
+                try {
+                  await navigator.clipboard.writeText(linhas.join("\n").trim());
+                  toast.success("Resumo copiado");
+                } catch {
+                  toast.error("Não foi possível copiar o resumo.");
+                }
+              }}
+            >
+              Copiar resumo
+            </Button>
           </CardHeader>
           <CardContent className="space-y-3">
-            <p className="text-xs text-muted-foreground">
-              Vale-transporte {fmtMoney(fechamento.data?.totais.valorValeTransporte)} · alimentação{" "}
-              {fmtMoney(fechamento.data?.totais.valorAlimentacao)}. No acordo mensal o almoço é na empresa e não entra vale-transporte.
-            </p>
             {(fechamento.data?.itens.length ?? 0) === 0 ? (
               <p className="text-sm text-muted-foreground">Nenhum prestador no filtro.</p>
             ) : (
               <div className="overflow-x-auto rounded-lg border">
-                <table className="w-full min-w-[980px] text-sm">
+                <table className="w-full min-w-[1180px] text-sm">
                   <thead>
                     <tr className="border-b bg-muted/40 text-left text-[11px] font-semibold uppercase text-muted-foreground">
                       <th className="px-3 py-2">Prestador</th>
+                      <th className="px-3 py-2">Período</th>
                       <th className="px-3 py-2">Modelo</th>
+                      <th className="px-3 py-2 text-right">Acordo</th>
                       <th className="px-3 py-2 text-right">Horas mês</th>
                       <th className="px-3 py-2 text-right">Hora</th>
                       <th className="px-3 py-2 text-right">Esperadas</th>
@@ -521,8 +585,14 @@ export default function TerceirosAdminPage() {
                               ))
                             : null}
                         </td>
+                        <td className="px-3 py-2 whitespace-nowrap text-xs">
+                          {rotuloPeriodo(periodo.inicio, periodo.fim)}
+                        </td>
                         <td className="px-3 py-2 text-xs">
                           {item.modeloPagamento === "acordo_mensal" ? "Acordo mensal" : "Regra atual"}
+                        </td>
+                        <td className="px-3 py-2 text-right tabular-nums">
+                          {valorAcordoTexto(item)}
                         </td>
                         <td className="px-3 py-2 text-right tabular-nums">
                           {item.horasEsperadasMes ?? "—"}
