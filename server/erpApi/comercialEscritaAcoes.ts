@@ -7,6 +7,7 @@ import {
   COMERCIAL_PEDIDOS_PROCEDURE_LABEL,
   type ComercialPedidosAssistantProcedure,
 } from "../comercial/assistant-pedidos-allowlist";
+import { salvarClienteContaAzul } from "./contaAzulClienteSalvar";
 
 export type AcaoComercial = {
   id: string;
@@ -17,6 +18,8 @@ export type AcaoComercial = {
   entrada: string[];
   /** Cancelar, excluir, fechar semana ou lançar no Conta Azul. */
   exigeConfirmacao?: boolean;
+  /** Quando presente, a ação não passa por tRPC. */
+  executar?: (entrada: unknown) => Promise<unknown>;
 };
 
 const acao = (
@@ -360,6 +363,32 @@ export const ACOES_ESCRITA_COMERCIAL: AcaoComercial[] = [
     ["enviar?"],
     true,
   ),
+  {
+    id: "contaAzul.clienteSalvar",
+    pagina: "Conta Azul",
+    descricao:
+      "Cadastra ou edita cliente no Conta Azul pelo mesmo POST/PATCH /v1/pessoas do site. Sem contaAzulCustomerId, cria. Na edição, campo omitido permanece.",
+    procedimento: "conta-azul.pessoas.salvar",
+    tipo: "mutation",
+    entrada: [
+      "contaAzulCustomerId?",
+      "nome",
+      "documento",
+      "email",
+      "telefone",
+      "cep?",
+      "logradouro?",
+      "numero?",
+      "complemento?",
+      "bairro?",
+      "cidade?",
+      "estado?",
+      "nomeFantasia?",
+      "inscricaoEstadual?",
+    ],
+    exigeConfirmacao: true,
+    executar: (entrada) => salvarClienteContaAzul(entrada),
+  },
 ];
 
 const DATA_ISO = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/;

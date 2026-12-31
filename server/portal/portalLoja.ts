@@ -150,7 +150,8 @@ export async function alinharFotosDeEstoque(prisma: PrismaClient): Promise<void>
   fotosAlinhadas = true;
 }
 
-function corpoPessoa(dados: DadosEmpresa, comInscricao: boolean): Record<string, unknown> {
+/** Corpo de POST /v1/pessoas usado pelo cadastro de empresa do site. */
+export function corpoPessoa(dados: DadosEmpresa, comInscricao: boolean): Record<string, unknown> {
   const corpo: Record<string, unknown> = {
     nome: dados.nome,
     tipo_pessoa: "Jurídica",

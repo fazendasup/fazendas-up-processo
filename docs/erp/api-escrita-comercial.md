@@ -57,4 +57,36 @@ Datas: `AAAA-MM-DD` (meio-dia de Manaus) ou ISO com hora. `dataReferencia` perma
 Sucesso: `{ "ok": true, "acao": "...", "dados": ... }`
 Erro: `{ "ok": false, "erro": "..." }` com 400, 401, 404, 409 (falta confirmação), 429, 500 ou 503.
 
-Ações principais: `pedidos.salvar`, `pedidos.alterarData`, `pedidos.cancelar`, `pedidos.statusClienteDia`, `pedidos.enviarContaAzul`. A lista completa sai no `GET /acoes`.
+Ações principais: `pedidos.salvar`, `pedidos.alterarData`, `pedidos.cancelar`, `pedidos.statusClienteDia`, `pedidos.enviarContaAzul`, `contaAzul.clienteSalvar`. A lista completa sai no `GET /acoes`.
+
+### Conta Azul · cadastro de cliente
+
+`POST /api/erp/v1/acoes/contaAzul.clienteSalvar` exige `"confirmar": true`. Sem `contaAzulCustomerId`, cria. Com id, edita. Campo omitido na edição permanece.
+
+```json
+{
+  "confirmar": true,
+  "entrada": {
+    "contaAzulCustomerId": "id-opcional",
+    "nome": "Ana Silva",
+    "documento": "000.000.000-00",
+    "email": "ana@exemplo.com",
+    "telefone": "92999990000",
+    "cep": "69000000",
+    "logradouro": "Rua A",
+    "numero": "10",
+    "complemento": "Sala 1",
+    "bairro": "Centro",
+    "cidade": "Manaus",
+    "estado": "AM"
+  }
+}
+```
+
+Sucesso devolve o cadastro lido de volta: `id`, `nome`, `documento`, `email`, `telefone`. Se a leitura de volta falhar, `escritaIncerta: true` e um aviso para não repetir a escrita.
+
+Validação de documento, e-mail e telefone acontece antes de chamar o Conta Azul. Erro: `400` com `campo` e `motivo`. Cliente inexistente na edição: `404`. Sem chave: `401`. Método diferente de POST: `405`.
+
+A auditoria grava ator `agente`, id do cliente e campos alterados, com documento mascarado.
+
+Limitações da API v2: PATCH é parcial; PUT substituiria o cadastro e não é usado. GET da pessoa devolve `tipo_pessoa` como `FISICA`/`JURIDICA`. Endereço na edição mescla com o primeiro endereço já gravado. A listagem de pessoas pode atrasar em relação ao GET por id.

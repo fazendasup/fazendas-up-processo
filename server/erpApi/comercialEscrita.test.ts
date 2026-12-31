@@ -24,6 +24,7 @@ describe("API de edição comercial", () => {
     expect(acaoEscritaComercial("pedidos.salvar")?.procedimento).toBe("comercial.pedidos.salvarPedido");
     expect(acaoEscritaComercial("pedidos.enviarContaAzul")?.exigeConfirmacao).toBe(true);
     expect(acaoEscritaComercial("pedidos.cancelar")?.exigeConfirmacao).toBe(true);
+    expect(acaoEscritaComercial("contaAzul.clienteSalvar")?.exigeConfirmacao).toBe(true);
     const procs = new Set(ACOES_ESCRITA_COMERCIAL.map((a) => a.procedimento.replace("comercial.pedidos.", "")));
     for (const nome of COMERCIAL_PEDIDOS_ASSISTANT_PROCEDURES) {
       expect(procs.has(nome)).toBe(true);

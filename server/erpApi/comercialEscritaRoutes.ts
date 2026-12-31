@@ -20,6 +20,7 @@ import {
   reviverDatasPedido,
   type AcaoComercial,
 } from "./comercialEscritaAcoes";
+import { ClienteContaAzulErro, ValidacaoClienteErro, sanitizarEntradaAuditoria } from "./contaAzulClienteSalvarMap";
 
 export const PREFIXO_ACOES_COMERCIAL = `${PREFIXO_API_ERP}/acoes`;
 
@@ -31,6 +32,7 @@ export function validarAcoesEscritaComercial(acoes: AcaoComercial[] = ACOES_ESCR
   for (const item of acoes) {
     if (vistos.has(item.id)) throw new Error(`[ERP comercial] ação duplicada: ${item.id}`);
     vistos.add(item.id);
+    if (item.executar) continue;
     if (!item.procedimento.startsWith("comercial.pedidos.")) {
       throw new Error(`[ERP comercial] ${item.id}: procedimento fora de pedidos (${item.procedimento})`);
     }
@@ -127,7 +129,9 @@ async function registrarAuditoria(linha: {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`));
     auditoriaPronta = true;
   }
-  const entrada = linha.entrada == null ? null : JSON.stringify(serializarSeguro(linha.entrada)).slice(0, 4000);
+  const entradaBruta =
+    linha.acao === "contaAzul.clienteSalvar" ? sanitizarEntradaAuditoria(linha.entrada) : linha.entrada;
+  const entrada = entradaBruta == null ? null : JSON.stringify(serializarSeguro(entradaBruta)).slice(0, 4000);
   await conn.execute(sql`
     INSERT INTO erp_comercial_api_log (usuarioId, projetoId, acao, pedido, entradaJson, ok, erro)
     VALUES (${linha.usuarioId}, ${linha.projetoId}, ${linha.acao}, ${linha.pedido}, ${entrada}, ${linha.ok ? 1 : 0}, ${linha.erro})
@@ -189,25 +193,41 @@ export function registerErpComercialEscritaRoutes(app: Express): void {
 
   const responderErro = (res: Response, rota: string, e: unknown) => {
     const status =
-      e instanceof ErroApi || e instanceof ConfirmacaoObrigatoria
-        ? e instanceof ErroApi
+      e instanceof ValidacaoClienteErro
+        ? 400
+        : e instanceof ClienteContaAzulErro || e instanceof ErroApi
           ? e.status
-          : 409
-        : e instanceof TRPCError
-          ? getHTTPStatusCodeFromError(e)
-          : 500;
+          : e instanceof ConfirmacaoObrigatoria
+            ? 409
+            : e instanceof TRPCError
+              ? getHTTPStatusCodeFromError(e)
+              : 500;
     const mensagem =
-      status >= 500 && !(e instanceof ErroApi)
+      status >= 500 && !(e instanceof ErroApi) && !(e instanceof ClienteContaAzulErro)
         ? "Erro interno."
         : e instanceof Error
           ? e.message
           : "Erro ao executar.";
-    if (status >= 500) console.error(`[ERP comercial] ${rota} ${status}:`, e);
-    res.status(status).json({ ok: false, rota, erro: mensagem });
+    if (status >= 500) console.error(`[ERP comercial] ${rota} ${status}`);
+    res.status(status).json({
+      ok: false,
+      rota,
+      erro: mensagem,
+      ...(e instanceof ValidacaoClienteErro ? { campo: e.campo, motivo: e.motivo } : {}),
+    });
   };
 
   app.get(PREFIXO_ACOES_COMERCIAL, (_req, res) => {
     res.json(catalogoEscritaComercial());
+  });
+
+  app.all(`${PREFIXO_ACOES_COMERCIAL}/:id`, (req: Request, res: Response, next: NextFunction) => {
+    if (req.method === "POST") {
+      next();
+      return;
+    }
+    res.setHeader("Allow", "POST");
+    res.status(405).json({ ok: false, erro: "Use POST." });
   });
 
   app.post(`${PREFIXO_ACOES_COMERCIAL}/:id`, async (req: Request, res: Response) => {
@@ -227,7 +247,9 @@ export function registerErpComercialEscritaRoutes(app: Express): void {
       projetoId = Number(ctx.req.headers[PROJETO_HEADER]);
       const entrada =
         item.entrada.length === 0 && corpo.entrada == null ? undefined : reviverDatasPedido(corpo.entrada ?? {});
-      const dados = serializarSeguro(await executar(ctx, item.procedimento, entrada));
+      const dados = serializarSeguro(
+        item.executar ? await item.executar(entrada) : await executar(ctx, item.procedimento, entrada),
+      );
       if (item.tipo === "mutation") {
         await registrarAuditoria({
           usuarioId: user.id,
