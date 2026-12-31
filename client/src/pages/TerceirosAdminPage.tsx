@@ -259,7 +259,10 @@ export default function TerceirosAdminPage() {
   const marcarPago = trpc.terceiros.marcarPago.useMutation({
     onSuccess: async (_d, vars) => {
       toast.success(vars.pago ? "Marcado como pago" : "Voltou para em aberto");
-      await utils.terceiros.listRegistros.invalidate();
+      await Promise.all([
+        utils.terceiros.listRegistros.invalidate(),
+        utils.terceiros.fechamento.invalidate(),
+      ]);
     },
     onError: err => toast.error(err.message),
   });
@@ -473,9 +476,10 @@ export default function TerceirosAdminPage() {
               <p className="mt-1 text-2xl font-semibold tabular-nums text-amber-700">
                 {fmtMoney(
                   fechamento.data
-                    ? fechamento.data.itens
-                        .filter(item => !item.pago)
-                        .reduce((soma, item) => soma + (item.valorAPagar ?? 0), 0)
+                    ? fechamento.data.itens.reduce(
+                        (soma, item) => soma + (item.valorEmAberto ?? 0),
+                        0,
+                      )
                     : null,
                 )}
               </p>
@@ -744,12 +748,10 @@ export default function TerceirosAdminPage() {
                           )}
                         </td>
                         <td className="px-3 py-2 text-right font-semibold tabular-nums text-amber-700">
-                          {fechamento.data?.itens.find(i => i.prestadorId === p.prestadorId)?.pago
-                            ? fmtMoney(0)
-                            : fmtMoney(
-                                fechamento.data?.itens.find(i => i.prestadorId === p.prestadorId)
-                                  ?.valorAPagar ?? p.emAberto,
-                              )}
+                          {fmtMoney(
+                            fechamento.data?.itens.find(i => i.prestadorId === p.prestadorId)
+                              ?.valorEmAberto ?? p.emAberto,
+                          )}
                         </td>
                       </tr>
                     ))}

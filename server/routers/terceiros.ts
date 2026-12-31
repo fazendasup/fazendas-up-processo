@@ -767,6 +767,7 @@ export const terceirosRouter = router({
             descontaDescansoOverride: parseAlmocoOverride(r.descontaDescansoOverride),
             minutosDescansoOverride: r.minutosDescansoOverride,
             pausaMinutosPadrao: p.pausaMinutos,
+            pago: r.pagoAt != null,
           }));
         const fechamento = fecharPrestadorPeriodo({
           inicio: input.inicio,
@@ -780,14 +781,16 @@ export const terceirosRouter = router({
           diariaBase: parseDiariaBase(p.diariaBase),
           hojeIso: hoje,
         });
+        const pago = pagoPorPrestador.has(p.id);
         return {
           prestadorId: p.id,
           nomeCompleto: p.nomeCompleto,
           cpfMascarado: formatarCpf(p.cpf),
           modeloPagamento: modelo,
-          pago: pagoPorPrestador.has(p.id),
+          pago,
           pagoAt: pagoPorPrestador.get(p.id) ?? null,
           ...fechamento,
+          valorEmAberto: pago ? 0 : fechamento.valorEmAberto,
         };
       }).filter(
         item =>

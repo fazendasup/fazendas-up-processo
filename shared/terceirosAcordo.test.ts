@@ -271,5 +271,33 @@ describe("período livre e modelo de pagamento", () => {
     expect(fechamento.valorAPagar).toBe(dia.valorTotal);
     expect(fechamento.valorHoras).toBeNull();
     expect(fechamento.valorRegraAtual).toBe(126);
+    expect(fechamento.valorEmAberto).toBe(126);
+  });
+
+  it("dia marcado como pago sai do em aberto e o total do período permanece", () => {
+    const fechamento = fecharPrestadorPeriodo({
+      inicio: "2026-12-16",
+      fim: "2026-12-17",
+      modelo: "regra_atual",
+      valorMensal: null,
+      diariaBase: 116,
+      diasSemExpediente: feriadoDez,
+      registros: [
+        {
+          dataServico: "2026-12-16",
+          horaEntrada: "07:00",
+          horaSaida: "16:00",
+          pago: true,
+        },
+        {
+          dataServico: "2026-12-17",
+          horaEntrada: "07:00",
+          horaSaida: "16:00",
+        },
+      ],
+      hojeIso: "2026-12-17",
+    });
+    expect(fechamento.valorAPagar).toBe(252);
+    expect(fechamento.valorEmAberto).toBe(126);
   });
 });

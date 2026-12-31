@@ -36,6 +36,8 @@ export type RegistroFechamentoTerceiros = {
   descontaDescansoOverride?: boolean | null;
   minutosDescansoOverride?: number | null;
   pausaMinutosPadrao?: number | null;
+  /** Dia já marcado como pago na baixa diária. */
+  pago?: boolean;
 };
 
 export type AlertaFechamentoTerceiros = {
@@ -77,6 +79,8 @@ export type FechamentoPrestadorTerceiros = {
   /** Só na regra atual: total diário já usado hoje, sem recalcular pelo acordo. */
   valorRegraAtual: number | null;
   valorAPagar: number | null;
+  /** O que ainda falta pagar: na regra atual, só os dias em aberto. */
+  valorEmAberto: number | null;
   valorValeTransporte: number;
   valorAlimentacao: number;
   meses: FatiaMesAcordo[];
@@ -309,6 +313,7 @@ export function fecharPrestadorPeriodo(input: {
   let valorValeTransporte = 0;
   let valorAlimentacao = 0;
   let valorRegraAtual = 0;
+  let valorEmAbertoRegra = 0;
   const horasPorDia = new Map<string, number>();
   const alertas: AlertaFechamentoTerceiros[] = [];
 
@@ -330,6 +335,7 @@ export function fecharPrestadorPeriodo(input: {
       valorAlimentacao += pag.valorAlimentacao;
     }
     valorRegraAtual += pag.valorTotal;
+    if (!r.pago) valorEmAbertoRegra += pag.valorTotal;
     if (registroCruzaQuaseUmDia(r.horaEntrada, r.horaSaida)) {
       alertas.push({
         tipo: "suspeito",
@@ -400,6 +406,7 @@ export function fecharPrestadorPeriodo(input: {
     valorHoras: modelo === "acordo_mensal" ? valorHorasAcordo : null,
     valorRegraAtual: modelo === "regra_atual" ? valorRegra : null,
     valorAPagar: modelo === "acordo_mensal" ? valorHorasAcordo : valorRegra,
+    valorEmAberto: modelo === "acordo_mensal" ? valorHorasAcordo : round2(valorEmAbertoRegra),
     valorValeTransporte: round2(valorValeTransporte),
     valorAlimentacao: round2(valorAlimentacao),
     meses,
