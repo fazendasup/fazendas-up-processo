@@ -472,7 +472,7 @@ export default function TerceirosAdminPage() {
           <CardContent className="space-y-3">
             <p className="text-xs text-muted-foreground">
               Vale-transporte {fmtMoney(fechamento.data?.totais.valorValeTransporte)} · alimentação{" "}
-              {fmtMoney(fechamento.data?.totais.valorAlimentacao)}. Esses valores ficam fora da conta do acordo mensal.
+              {fmtMoney(fechamento.data?.totais.valorAlimentacao)}. No acordo mensal o almoço é na empresa e não entra vale-transporte.
             </p>
             {(fechamento.data?.itens.length ?? 0) === 0 ? (
               <p className="text-sm text-muted-foreground">Nenhum prestador no filtro.</p>
@@ -818,10 +818,7 @@ export default function TerceirosAdminPage() {
                           </p>
                         </td>
                         <td className="px-3 py-2 text-right font-semibold tabular-nums">
-                          {prestadores.data?.find(p => p.id === r.prestadorId)?.modeloPagamento ===
-                          "acordo_mensal"
-                            ? `VT ${fmtMoney(r.pagamento?.valorValeTransporte)} · alim. ${fmtMoney(r.pagamento?.valorAlimentacao)}`
-                            : fmtMoney(r.valorTotal)}
+                          {fmtMoney(r.valorTotal)}
                         </td>
                         <td className="px-3 py-2">
                           {prestadores.data?.find(p => p.id === r.prestadorId)?.modeloPagamento ===

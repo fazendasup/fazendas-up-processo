@@ -7,6 +7,7 @@ import {
   periodoPagamentoTerceiros,
   registroCruzaQuaseUmDia,
   valorDasHorasDoAcordo,
+  valorDiaDoAcordo,
   valorHoraDoMes,
 } from "./terceirosAcordo";
 
@@ -37,6 +38,10 @@ describe("valor da hora e conferência de dezembro", () => {
     expect(valorDasHorasDoAcordo(123.42, 2000, 192)).toBe(1285.63);
     expect(valorDasHorasDoAcordo(107.92, 2000, 192)).toBe(1124.17);
     expect(valorDasHorasDoAcordo(69.45, 2000, 192)).toBe(723.44);
+  });
+
+  it("o valor do dia no acordo é só a hora, sem VT", () => {
+    expect(valorDiaDoAcordo(7.03, 2000 / 192)).toBe(73.23);
   });
 
   it("valor mensal diferente muda a hora e o pagamento", () => {
@@ -108,11 +113,36 @@ describe("fechamento do período", () => {
     expect(fechamento.valorHoras).toBe(0);
   });
 
-  it("vale-transporte e alimentação ficam fora do valor das horas", () => {
+  it("no acordo o almoço é na empresa e não entra vale-transporte", () => {
     const fechamento = fecharPrestadorPeriodo({
       inicio: periodo.inicio,
       fim: periodo.fim,
+      modelo: "acordo_mensal",
       valorMensal: 2000,
+      diasSemExpediente: feriadoDez,
+      registros: [
+        {
+          dataServico: "2026-12-16",
+          horaEntrada: "13:00",
+          horaSaida: "21:00",
+          pausaMinutosPadrao: 60,
+        },
+      ],
+      hojeIso: "2026-12-16",
+    });
+    expect(fechamento.valorValeTransporte).toBe(0);
+    expect(fechamento.valorAlimentacao).toBe(0);
+    expect(fechamento.valorHoras).toBe(
+      valorDasHorasDoAcordo(fechamento.horasTrabalhadas, 2000, 192),
+    );
+  });
+
+  it("na regra atual o vale-transporte e a alimentação continuam", () => {
+    const fechamento = fecharPrestadorPeriodo({
+      inicio: periodo.inicio,
+      fim: periodo.fim,
+      modelo: "regra_atual",
+      valorMensal: null,
       diasSemExpediente: feriadoDez,
       registros: [
         {
@@ -126,9 +156,6 @@ describe("fechamento do período", () => {
     });
     expect(fechamento.valorValeTransporte).toBe(10);
     expect(fechamento.valorAlimentacao).toBe(25);
-    expect(fechamento.valorHoras).toBe(
-      valorDasHorasDoAcordo(fechamento.horasTrabalhadas, 2000, 192),
-    );
   });
 
   it("registro de quase 24h vira alerta suspeito", () => {

@@ -540,6 +540,7 @@ export async function listRegistrosAdmin(opts: {
       diariaBase: string | null;
       pausaMinutos: number;
       observacao: string | null;
+      modeloPagamento: string;
     }
   >
 > {
@@ -573,6 +574,7 @@ export async function listRegistrosAdmin(opts: {
       diariaBase: terceirosPrestadores.diariaBase,
       pausaMinutos: terceirosPrestadores.pausaMinutos,
       observacao: terceirosPrestadores.observacao,
+      modeloPagamento: terceirosPrestadores.modeloPagamento,
     })
     .from(terceirosRegistros)
     .innerJoin(

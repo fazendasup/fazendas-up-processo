@@ -209,6 +209,17 @@ export function valorHoraDoMes(
   return valorMensal / horasEsperadasMes;
 }
 
+/** Valor do dia no acordo: horas já sem almoço × hora do mês. Sem VT e sem alimentação. */
+export function valorDiaDoAcordo(
+  horasTrabalhadas: number,
+  valorHora: number | null,
+): number | null {
+  if (valorHora == null || !Number.isFinite(horasTrabalhadas) || !Number.isFinite(valorHora)) {
+    return null;
+  }
+  return round2(horasTrabalhadas * valorHora);
+}
+
 export function valorDasHorasDoAcordo(
   horasTrabalhadas: number,
   valorMensal: number,
@@ -314,8 +325,10 @@ export function fecharPrestadorPeriodo(input: {
     if (!pag) continue;
     horasTrabalhadas += pag.horasTrabalhadas;
     horasPorDia.set(r.dataServico, pag.horasTrabalhadas);
-    valorValeTransporte += pag.valorValeTransporte;
-    valorAlimentacao += pag.valorAlimentacao;
+    if (modelo !== "acordo_mensal") {
+      valorValeTransporte += pag.valorValeTransporte;
+      valorAlimentacao += pag.valorAlimentacao;
+    }
     valorRegraAtual += pag.valorTotal;
     if (registroCruzaQuaseUmDia(r.horaEntrada, r.horaSaida)) {
       alertas.push({

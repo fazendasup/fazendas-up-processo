@@ -10,10 +10,13 @@ import {
 } from "@shared/terceirosPagamento";
 import {
   fecharPrestadorPeriodo,
+  horasEsperadasDoMes,
   normalizarModeloPagamento,
   periodoPagamentoTerceiros,
   quinzenaDaData,
   ultimoDiaDoMes,
+  valorDiaDoAcordo,
+  valorHoraDoMes,
 } from "@shared/terceirosAcordo";
 import {
   ajustarRegistroAdmin,
@@ -184,6 +187,43 @@ function registroComPagamento(
   };
 }
 
+function aplicarAcordoNoRegistro<T extends {
+  dataServico: string;
+  pagamento: {
+    horasTrabalhadas: number;
+    almocouNaEmpresa: boolean;
+    valorHoras: number;
+    valorValeTransporte: number;
+    valorAlimentacao: number;
+    valorTotal: number;
+  } | null;
+  valorTotal: number;
+}>(
+  registro: T,
+  modelo: ReturnType<typeof normalizarModeloPagamento>,
+  acordos: Array<{ vigenciaInicio: string; valorMensal: number }>,
+  feriados: ReadonlySet<string>,
+): T {
+  if (modelo !== "acordo_mensal" || !registro.pagamento) return registro;
+  const ano = Number(registro.dataServico.slice(0, 4));
+  const mes = Number(registro.dataServico.slice(5, 7));
+  const valorMensal = valorMensalVigente(acordos, `${registro.dataServico.slice(0, 7)}-01`);
+  const hora = valorMensal == null ? null : valorHoraDoMes(valorMensal, horasEsperadasDoMes(ano, mes, feriados));
+  const valorDia = valorDiaDoAcordo(registro.pagamento.horasTrabalhadas, hora) ?? 0;
+  return {
+    ...registro,
+    pagamento: {
+      ...registro.pagamento,
+      almocouNaEmpresa: true,
+      valorHoras: valorDia,
+      valorValeTransporte: 0,
+      valorAlimentacao: 0,
+      valorTotal: valorDia,
+    },
+    valorTotal: valorDia,
+  };
+}
+
 export const terceirosRouter = router({
   /** CPF + nome → cria/atualiza prestador e devolve token de sessão. */
   identificar: publicProcedure
@@ -230,11 +270,21 @@ export const terceirosRouter = router({
         list.push(a);
         porReg.set(a.registroId, list);
       }
+      const modelo = normalizarModeloPagamento(p.modeloPagamento);
+      const acordosP = (await listAcordosTodos())
+        .filter(a => a.prestadorId === p.id)
+        .map(a => ({ vigenciaInicio: a.vigenciaInicio, valorMensal: Number(a.valorMensal) }));
+      const feriados = new Set((await listDiasSemExpediente()).map(d => d.data));
       const registros = regs.map(r =>
-        registroComPagamento(
-          r,
-          { diariaBase: diaria, pausaMinutos: p.pausaMinutos },
-          porReg.get(r.id) ?? [],
+        aplicarAcordoNoRegistro(
+          registroComPagamento(
+            r,
+            { diariaBase: diaria, pausaMinutos: p.pausaMinutos },
+            porReg.get(r.id) ?? [],
+          ),
+          modelo,
+          acordosP,
+          feriados,
         ),
       );
       const emAberto = Math.round(
@@ -479,14 +529,25 @@ export const terceirosRouter = router({
         list.push(a);
         porReg.set(a.registroId, list);
       }
+      const acordos = await listAcordosTodos();
+      const feriados = new Set((await listDiasSemExpediente()).map(d => d.data));
 
       const itens = rows.map(r => {
         const diaria = parseDiariaBase(r.diariaBase);
         const pausaMinutos = r.pausaMinutos === 30 ? 30 : 60;
-        const base = registroComPagamento(
-          r,
-          { diariaBase: diaria, pausaMinutos },
-          porReg.get(r.id) ?? [],
+        const modelo = normalizarModeloPagamento(r.modeloPagamento);
+        const acordosP = acordos
+          .filter(a => a.prestadorId === r.prestadorId)
+          .map(a => ({ vigenciaInicio: a.vigenciaInicio, valorMensal: Number(a.valorMensal) }));
+        const base = aplicarAcordoNoRegistro(
+          registroComPagamento(
+            r,
+            { diariaBase: diaria, pausaMinutos },
+            porReg.get(r.id) ?? [],
+          ),
+          modelo,
+          acordosP,
+          feriados,
         );
         return {
           ...base,
@@ -496,6 +557,7 @@ export const terceirosRouter = router({
           diariaBase: diaria,
           pausaMinutos,
           observacao: r.observacao,
+          modeloPagamento: modelo,
         };
       });
 

@@ -271,14 +271,10 @@ export default function TerceirosPublicPage() {
       <Card className="border-emerald-200 bg-emerald-50/60 dark:border-emerald-900 dark:bg-emerald-950/30">
         <CardContent className="p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {prestador?.modeloPagamento === "acordo_mensal" ? "Horas registradas" : "Em aberto"}
+            Em aberto
           </p>
           <p className="mt-1 text-2xl font-bold tabular-nums text-emerald-800 dark:text-emerald-200">
-            {prestador?.modeloPagamento === "acordo_mensal"
-              ? `${registros
-                  .reduce((s, r) => s + (r.pagamento?.horasTrabalhadas ?? 0), 0)
-                  .toLocaleString("pt-BR")} h`
-              : fmtMoney(emAberto)}
+            {fmtMoney(emAberto)}
           </p>
         </CardContent>
       </Card>
@@ -436,9 +432,7 @@ export default function TerceirosPublicPage() {
                     </p>
                     <p className="mt-0.5 text-xs">
                       <span className="font-semibold tabular-nums">
-                        {prestador?.modeloPagamento === "acordo_mensal"
-                          ? `VT ${fmtMoney(r.pagamento?.valorValeTransporte)} · alimentação ${fmtMoney(r.pagamento?.valorAlimentacao)}`
-                          : fmtMoney(r.valorTotal)}
+                        {fmtMoney(r.valorTotal)}
                       </span>
                       {prestador?.modeloPagamento === "acordo_mensal" ? null : (
                         <span
